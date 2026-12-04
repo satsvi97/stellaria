@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Cinzel";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/cinzel-700-latin.woff2") format("woff2");
+}
+
 :root {
   --bg: #0d0914;
   --panel: #161022;
@@ -24,21 +32,48 @@ body {
     var(--bg);
 }
 
-/* золотые частицы на фоне */
+/* золотые частицы на фоне — медленно дрейфуют, как пыль */
 body::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: -60px;
   pointer-events: none;
   background-image:
     radial-gradient(2px 2px at 8% 22%, rgba(232, 195, 150, 0.55), transparent 60%),
+    radial-gradient(2px 2px at 17% 51%, rgba(232, 195, 150, 0.30), transparent 60%),
     radial-gradient(2px 2px at 22% 62%, rgba(232, 195, 150, 0.35), transparent 60%),
+    radial-gradient(3px 3px at 29% 12%, rgba(232, 195, 150, 0.25), transparent 60%),
     radial-gradient(3px 3px at 38% 34%, rgba(232, 195, 150, 0.30), transparent 60%),
-    radial-gradient(2px 2px at 61% 12%, rgba(232, 195, 150, 0.40), transparent 60%),
+    radial-gradient(2px 2px at 44% 78%, rgba(232, 195, 150, 0.28), transparent 60%),
+    radial-gradient(2px 2px at 52% 46%, rgba(232, 195, 150, 0.26), transparent 60%),
+    radial-gradient(3px 3px at 61% 12%, rgba(232, 195, 150, 0.40), transparent 60%),
+    radial-gradient(2px 2px at 66% 68%, rgba(232, 195, 150, 0.26), transparent 60%),
     radial-gradient(2px 2px at 74% 48%, rgba(232, 195, 150, 0.30), transparent 60%),
-    radial-gradient(3px 3px at 88% 74%, rgba(232, 195, 150, 0.32), transparent 60%),
-    radial-gradient(2px 2px at 46% 88%, rgba(232, 195, 150, 0.28), transparent 60%);
+    radial-gradient(3px 3px at 81% 26%, rgba(232, 195, 150, 0.24), transparent 60%),
+    radial-gradient(2px 2px at 88% 74%, rgba(232, 195, 150, 0.32), transparent 60%),
+    radial-gradient(2px 2px at 94% 38%, rgba(232, 195, 150, 0.24), transparent 60%),
+    radial-gradient(2px 2px at 12% 86%, rgba(232, 195, 150, 0.24), transparent 60%),
+    radial-gradient(2px 2px at 46% 88%, rgba(232, 195, 150, 0.28), transparent 60%),
+    radial-gradient(3px 3px at 58% 92%, rgba(232, 195, 150, 0.22), transparent 60%),
+    radial-gradient(2px 2px at 70% 88%, rgba(232, 195, 150, 0.22), transparent 60%),
+    radial-gradient(2px 2px at 84% 94%, rgba(232, 195, 150, 0.24), transparent 60%),
+    radial-gradient(2px 2px at 33% 96%, rgba(232, 195, 150, 0.20), transparent 60%),
+    radial-gradient(3px 3px at 4% 44%, rgba(232, 195, 150, 0.22), transparent 60%),
+    radial-gradient(2px 2px at 97% 62%, rgba(232, 195, 150, 0.22), transparent 60%),
+    radial-gradient(2px 2px at 64% 30%, rgba(232, 195, 150, 0.18), transparent 60%),
+    radial-gradient(2px 2px at 26% 40%, rgba(232, 195, 150, 0.18), transparent 60%),
+    radial-gradient(2px 2px at 78% 58%, rgba(232, 195, 150, 0.18), transparent 60%);
   opacity: 0.9;
+  animation: dust 42s linear infinite;
+}
+
+@keyframes dust {
+  from { background-position: 0 0; }
+  to { background-position: 90px -70px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before { animation: none; }
 }
 
 button {

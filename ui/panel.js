@@ -173,7 +173,7 @@ const GROUP_LABELS = {
 
 async function renderBuild(build) {
   currentBuild = build;
-  $('build').classList.remove('hidden');
+  setBuildVisible(true);
   const champ = state.catalog.champions.find((c) => c.alias === build.championKey) || { name: build.championKey, id: 0 };
 
   $('champName').textContent = champ.name;
@@ -253,10 +253,11 @@ async function loadBuild() {
   if (!champ) return;
   state.pick.alias = champ.alias;
   $('notice').textContent = 'Загружаю билд…';
-  $('build').classList.remove('hidden');
+  setBuildVisible(true);
   const res = await ipcRenderer.invoke('build:get', { alias: champ.alias, role: state.pick.role });
   if (res.error || !res.build) {
-    $('notice').textContent = res.error || 'Нет данных по этому чемпиону.';
+    setBuildVisible(false);
+    $('overviewHint').textContent = res.error || 'Нет данных по этому чемпиону.';
     return;
   }
   renderBuild(res.build);
@@ -400,6 +401,25 @@ function renderSummary(stats) {
   box.innerHTML = cells.map(([k, v]) => `<div class="stat"><div class="stat-value">${v}</div><div class="muted">${k}</div></div>`).join('');
 }
 
+function matchRow(m) {
+  const row = document.createElement('div');
+  row.className = 'match ' + (m.win ? 'win' : 'lose');
+  const alias = championAlias(m.championId);
+  row.innerHTML = `
+    <div class="match-champ">
+      ${alias ? `<img class="icon small" src="${champIcon(alias)}" alt="">` : ''}
+      <div>
+        <div class="match-result">${m.win ? 'Победа' : 'Поражение'}</div>
+        <div class="muted">${championName(m.championId)} · ${mmss(m.durationSec)} · ${timeAgo(m.createdAt)}</div>
+      </div>
+    </div>
+    <div class="match-kda"><b>${m.kills}/${m.deaths}/${m.assists}</b><div class="muted">KDA</div></div>
+    <div class="match-cs"><b>${m.cs}</b><div class="muted">CS · ${m.csPerMin}/мин</div></div>
+    <div class="match-vision"><b>${m.vision}</b><div class="muted">обзор</div></div>
+  `;
+  return row;
+}
+
 function renderMatchList(matches) {
   const box = $('matchList');
   if (!matches.length) {
@@ -407,24 +427,26 @@ function renderMatchList(matches) {
     return;
   }
   box.innerHTML = '';
-  for (const m of matches.slice(0, 12)) {
-    const row = document.createElement('div');
-    row.className = 'match ' + (m.win ? 'win' : 'lose');
-    const alias = championAlias(m.championId);
-    row.innerHTML = `
-      <div class="match-champ">
-        ${alias ? `<img class="icon small" src="${champIcon(alias)}" alt="">` : ''}
-        <div>
-          <div class="match-result">${m.win ? 'Победа' : 'Поражение'}</div>
-          <div class="muted">${championName(m.championId)} · ${mmss(m.durationSec)} · ${timeAgo(m.createdAt)}</div>
-        </div>
-      </div>
-      <div class="match-kda"><b>${m.kills}/${m.deaths}/${m.assists}</b><div class="muted">KDA</div></div>
-      <div class="match-cs"><b>${m.cs}</b><div class="muted">CS · ${m.csPerMin}/мин</div></div>
-      <div class="match-vision"><b>${m.vision}</b><div class="muted">обзор</div></div>
-    `;
-    box.appendChild(row);
+  for (const m of matches.slice(0, 12)) box.appendChild(matchRow(m));
+}
+
+let lastMatches = [];
+function renderOverview(matches) {
+  const box = $('overviewList');
+  if (!box) return;
+  if (!matches.length) {
+    box.innerHTML = '<div class="muted">История пуста — клиент хранит только сыгранные матчи.</div>';
+    $('overviewHint').textContent = '';
+    return;
   }
+  box.innerHTML = '';
+  for (const m of matches.slice(0, 8)) box.appendChild(matchRow(m));
+}
+
+function setBuildVisible(visible) {
+  $('build').classList.toggle('hidden', !visible);
+  const overview = $('overview');
+  if (overview) overview.classList.toggle('hidden', visible);
 }
 
 function renderPool(stats) {
@@ -454,11 +476,13 @@ async function loadMatches() {
   matchesLoading = true;
   try {
     const res = await ipcRenderer.invoke('matches:get');
+    lastMatches = res.matches || [];
     renderSession(res.session, res.ok, res.error);
     renderSummary(res.stats);
-    renderMatchList(res.matches || []);
+    renderMatchList(lastMatches);
     renderPool(res.stats);
     renderMiniSession(res.session, res.ok, res.stats);
+    renderOverview(lastMatches);
   } finally {
     matchesLoading = false;
   }

@@ -11,11 +11,12 @@ header {
 .star { color: var(--pink); font-size: 20px; text-shadow: 0 0 12px var(--pink); }
 
 h1 {
+  font-family: "Cinzel", "Times New Roman", serif;
   font-size: 30px;
   margin: 0;
-  letter-spacing: 0.34em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  font-weight: 600;
+  font-weight: 700;
   background: linear-gradient(90deg, #ff9ad6, #ff7bc6 45%, #e8c396);
   -webkit-background-clip: text;
   background-clip: text;
@@ -53,9 +54,11 @@ main { padding: 12px 24px 28px; max-width: 1120px; }
   box-shadow: 0 0 26px rgba(255, 123, 198, 0.25);
 }
 .nick {
-  color: var(--gold); font-weight: 600; font-size: 20px; white-space: nowrap;
+  font-family: "Cinzel", "Times New Roman", serif;
+  color: var(--gold); font-weight: 700; font-size: 21px; white-space: nowrap;
+  letter-spacing: 0.03em;
   text-shadow: 0 0 16px rgba(232, 195, 150, 0.55);
-  margin-top: 4px;
+  margin-top: 6px;
 }
 .lvl {
   position: absolute; top: 12px; left: 14px;
