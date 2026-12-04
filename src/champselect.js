@@ -1,11 +1,23 @@
+const POSITIONS = {
+  top: 'top',
+  jungle: 'jungle',
+  middle: 'middle',
+  bottom: 'bottom',
+  utility: 'support',
+  support: 'support',
+};
+
 function parseSession(session) {
   const s = session || {};
   const myTeam = Array.isArray(s.myTeam) ? s.myTeam : [];
   const theirTeam = Array.isArray(s.theirTeam) ? s.theirTeam : [];
-  const me = myTeam.find((t) => t && t.assignedPosition) || myTeam[0] || {};
+  const cell = Number.isInteger(s.localPlayerCellId) ? s.localPlayerCellId : -1;
+  const me = myTeam[cell] || myTeam.find((t) => t && t.assignedPosition) || {};
+
   return {
     active: Boolean(session && (myTeam.length || theirTeam.length)),
-    myRole: me.assignedPosition || null,
+    myRole: POSITIONS[me.assignedPosition] || null,
+    myChampionId: me.championId || 0,
     enemies: theirTeam.filter((t) => t && t.championId).map((t) => t.championId),
     banned: (Array.isArray(s.actions) ? s.actions : [])
       .flat()

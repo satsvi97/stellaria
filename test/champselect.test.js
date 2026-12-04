@@ -35,3 +35,23 @@ test('counter tip is found by case-insensitive name', () => {
   assert.ok(tip && tip.length > 10);
   assert.strictEqual(counterTip('Несуществующий'), null);
 });
+
+test('maps lcu utility position to support', () => {
+  const s = parseSession({ myTeam: [{ championId: 0, assignedPosition: 'utility' }], theirTeam: [], localPlayerCellId: 0 });
+  assert.strictEqual(s.myRole, 'support');
+});
+
+test('finds the local player by cell id, not the first assigned teammate', () => {
+  const s = parseSession({
+    localPlayerCellId: 1,
+    myTeam: [{ championId: 0, assignedPosition: 'top' }, { championId: 18, assignedPosition: 'middle' }],
+    theirTeam: [],
+  });
+  assert.strictEqual(s.myRole, 'middle');
+  assert.strictEqual(s.myChampionId, 18);
+});
+
+test('unknown position does not pick a role', () => {
+  const s = parseSession({ myTeam: [{ championId: 0, assignedPosition: 'fill' }], theirTeam: [] });
+  assert.strictEqual(s.myRole, null);
+});

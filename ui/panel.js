@@ -248,6 +248,29 @@ $('btnItems').onclick = async () => {
   $('notice').textContent = res.ok ? 'Сборка добавлена в магазин.' : 'Ошибка: ' + res.error;
 };
 
+// Лобби говорит за игрока: позиция и выбранный чемпион подтягиваются из клиента сами.
+function syncFromClient(s) {
+  const cs = s.champSelect || {};
+  if (!cs.active) return;
+  let changed = false;
+  if (cs.myRole && cs.myRole !== state.pick.role) {
+    state.pick.role = cs.myRole;
+    changed = true;
+  }
+  if (cs.myChampionId) {
+    const champ = champById(cs.myChampionId);
+    if (champ && champ.alias !== state.pick.alias) {
+      state.pick.alias = champ.alias;
+      $('champSearch').value = champ.name;
+      changed = true;
+    }
+  }
+  if (changed) {
+    renderCatalog();
+    if (state.pick.alias) loadBuild();
+  }
+}
+
 ipcRenderer.on('state', (_e, s) => {
   if (s.catalog && s.catalog.champions && s.catalog.champions.length && !state.catalog.champions.length) {
     state.catalog = s.catalog;
@@ -255,6 +278,7 @@ ipcRenderer.on('state', (_e, s) => {
   }
   renderStatus(s);
   renderChampSelect(s);
+  syncFromClient(s);
 });
 
 (async () => {
