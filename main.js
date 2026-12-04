@@ -38,10 +38,26 @@ let panel = null;
 let ingameWin = null;
 let tray = null;
 let lastGameAt = 0;
+let ingameManual = null; // null — показом управляет опрос, true/false — выбор игрока
 
 function send(channel, payload) {
   if (panel && !panel.isDestroyed()) panel.webContents.send(channel, payload);
   if (ingameWin && !ingameWin.isDestroyed()) ingameWin.webContents.send(channel, payload);
+}
+
+function syncIngameWindow(ingame) {
+  if (!ingameWin) return;
+  if (ingameManual !== null) {
+    const want = ingameManual;
+    if (want && !ingameWin.isVisible()) ingameWin.showInactive();
+    if (!want && ingameWin.isVisible()) ingameWin.hide();
+    return;
+  }
+  if (ingame) {
+    if (!ingameWin.isVisible()) ingameWin.showInactive();
+  } else if (ingameWin.isVisible() && Date.now() - lastGameAt > 10000) {
+    ingameWin.hide();
+  }
 }
 
 async function loadCatalog() {
@@ -90,16 +106,18 @@ async function poll() {
     }
 
     if (shouldShowIngame(gamestats)) {
+      const wasInGame = Boolean(state.ingame);
       const [playerlist, eventdata] = await Promise.all([
         liveGet('/liveclientdata/playerlist').catch(() => null),
         liveGet('/liveclientdata/eventdata').catch(() => null),
       ]);
       state.ingame = normalizeIngame(gamestats, playerlist, (eventdata && eventdata.Events) || []);
       lastGameAt = Date.now();
-      if (ingameWin && !ingameWin.isVisible()) ingameWin.showInactive();
+      if (!wasInGame) ingameManual = null; // новый матч — снова показываем сами
+      syncIngameWindow(state.ingame);
     } else {
       state.ingame = null;
-      if (ingameWin && ingameWin.isVisible() && Date.now() - lastGameAt > 10000) ingameWin.hide();
+      syncIngameWindow(null);
     }
 
     send('state', state);
@@ -158,8 +176,10 @@ function createIngameWindow() {
 
 function toggleIngame() {
   if (!ingameWin) return;
-  if (ingameWin.isVisible()) ingameWin.hide();
-  else ingameWin.showInactive();
+  // Ручное переключение не должно перебиваться опросом — до конца текущего матча/паузы.
+  ingameManual = !ingameWin.isVisible();
+  if (ingameManual) ingameWin.showInactive();
+  else ingameWin.hide();
 }
 
 function createTray() {

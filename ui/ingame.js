@@ -1,4 +1,5 @@
 const { ipcRenderer } = require('electron');
+const { timerText } = require('../src/timers');
 
 const $ = (id) => document.getElementById(id);
 
@@ -40,7 +41,7 @@ function render(ingame) {
   for (const t of ingame.timers || []) {
     const div = document.createElement('div');
     div.className = `timer ${t.state}`;
-    const value = t.spawnAt == null ? '—' : t.state === 'dead' ? mmss(t.spawnAt - ingame.gameTime) : mmss(t.spawnAt);
+    const value = timerText(t, ingame.gameTime);
     div.innerHTML = `<span class="label">${t.label}</span><span class="value">${value}</span>`;
     timers.appendChild(div);
   }

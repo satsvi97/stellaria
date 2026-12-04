@@ -76,10 +76,15 @@ function renderCatalog() {
 
 function renderStatus(s) {
   const connected = s.clientConnected;
-  $('status').textContent = connected
-    ? `Клиент подключён${s.summoner ? ` · ${s.summoner.gameName}#${s.summoner.tagLine}` : ''}`
-    : 'Клиент Лиги не запущен';
-  $('status').className = connected ? 'muted gold' : 'muted';
+  if (s.error) {
+    $('status').textContent = s.error;
+    $('status').className = 'muted';
+  } else {
+    $('status').textContent = connected
+      ? `Клиент подключён${s.summoner ? ` · ${s.summoner.gameName}#${s.summoner.tagLine}` : ''}`
+      : 'Клиент Лиги не запущен';
+    $('status').className = connected ? 'muted gold' : 'muted';
+  }
   $('btnRunes').disabled = !connected;
   $('btnItems').disabled = !connected;
 }
@@ -89,6 +94,7 @@ function renderChampSelect(s) {
   const cs = s.champSelect || {};
   if (!cs.active || !cs.enemies || !cs.enemies.length) {
     box.classList.add('hidden');
+    $('pickTips').innerHTML = '';
     return;
   }
   box.classList.remove('hidden');
@@ -105,16 +111,16 @@ function renderChampSelect(s) {
     const name = document.createElement('span');
     name.textContent = champ.name;
     div.append(img, name);
-    div.onclick = () => showTips([champ.name]);
+    div.onclick = () => showTips([champ.name], 'pickTips');
     list.appendChild(div);
   }
   $('pickHint').textContent =
     'Нажми на чемпиона врага — покажу, как против него стоять. Подбор «кого взять» по винрейту появится во второй версии.';
-  showTips(cs.enemies.map((id) => (champById(id) || {}).name).filter(Boolean));
+  showTips(cs.enemies.map((id) => (champById(id) || {}).name).filter(Boolean), 'pickTips');
 }
 
-async function showTips(names) {
-  const box = $('tips');
+async function showTips(names, target = 'tips') {
+  const box = $(target);
   box.innerHTML = '';
   for (const name of names) {
     const tip = await ipcRenderer.invoke('counter:tip', name);
@@ -243,6 +249,10 @@ $('btnItems').onclick = async () => {
 };
 
 ipcRenderer.on('state', (_e, s) => {
+  if (s.catalog && s.catalog.champions && s.catalog.champions.length && !state.catalog.champions.length) {
+    state.catalog = s.catalog;
+    renderCatalog();
+  }
   renderStatus(s);
   renderChampSelect(s);
 });

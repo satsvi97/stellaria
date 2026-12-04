@@ -47,3 +47,14 @@ test('resolveRunes returns nulls when a perk is unknown', () => {
   assert.strictEqual(r.primaryStyleId, null);
   assert.strictEqual(r.subStyleId, null);
 });
+
+test('rejects a page without runes or items instead of caching a blank build', () => {
+  const { validateBuild } = require('../src/stats-source');
+  assert.throws(() => validateBuild({ perkIds: [], groups: [], skills: [] }), /нет данных/i);
+});
+
+test('accepts a complete parsed build', () => {
+  const { validateBuild } = require('../src/stats-source');
+  const b = parseBuild(html);
+  assert.strictEqual(validateBuild(b), true);
+});

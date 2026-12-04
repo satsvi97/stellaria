@@ -86,6 +86,17 @@ function resolveRunes(perkIds, statMods, treeMap) {
 
 const LANES = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'support' };
 
+// Пустая страница (капча, новый макет, чемпион без данных) не должна попадать в кэш:
+// иначе кнопки остаются активными и весь патч отдаётся пустышка.
+function validateBuild(parsed) {
+  const perkIds = (parsed && parsed.perkIds) || [];
+  const groups = (parsed && parsed.groups) || [];
+  if (perkIds.length < 6 || !groups.some((g) => g.ids && g.ids.length)) {
+    throw new Error('нет данных о билде на странице');
+  }
+  return true;
+}
+
 async function fetchRuneTrees(patch, cacheDir) {
   const cachePath = path.join(cacheDir, `runes-${patch}.json`);
   if (fs.existsSync(cachePath)) return buildTreeMap(JSON.parse(fs.readFileSync(cachePath, 'utf8')));
@@ -101,6 +112,7 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
   const url = `https://www.lolalytics.com/lol/${championKey.toLowerCase()}/build/?lane=${lane}`;
   const html = await httpGet(url);
   const parsed = parseBuild(html);
+  validateBuild(parsed);
   const trees = await fetchRuneTrees(patch, cacheDir);
   const runes = resolveRunes(parsed.perkIds, parsed.statMods, trees);
 
@@ -135,4 +147,4 @@ function cachedBuild(cacheDir, patch, championKey, role) {
   }
 }
 
-module.exports = { parseBuild, resolveRunes, buildTreeMap, fetchBuild, cachedBuild, httpGet };
+module.exports = { parseBuild, resolveRunes, buildTreeMap, fetchBuild, cachedBuild, httpGet, validateBuild };

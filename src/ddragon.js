@@ -4,13 +4,16 @@ const { httpGet } = require('./stats-source');
 
 const BASE = 'https://ddragon.leagueoflegends.com';
 
-async function cachedJson(cacheDir, key, url) {
+async function cachedJson(cacheDir, key, url, maxAgeMs) {
   const file = path.join(cacheDir, `${key}.json`);
   if (fs.existsSync(file)) {
-    try {
-      return JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch {
-      // битый кэш — перекачаем
+    const fresh = !maxAgeMs || Date.now() - fs.statSync(file).mtimeMs < maxAgeMs;
+    if (fresh) {
+      try {
+        return JSON.parse(fs.readFileSync(file, 'utf8'));
+      } catch {
+        // битый кэш — перекачаем
+      }
     }
   }
   const raw = await httpGet(url);
@@ -19,8 +22,10 @@ async function cachedJson(cacheDir, key, url) {
   return JSON.parse(raw);
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+
 async function latestPatch(cacheDir) {
-  const versions = await cachedJson(cacheDir, 'versions', `${BASE}/api/versions.json`);
+  const versions = await cachedJson(cacheDir, 'versions', `${BASE}/api/versions.json`, DAY);
   return versions[0];
 }
 

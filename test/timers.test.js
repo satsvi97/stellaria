@@ -27,7 +27,7 @@ test('elder dragon killed later overrides the previous dragon timer', () => {
       { EventName: 'DragonKill', EventTime: 1600, DragonType: 'Elder' },
     ],
   });
-  assert.strictEqual(t.find((x) => x.key === 'dragon').spawnAt, 1900);
+  assert.strictEqual(t.find((x) => x.key === 'dragon').spawnAt, 1960);
 });
 
 test('timer before first dragon shows upcoming spawn time', () => {
@@ -35,4 +35,30 @@ test('timer before first dragon shows upcoming spawn time', () => {
   const d = t.find((x) => x.key === 'dragon');
   assert.strictEqual(d.state, 'upcoming');
   assert.strictEqual(d.spawnAt, 300);
+});
+
+test('first baron spawns at 20:00', () => {
+  const t = computeTimers({ gameTime: 1000, events: [] });
+  const b = t.find((x) => x.key === 'baron');
+  assert.strictEqual(b.spawnAt, 1200);
+  assert.strictEqual(b.state, 'upcoming');
+});
+
+test('herald does not respawn after being killed', () => {
+  const t = computeTimers({ gameTime: 1000, events: [{ EventName: 'HeraldKill', EventTime: 900 }] });
+  const h = t.find((x) => x.key === 'herald');
+  assert.strictEqual(h.state, 'dead');
+  assert.strictEqual(h.spawnAt, null);
+});
+
+test('elder dragon respawns in six minutes, not five', () => {
+  const t = computeTimers({ gameTime: 1700, events: [{ EventName: 'DragonKill', EventTime: 1600, DragonType: 'Elder' }] });
+  assert.strictEqual(t.find((x) => x.key === 'dragon').spawnAt, 1960);
+});
+
+test('timerText shows remaining time, not absolute spawn time', () => {
+  const { timerText } = require('../src/timers');
+  assert.strictEqual(timerText({ state: 'upcoming', spawnAt: 300 }, 120), '3:00');
+  assert.strictEqual(timerText({ state: 'alive', spawnAt: 300 }, 900), 'жив');
+  assert.strictEqual(timerText({ state: 'dead', spawnAt: 610 }, 360), '4:10');
 });
