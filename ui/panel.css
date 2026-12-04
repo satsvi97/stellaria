@@ -85,8 +85,8 @@ main { padding: 12px 24px 28px; max-width: none; width: 100%; box-sizing: border
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
 /* выбор */
-.roles { margin-top: 10px; gap: 6px; }
-.roles button { width: 48px; height: 34px; padding: 0; display: grid; place-items: center; }
+.roles { margin-top: 10px; gap: 4px; }
+.roles button { width: 46px; height: 34px; padding: 0; display: grid; place-items: center; }
 .roles button.active { border-color: var(--teal); background: #2a1440; }
 .roles img { width: 22px; height: 22px; object-fit: contain; opacity: 0.8; }
 .roles button.active img { opacity: 1; }
@@ -206,3 +206,55 @@ main { padding: 12px 24px 28px; max-width: none; width: 100%; box-sizing: border
 .pool-card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 10px; text-align: center; }
 .pool-name { font-size: 13px; margin: 6px 0 2px; }
 .pool-wr { font-size: 12px; color: var(--teal); }
+
+/* ——— крупнее карточки и декоративные детали */
+.card { position: relative; }
+.card::before {
+  content: "";
+  position: absolute; left: 18px; right: 18px; top: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(232, 195, 150, 0.45), transparent);
+  pointer-events: none;
+}
+h2::before {
+  content: "✦";
+  color: var(--pink);
+  font-size: 9px;
+  margin-right: 7px;
+  opacity: 0.85;
+  vertical-align: 1px;
+}
+
+.match {
+  padding: 14px 16px;
+  gap: 22px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+}
+.match .icon.small { width: 52px; height: 52px; border-radius: 12px; }
+.match-result { font-size: 15px; }
+.match b { font-size: 17px; }
+.match-champ .muted { font-size: 13px; }
+.match-kda, .match-cs, .match-vision { min-width: 74px; text-align: right; }
+
+.pool-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.champ-card { padding: 18px 12px 14px; border-radius: 16px; }
+.champ-card img { width: 64px; height: 64px; border-radius: 14px; }
+.champ-card-name { font-size: 15px; margin-top: 8px; }
+.wr { font-size: 13px; }
+.pool-role { font-size: 19px; }
+
+.session-stats { font-size: 15px; gap: 24px; }
+.stat-value { font-size: 26px; }
+#summary { gap: 44px; }
+.mini { font-size: 14px; }
+
+/* звёздный орнамент внизу панели */
+.ornament {
+  display: flex; align-items: center; gap: 10px;
+  color: rgba(232, 195, 150, 0.45); font-size: 10px;
+  margin: 22px auto 6px; max-width: 520px;
+}
+.ornament::before, .ornament::after {
+  content: ""; flex: 1; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(232, 195, 150, 0.3), transparent);
+}
