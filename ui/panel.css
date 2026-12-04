@@ -307,3 +307,13 @@ h2::before {
 .wstat.good b { color: var(--teal); }
 .wstat.bad b { color: var(--pink); }
 .wstat.tier b { font-size: 22px; }
+
+.istat, .istat-head {
+  display: grid; grid-template-columns: 44px 1fr 60px 80px 70px;
+  align-items: center; gap: 12px; padding: 6px 0;
+  border-bottom: 1px solid rgba(58, 36, 80, 0.5);
+}
+.istat-head { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.istat-name { font-size: 13px; }
+.istat-num { font-size: 13px; text-align: right; }
+.istat-delta { font-size: 13px; text-align: right; }

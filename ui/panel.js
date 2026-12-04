@@ -260,6 +260,28 @@ async function renderBuild(build) {
     }
   }
 
+  // эффективность предметов по своим матчам
+  const itemBox = $('itemStats');
+  itemBox.innerHTML = '';
+  if (champForBuild) {
+    const is = await ipcRenderer.invoke('itemstats:get', champForBuild.id).catch(() => null);
+    if (is && is.ok && is.items.length) {
+      const rows = is.items.slice(0, 10).map((it) => `
+        <div class="istat">
+          <img class="icon small" src="${itemIcon(it.id)}" alt="">
+          <div class="istat-name">${(state.catalog.items[String(it.id)] || {}).name || it.id}</div>
+          <div class="istat-num">${it.games}</div>
+          <div class="istat-num">${it.winrate} %</div>
+          <div class="istat-delta ${it.delta > 0 ? 'good' : it.delta < 0 ? 'bad' : ''}">${it.delta > 0 ? '+' : ''}${it.delta} %</div>
+        </div>`).join('');
+      itemBox.innerHTML = `
+        <h2 style="margin-top:18px">Эффективность предметов</h2>
+        <div class="muted small" style="margin-bottom:8px">По твоим матчам на этом чемпионе. Твой средний винрейт — ${is.baseline} %.</div>
+        <div class="istat-head"><span></span><span>предмет</span><span>игр</span><span>винрейт</span><span>Δ</span></div>
+        ${rows}`;
+    }
+  }
+
   const skills = $('skills');
   skills.innerHTML = '';
   (build.skills || []).forEach((letter, i) => {
