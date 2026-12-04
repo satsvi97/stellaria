@@ -86,10 +86,17 @@ main { padding: 12px 24px 28px; max-width: 1120px; }
 
 /* выбор */
 .roles { margin-top: 10px; gap: 6px; }
-.roles button { width: 44px; height: 32px; padding: 0; display: grid; place-items: center; }
+.roles button { width: 48px; height: 34px; padding: 0; display: grid; place-items: center; }
 .roles button.active { border-color: var(--teal); background: #2a1440; }
-.roles svg { width: 16px; height: 16px; fill: var(--muted); }
-.roles button.active svg { fill: var(--teal); }
+.roles img { width: 22px; height: 22px; object-fit: contain; opacity: 0.8; }
+.roles button.active img { opacity: 1; }
+
+.dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--teal); box-shadow: 0 0 8px var(--teal);
+  margin-right: 8px; vertical-align: middle;
+}
+.dot.off { background: #6b5b7a; box-shadow: none; }
 
 .chip {
   margin-top: 12px; padding: 10px 12px; border-radius: 12px;

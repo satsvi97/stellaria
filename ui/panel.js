@@ -61,20 +61,12 @@ function renderCatalog() {
 
   const roles = $('roles');
   roles.innerHTML = '';
-  const ICONS = {
-    top: "M8 1 L15 15 H1 Z",
-    jungle: "M8 1 L14 10 H2 Z M6.6 10 H9.4 V15 H6.6 Z",
-    middle: "M8 1 L15 8 L8 15 L1 8 Z",
-    bottom: "M1 1 H6.5 V6.5 H1 Z M9.5 9.5 H15 V15 H9.5 Z",
-    support: "M6.4 1 H9.6 V6.4 H15 V9.6 H9.6 V15 H6.4 V9.6 H1 V6.4 H6.4 Z",
-  };
+  const ICON_FILE = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'utility' };
   for (const [key, label] of ROLES) {
     const b = document.createElement('button');
-    b.textContent = label;
     b.title = label;
     b.className = key === state.pick.role ? 'active' : '';
-    b.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${ICONS[key] || ''}" /></svg>`;
-    b.title = label;
+    b.innerHTML = `<img src="../assets/positions/${ICON_FILE[key]}.png" alt="${label}" />`;
     b.onclick = () => {
       state.pick.role = key;
       renderCatalog();
@@ -107,13 +99,15 @@ function renderStatus(s) {
   const roleLabel = (ROLES.find(([k]) => k === state.pick.role) || [, '—'])[1];
   $('chipInfo').textContent = `Патч ${state.catalog.patch || '—'} · позиция «${roleLabel}»`;
   if (s.error) {
-    $('status').textContent = s.error;
+    $('statusText').textContent = s.error;
     $('status').className = 'muted';
+    $('connDot').className = 'dot off';
   } else {
-    $('status').textContent = connected
+    $('statusText').textContent = connected
       ? `Клиент подключён${s.summoner ? ` · ${s.summoner.gameName}#${s.summoner.tagLine}` : ''}`
       : 'Клиент Лиги не запущен';
     $('status').className = connected ? 'muted gold' : 'muted';
+    $('connDot').className = connected ? 'dot' : 'dot off';
   }
   $('btnRunes').disabled = !connected;
   $('btnItems').disabled = !connected;
