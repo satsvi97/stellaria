@@ -324,20 +324,28 @@ ipcRenderer.on('state', (_e, s) => {
 })();
 
 // ——— вкладки
-const viewBuild = $('viewBuild');
-const viewMatches = $('viewMatches');
+const TABS = {
+  build: ['viewBuild', 'tabBuild'],
+  matches: ['viewMatches', 'tabMatches'],
+  pool: ['viewPool', 'tabPool'],
+  ranks: ['viewRanks', 'tabRanks'],
+};
 
 function showTab(which) {
-  const build = which === 'build';
-  viewBuild.classList.toggle('hidden', !build);
-  viewMatches.classList.toggle('hidden', build);
-  $('tabBuild').classList.toggle('active', build);
-  $('tabMatches').classList.toggle('active', !build);
-  if (!build) loadMatches();
+  for (const [key, [view, tab]] of Object.entries(TABS)) {
+    $(view).classList.toggle('hidden', key !== which);
+    $(tab).classList.toggle('active', key === which);
+  }
+  if (which === 'matches') loadMatches();
+  if (which === 'pool') loadPool();
+  if (which === 'ranks') loadRanks();
 }
 
 $('tabBuild').onclick = () => showTab('build');
 $('tabMatches').onclick = () => showTab('matches');
+$('tabPool').onclick = () => showTab('pool');
+$('tabRanks').onclick = () => showTab('ranks');
+$('profileLink').onclick = () => ipcRenderer.invoke('open:profile');
 
 // ——— мои матчи
 function timeAgo(ts) {
@@ -498,3 +506,105 @@ function renderMiniSession(session, ok, stats) {
 }
 
 loadMatches();
+
+// ——— пул чемпионов
+const ROLE_LABEL = { top: 'Топ', jungle: 'Лес', middle: 'Мид', bottom: 'Бот', support: 'Саппорт' };
+const ROLE_FILE = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'utility' };
+let poolLoaded = false;
+
+async function loadPool() {
+  if (poolLoaded) return;
+  poolLoaded = true;
+  const res = await ipcRenderer.invoke('pool:get');
+  const box = $('viewPool');
+  if (!res.ok) {
+    box.innerHTML = `<section class="card"><div class="muted">Клиент не отдал мастерство: ${res.error}</div></section>`;
+    return;
+  }
+  if (!res.roles.length) {
+    box.innerHTML = '<section class="card"><div class="muted">Пул соберётся, когда появятся матчи с ролями.</div></section>';
+    return;
+  }
+  box.innerHTML = '';
+  for (const role of res.roles) {
+    const section = document.createElement('section');
+    section.className = 'card';
+    const cards = role.champions
+      .map((c) => {
+        const good = c.winrate >= 55;
+        const bad = c.winrate < 45;
+        return `<div class="champ-card">
+          <img src="${champIcon(championAlias(c.championId) || '')}" alt="" />
+          <div class="champ-card-name">${championName(c.championId)}</div>
+          <div class="wr ${good ? 'good' : bad ? 'bad' : ''}">${c.winrate} % · ${c.wins}П–${c.games - c.wins}П</div>
+          <div class="muted small">${c.kda} KDA</div>
+          ${c.masteryLevel ? `<div class="muted small">мастерство ${c.masteryLevel}</div>` : ''}
+        </div>`;
+      })
+      .join('');
+    section.innerHTML = `
+      <div class="pool-head">
+        <img class="role-icon" src="../assets/positions/${ROLE_FILE[role.role]}.png" alt="" />
+        <div>
+          <div class="pool-role">${ROLE_LABEL[role.role]}</div>
+          <div class="muted small">${role.games} матчей</div>
+        </div>
+      </div>
+      <div class="pool-grid">${cards}</div>`;
+    box.appendChild(section);
+  }
+}
+
+// ——— ранги
+const QUEUE_NAMES = { RANKED_SOLO_5x5: 'Ранговая одиночная', RANKED_FLEX_SR: 'Ранговая гибкая' };
+let ranksLoaded = false;
+
+async function loadRanks() {
+  if (ranksLoaded) return;
+  ranksLoaded = true;
+  const res = await ipcRenderer.invoke('ranks:get');
+  const box = $('viewRanks');
+  if (!res.ok) {
+    box.innerHTML = `<section class="card"><div class="muted">Клиент не отдал ранги: ${res.error}</div></section>`;
+    return;
+  }
+  const rankedTypes = ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR'];
+  const queues = ((res.stats && res.stats.queues) || []).filter((q) =>
+    rankedTypes.some((t) => (q.queueType || '').includes(t))
+  );
+  const cards = queues.map((q) => {
+    const rated = q.tier && q.tier !== 'NONE' && q.tier !== '';
+    const name = (q.queueType || '').includes('SOLO') ? 'Ранговая одиночная' : 'Ранговая гибкая';
+    return `<div class="rank-card">
+      <div class="muted small">${name}</div>
+      <div class="rank-tier">${rated ? `${q.tier} ${q.division || ''}` : 'Без ранга'}</div>
+      ${rated ? `<div class="muted small">${q.leaguePoints} LP · ${q.wins}П–${q.losses}П</div>` : ''}
+    </div>`;
+  }).join('');
+
+  const matchesHtml = res.ranked.length
+    ? res.ranked.slice(0, 10).map((m) => `
+        <div class="match ${m.win ? 'win' : 'lose'}">
+          <div class="match-champ">
+            <img class="icon small" src="${champIcon(championAlias(m.championId) || '')}" alt="">
+            <div>
+              <div class="match-result">${m.win ? 'Победа' : 'Поражение'}</div>
+              <div class="muted">${championName(m.championId)} · ${mmss(m.durationSec)} · ${timeAgo(m.createdAt)}</div>
+            </div>
+          </div>
+          <div class="match-kda"><b>${m.kills}/${m.deaths}/${m.assists}</b><div class="muted">KDA</div></div>
+          <div class="match-cs"><b>${m.cs}</b><div class="muted">CS</div></div>
+          <div class="match-vision"><b>${m.vision}</b><div class="muted">обзор</div></div>
+        </div>`).join('')
+    : '<div class="muted">В ранкеде пока нет игр — когда сыграешь, они появятся здесь. Изменение LP клиент наружу не отдаёт, так что график сделаем позже.</div>';
+
+  box.innerHTML = `
+    <section class="card">
+      <h2>Текущие ранги</h2>
+      <div class="rank-grid">${cards || '<div class="muted">Ранговые данные недоступны.</div>'}</div>
+    </section>
+    <section class="card">
+      <h2>Ранговые матчи</h2>
+      ${matchesHtml}
+    </section>`;
+}

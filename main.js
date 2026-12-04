@@ -1,5 +1,5 @@
 const path = require('node:path');
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell } = require('electron');
 
 const { LcuClient } = require('./src/lcu');
 const { applyRunes } = require('./src/apply');
@@ -13,6 +13,7 @@ const ddragon = require('./src/ddragon');
 const { fetchMatches } = require('./src/matches');
 const { summarize } = require('./src/stats');
 const { sessionAdvice } = require('./src/session');
+const { poolByRole } = require('./src/pool');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -270,6 +271,38 @@ ipcMain.handle('matches:get', async () => {
   } catch (err) {
     return { ok: false, error: err.message, matches: [], stats: summarize([]), session: sessionAdvice([]) };
   }
+});
+
+ipcMain.handle('pool:get', async () => {
+  try {
+    const [matches, mastery] = await Promise.all([
+      fetchMatches(lcu, 100),
+      lcu.get('/lol-champion-mastery/v1/local-player/champion-mastery'),
+    ]);
+    return { ok: true, roles: poolByRole(matches, mastery) };
+  } catch (err) {
+    return { ok: false, error: err.message, roles: [] };
+  }
+});
+
+ipcMain.handle('ranks:get', async () => {
+  try {
+    const [stats, matches] = await Promise.all([
+      lcu.get('/lol-ranked/v1/current-ranked-stats'),
+      fetchMatches(lcu, 100),
+    ]);
+    const ranked = matches.filter((m) => m.queueId === 420 || m.queueId === 440);
+    return { ok: true, stats, ranked };
+  } catch (err) {
+    return { ok: false, error: err.message, stats: null, ranked: [] };
+  }
+});
+
+ipcMain.handle('open:profile', () => {
+  const s = state.summoner;
+  if (!s) return false;
+  shell.openExternal(`https://www.op.gg/summoners/ru/${encodeURIComponent(s.gameName + '-' + s.tagLine)}`);
+  return true;
 });
 
 ipcMain.handle('window:ingame', () => {

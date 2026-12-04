@@ -174,6 +174,35 @@ main { padding: 12px 24px 28px; max-width: 1120px; }
 .match b { font-size: 15px; }
 
 .pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+
+/* вкладка «Пул» */
+#viewPool, #viewRanks { display: flex; flex-direction: column; gap: 14px; }
+.pool-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.role-icon { width: 28px; height: 28px; object-fit: contain; }
+.pool-role { font-family: Cinzel, serif; font-size: 16px; color: var(--gold); letter-spacing: 0.08em; }
+.pool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.champ-card {
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2);
+  padding: 12px 10px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px;
+}
+.champ-card img { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); }
+.champ-card-name { font-size: 13px; margin-top: 4px; }
+.wr { font-size: 12px; color: var(--muted); }
+.wr.good { color: var(--teal); }
+.wr.bad { color: var(--pink); }
+
+/* вкладка «Ранги» */
+.rank-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.rank-card { border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); padding: 14px 16px; }
+.rank-tier { font-family: Cinzel, serif; font-size: 18px; color: var(--gold); margin: 4px 0 2px; }
+
+.profile-link {
+  position: absolute; top: 10px; right: 12px;
+  background: transparent; border: none; padding: 4px;
+  color: var(--muted); cursor: pointer; line-height: 0;
+}
+.profile-link:hover { color: var(--pink); }
+
 .pool-card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 10px; text-align: center; }
 .pool-name { font-size: 13px; margin: 6px 0 2px; }
 .pool-wr { font-size: 12px; color: var(--teal); }
