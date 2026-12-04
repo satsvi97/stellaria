@@ -76,6 +76,18 @@ function renderCatalog() {
   }
 }
 
+// переключатель источника сборки: про-билды пока без источника
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('#buildSourceSwitch .mode');
+  if (!btn) return;
+  for (const b of document.querySelectorAll('#buildSourceSwitch .mode')) b.classList.toggle('active', b === btn);
+  if (btn.dataset.src === 'pro') {
+    $('buildNote').textContent = 'Про-билды отдельным источником не отдаются: нужен Riot API или партнёрский сайт. Статистика соло-очереди — честная и полная.';
+  } else {
+    $('buildNote').textContent = 'Сборка усреднённая по статистике: старт → ядро (предметы 1–3) → 4–6-й.';
+  }
+});
+
 function renderStatus(s) {
   const connected = s.clientConnected;
   if (s.appVersion) $('version').textContent = s.appVersion;
@@ -155,15 +167,17 @@ async function showTips(names, target = 'tips') {
     box.appendChild(div);
   }
   if (!box.children.length) box.innerHTML = '<div class="muted">Советов против этих чемпионов пока нет.</div>';
+  if ($('tipsTitle')) $('tipsTitle').classList.toggle('hidden', !box.children.length);
 }
 
 const GROUP_LABELS = {
   'Starting Items': 'Старт',
-  'Core Build': 'Кор',
+  'Core Build': 'Ядро (предметы 1–3)',
   'Item 4': '4-й предмет',
   'Item 5': '5-й предмет',
-  'Item 6': '6-й предмет',
+  'Item 6': '6-й предмет (альтернатива)',
 };
+const GROUP_ORDER = ['Starting Items', 'Core Build', 'Item 4', 'Item 5', 'Item 6'];
 
 async function renderBuild(build) {
   currentBuild = build;
@@ -192,7 +206,10 @@ async function renderBuild(build) {
 
   const items = $('items');
   items.innerHTML = '';
-  for (const group of build.groups || []) {
+  const ordered = (build.groups || [])
+    .slice()
+    .sort((a, b) => GROUP_ORDER.indexOf(a.label) - GROUP_ORDER.indexOf(b.label));
+  for (const group of ordered) {
     const div = document.createElement('div');
     div.className = 'item-group';
     div.innerHTML = `<div class="label">${GROUP_LABELS[group.label] || group.label}</div>`;
@@ -224,6 +241,7 @@ async function renderBuild(build) {
     skills.appendChild(s);
   });
 
+  $('buildNote').textContent = 'Сборка усреднённая по статистике: старт → ядро (предметы 1–3) → 4–6-й. Альтернативные слоты отмечены отдельно.';
   $('notice').textContent = '';
 
   const jungleBox = $('jungle');

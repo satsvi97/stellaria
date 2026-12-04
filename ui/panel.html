@@ -88,7 +88,12 @@
             <div id="runes" class="row runes"></div>
 
             <h2>Предметы</h2>
+            <div class="mode-switch" id="buildSourceSwitch">
+              <button class="mode active" data-src="solo">solo Q</button>
+              <button class="mode" data-src="pro" title="Нужен источник профессиональных сборок">про-билд</button>
+            </div>
             <div id="items" class="item-groups"></div>
+            <div id="buildNote" class="muted small" style="margin-top:10px"></div>
 
             <h2>Скиллы</h2>
             <div id="skills" class="row skills"></div>
@@ -96,7 +101,7 @@
             <h2 id="jungleTitle" class="hidden">Лес — первая минута</h2>
             <div id="jungle" class="hidden"></div>
 
-            <h2>Против кого</h2>
+            <h2 id="tipsTitle" class="hidden">Против кого</h2>
             <div id="tips"></div>
 
             <div id="notice" class="muted"></div>
