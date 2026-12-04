@@ -357,3 +357,26 @@ h2::before {
 }
 .tier-champ img { width: 40px; height: 40px; border-radius: 9px; }
 .tier-champ b { font-size: 14px; }
+
+/* тиры: крупнее, явные разделители, поиск и фильтры */
+#viewTier .card { padding: 18px 20px 22px; }
+.tier-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0 6px; }
+.tier-tools input { max-width: 280px; }
+.tier-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.tier-filter {
+  padding: 6px 12px; font-size: 12px; border-radius: 10px;
+  background: transparent; border: 1px solid var(--line); color: var(--muted);
+}
+.tier-filter.active { color: var(--text); border-color: var(--gold); background: var(--panel-2); }
+
+.tier-row {
+  padding: 30px 0;
+  border-top: 1px solid rgba(232, 195, 150, 0.32);
+  box-shadow: 0 -10px 22px -18px rgba(232, 195, 150, 0.6);
+}
+.tier-row:first-of-type { border-top: none; box-shadow: none; padding-top: 18px; }
+.tier-badge { width: 64px; height: 64px; font-size: 26px; border-radius: 16px; }
+.tier-champs { gap: 14px; }
+.tier-champ { font-size: 15px; padding: 10px 18px 10px 10px; border-radius: 13px; }
+.tier-champ img { width: 48px; height: 48px; border-radius: 10px; }
+.tier-champ b { font-size: 15px; }

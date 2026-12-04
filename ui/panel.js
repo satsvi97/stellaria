@@ -852,15 +852,102 @@ async function loadTft() {
 
 // ——— тир-лист
 let tierRole = 'middle';
+let tierQuery = '';
+let tierFilter = 'all';
 let tierTimer = null;
+let tierData = null;
 
-function renderTier(res) {
-  const box = $('viewTier');
-  const roles = ['top', 'jungle', 'middle', 'bottom', 'support'];
-  const roleButtons = roles
+const TIER_ROLES = ['top', 'jungle', 'middle', 'bottom', 'support'];
+
+function tierControls(allTiers) {
+  const roleButtons = TIER_ROLES
     .map((r) => `<button class="mode ${r === tierRole ? 'active' : ''}" data-role="${r}">${ROLE_LABEL[r]}</button>`)
     .join('');
 
+  const tierButtons = [['all', 'все'], ...allTiers.map((x) => [x, x])]
+    .map(([key, label]) => `<button class="tier-filter ${tierFilter === key ? 'active' : ''}" data-tier="${key}">${label}</button>`)
+    .join('');
+
+  return `
+    <div class="mode-switch">${roleButtons}</div>
+    <div class="tier-tools">
+      <input id="tierSearch" placeholder="Поиск по чемпиону" value="${tierQuery.replace(/"/g, '&quot;')}" />
+      <div class="tier-filters">${tierButtons}</div>
+    </div>`;
+}
+
+function bindTierControls() {
+  for (const b of document.querySelectorAll('#viewTier .mode')) {
+    b.onclick = () => {
+      tierRole = b.dataset.role;
+      tierData = null;
+      tierFilter = 'all';
+      loadTier();
+    };
+  }
+  for (const b of document.querySelectorAll('#viewTier .tier-filter')) {
+    b.onclick = () => {
+      tierFilter = b.dataset.tier;
+      renderTierBody();
+    };
+  }
+  const input = document.getElementById('tierSearch');
+  if (input) {
+    input.oninput = () => {
+      tierQuery = input.value;
+      renderTierBody(input.value.length);
+    };
+  }
+}
+
+function renderTierBody(caret) {
+  const box = $('viewTier');
+  const groups = tierData || [];
+  const allTiers = groups.map((g) => g.tier);
+  const q = tierQuery.trim().toLowerCase();
+
+  const filtered = groups
+    .filter((g) => tierFilter === 'all' || g.tier === tierFilter)
+    .map((g) => ({
+      tier: g.tier,
+      champions: g.champions.filter((c) => !q || c.name.toLowerCase().includes(q)),
+    }))
+    .filter((g) => g.champions.length);
+
+  const rows = filtered
+    .map((g) => `
+      <div class="tier-row">
+        <div class="tier-badge ${/^S/.test(g.tier) ? 's' : /^A/.test(g.tier) ? 'a' : /^B/.test(g.tier) ? 'b' : 'c'}">${g.tier}</div>
+        <div class="tier-champs">
+          ${g.champions.map((c) => `
+            <div class="tier-champ" title="${c.name} · ${c.winrate} % побед">
+              <img src="${champIcon(c.alias)}" alt="">
+              <span>${c.name}</span>
+              <b>${c.winrate === null ? '—' : c.winrate + ' %'}</b>
+            </div>`).join('')}
+        </div>
+      </div>`).join('');
+
+  box.innerHTML = `
+    <section class="card">
+      <h2>Тиры · ${ROLE_LABEL[tierRole]}</h2>
+      ${tierControls(allTiers)}
+      <div class="muted small" style="margin:6px 0 4px">Считано по винрейту страниц чемпионов на текущем патче.</div>
+      ${rows || '<div class="muted" style="margin-top:14px">Никого не нашлось — очисти поиск или выбери другой тир.</div>'}
+    </section>`;
+
+  bindTierControls();
+  if (caret) {
+    const input = document.getElementById('tierSearch');
+    if (input) {
+      input.focus();
+      input.setSelectionRange(caret, caret);
+    }
+  }
+}
+
+function renderTier(res) {
+  const box = $('viewTier');
   if (!res.ok) {
     box.innerHTML = `<section class="card"><div class="muted">Не получилось: ${res.error || 'нет данных'}</div></section>`;
     return;
@@ -871,54 +958,23 @@ function renderTier(res) {
     box.innerHTML = `
       <section class="card">
         <h2>Тиры · ${ROLE_LABEL[tierRole]}</h2>
-        <div class="mode-switch">${roleButtons}</div>
-        <div class="muted">Считаю тир-лист по страницам чемпионов: ${p.done} из ${p.total} (${pct} %). Это займёт пару минут, потом результат закэшируется.</div>
+        ${tierControls([])}
+        <div class="muted">Считаю тир-лист по страницам чемпионов: ${p.done} из ${p.total} (${pct} %). Пара минут, потом закэшируется.</div>
         <div class="role-bar" style="margin-top:10px"><span style="width:${pct}%"></span></div>
       </section>`;
-    bindTierRoles();
+    bindTierControls();
     clearTimeout(tierTimer);
     tierTimer = setTimeout(loadTier, 4000);
     return;
   }
-
-  const groups = (res.groups || [])
-    .map((g) => `
-      <div class="tier-row">
-        <div class="tier-badge ${/S/.test(g.tier) ? 's' : /^A/.test(g.tier) ? 'a' : /^B/.test(g.tier) ? 'b' : 'c'}">${g.tier}</div>
-        <div class="tier-champs">
-          ${g.champions.map((c) => `
-            <div class="tier-champ" title="${c.name} · ${c.winrate} % побед">
-              <img src="${champIcon(c.alias)}" alt="">
-              <span>${c.name}</span>
-              <b>${c.winrate === null ? '—' : c.winrate + ' %'}</b>
-            </div>`).join('')}
-        </div>
-      </div>`)
-    .join('');
-
-  box.innerHTML = `
-    <section class="card">
-      <h2>Тиры · ${ROLE_LABEL[tierRole]}</h2>
-      <div class="mode-switch">${roleButtons}</div>
-      <div class="muted small" style="margin:8px 0 14px">Считано по винрейту страниц чемпионов на текущем патче, а не скопировано с чужого тир-листа.</div>
-      ${groups || '<div class="muted">Пусто.</div>'}
-    </section>`;
-  bindTierRoles();
+  tierData = res.groups || [];
+  renderTierBody();
 }
 
-function bindTierRoles() {
-  for (const b of document.querySelectorAll('#viewTier .mode')) {
-    b.onclick = () => {
-      tierRole = b.dataset.role;
-      loadTier(true);
-    };
-  }
-}
-
-async function loadTier(force) {
+async function loadTier() {
   clearTimeout(tierTimer);
-  if (force) {
-    // смена роли: перерисовываем сразу, чтобы кнопка отозвалась
+  if (!tierData) {
+    $('viewTier').innerHTML = '<section class="card"><div class="muted">Загружаю тир-лист…</div></section>';
   }
   const res = await ipcRenderer.invoke('tierlist:get', tierRole);
   renderTier(res);
