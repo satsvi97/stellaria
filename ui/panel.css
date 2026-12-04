@@ -337,3 +337,23 @@ h2::before {
 }
 .tier-champ img { width: 28px; height: 28px; border-radius: 6px; }
 .tier-champ b { color: var(--gold); font-weight: 600; }
+
+/* тир-лист: крупнее и с разделением */
+.tier-row {
+  display: flex; gap: 18px; align-items: flex-start;
+  padding: 22px 0;
+  border-top: 1px solid rgba(232, 195, 150, 0.16);
+}
+.tier-row:first-of-type { border-top: none; }
+.tier-badge {
+  width: 56px; height: 56px; border-radius: 14px;
+  font-size: 24px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.tier-champs { display: flex; flex-wrap: wrap; gap: 12px; flex: 1; }
+.tier-champ {
+  gap: 10px; padding: 8px 14px 8px 8px; border-radius: 12px;
+  font-size: 14px;
+}
+.tier-champ img { width: 40px; height: 40px; border-radius: 9px; }
+.tier-champ b { font-size: 14px; }
