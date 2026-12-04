@@ -127,7 +127,7 @@ async function showTips(names) {
   if (!box.children.length) box.innerHTML = '<div class="muted">Советов против этих чемпионов пока нет.</div>';
 }
 
-function renderBuild(build) {
+async function renderBuild(build) {
   currentBuild = build;
   $('build').classList.remove('hidden');
   const champ = state.catalog.champions.find((c) => c.alias === build.championKey) || { name: build.championKey, id: 0 };
@@ -185,6 +185,21 @@ function renderBuild(build) {
   });
 
   $('notice').textContent = '';
+
+  const jungleBox = $('jungle');
+  const jungleTitle = $('jungleTitle');
+  if (build.role === 'jungle') {
+    const route = await ipcRenderer.invoke('jungle:get', champ.id);
+    jungleTitle.classList.remove('hidden');
+    jungleBox.classList.remove('hidden');
+    jungleBox.innerHTML = `<div class="row">${(route.path || [])
+      .map((step) => `<span class="skill" style="min-width:auto;padding:0 10px;font-size:13px">${step}</span>`)
+      .join('<span class="arrow">›</span>')}</div>
+      ${route.note ? `<div class="muted" style="margin-top:8px">${route.note}</div>` : ''}`;
+  } else {
+    jungleTitle.classList.add('hidden');
+    jungleBox.classList.add('hidden');
+  }
 }
 
 async function loadBuild() {

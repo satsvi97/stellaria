@@ -12,8 +12,11 @@ const { liveGet } = require('./src/live');
 const ddragon = require('./src/ddragon');
 
 let jungleRoute = () => null;
+let defaultRoute = () => null;
 try {
-  jungleRoute = require('./src/jungle').jungleRoute;
+  const jungle = require('./src/jungle');
+  jungleRoute = jungle.jungleRoute;
+  defaultRoute = jungle.defaultRoute;
 } catch {
   // модуль появится позже
 }
@@ -218,6 +221,8 @@ ipcMain.handle('apply:items', async (_e, { championId, name, blocks }) => {
 });
 
 ipcMain.handle('counter:tip', (_e, championName) => counterTip(championName));
+
+ipcMain.handle('jungle:get', (_e, championId) => jungleRoute(championId) || defaultRoute());
 
 ipcMain.handle('window:ingame', () => {
   toggleIngame();
