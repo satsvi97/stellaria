@@ -380,3 +380,61 @@ h2::before {
 .tier-champ { font-size: 15px; padding: 10px 18px 10px 10px; border-radius: 13px; }
 .tier-champ img { width: 48px; height: 48px; border-radius: 10px; }
 .tier-champ b { font-size: 15px; }
+
+/* кнопка настроек и модалка */
+.icon-btn {
+  width: 34px; height: 34px; padding: 0; border-radius: 10px;
+  display: grid; place-items: center; font-size: 16px;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--muted);
+}
+.icon-btn:hover { color: var(--gold); border-color: var(--gold); }
+
+.modal {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(6, 4, 10, 0.72);
+  display: grid; place-items: center;
+}
+.modal-card {
+  width: min(560px, calc(100vw - 48px));
+  background: linear-gradient(180deg, rgba(29, 20, 48, 0.98), rgba(18, 12, 30, 0.98));
+  border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 12px; color: var(--muted); }
+.field input, .field select {
+  font: inherit; color: var(--text); background: #120c1e;
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
+}
+.modal-actions { display: flex; gap: 10px; margin-top: 8px; }
+#settingsHint { margin-top: 10px; }
+
+/* статичный режим */
+body.no-motion *, body.no-motion *::before, body.no-motion *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* бейджи тиров в стиле игровых эмблем: гранёный ромб с ободком и бликом */
+.tier-badge {
+  position: relative;
+  width: 64px; height: 72px;
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  display: grid; place-items: center;
+  font-family: Cinzel, serif; font-size: 22px; letter-spacing: 0.02em;
+  color: #1b1026;
+  background: linear-gradient(180deg, #f2dfae, #c9a25e 55%, #8f6c34);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -6px 14px rgba(0, 0, 0, 0.35);
+}
+.tier-badge::after {
+  content: "";
+  position: absolute; inset: 6px;
+  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  border: 1px solid rgba(27, 16, 38, 0.35);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.12));
+  pointer-events: none;
+}
+.tier-badge.s { background: linear-gradient(180deg, #ffe6a3, #e8b04a 55%, #9a5f14); }
+.tier-badge.a { background: linear-gradient(180deg, #d7f5c0, #7fc463 55%, #3f7a33); }
+.tier-badge.b { background: linear-gradient(180deg, #cdeaf6, #6fb7d6 55%, #2f6f8c); }
+.tier-badge.c { background: linear-gradient(180deg, #e6d7f7, #b494d6 55%, #6a4b94); }

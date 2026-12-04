@@ -979,3 +979,46 @@ async function loadTier() {
   const res = await ipcRenderer.invoke('tierlist:get', tierRole);
   renderTier(res);
 }
+
+// ——— настройки
+async function openSettings() {
+  const cfg = await ipcRenderer.invoke('config:get');
+  $('setAnim').value = cfg.animations ? 'on' : 'off';
+  $('setRiotKey').value = '';
+  $('setRiotKey').placeholder = cfg.riotKey ? 'ключ сохранён (…' + cfg.riotKeyTail + '), введи новый чтобы заменить' : 'RGAPI-...';
+  $('riotKeyState').textContent = cfg.riotKey ? 'сохранён' : 'не задан';
+  $('setAiKey').value = '';
+  $('setAiKey').placeholder = cfg.hasAiKey ? 'ключ сохранён, введи новый чтобы заменить' : 'ключ провайдера';
+  $('setAiUrl').value = cfg.aiBaseUrl || '';
+  $('setAiModel').value = cfg.aiModel || '';
+  $('settingsHint').textContent = '';
+  $('settingsModal').classList.remove('hidden');
+}
+
+function applyAnimations(on) {
+  document.body.classList.toggle('no-motion', !on);
+}
+
+$('btnSettings').onclick = openSettings;
+$('settingsClose').onclick = () => $('settingsModal').classList.add('hidden');
+$('settingsModal').onclick = (e) => {
+  if (e.target === $('settingsModal')) $('settingsModal').classList.add('hidden');
+};
+
+$('settingsSave').onclick = async () => {
+  const patch = {
+    animations: $('setAnim').value === 'on',
+    aiBaseUrl: $('setAiUrl').value,
+    aiModel: $('setAiModel').value,
+  };
+  if ($('setRiotKey').value.trim()) patch.riotApiKey = $('setRiotKey').value.trim();
+  if ($('setAiKey').value.trim()) patch.aiApiKey = $('setAiKey').value.trim();
+
+  const res = await ipcRenderer.invoke('config:set', patch);
+  applyAnimations(patch.animations);
+  $('settingsHint').textContent = res.ok ? 'Сохранено.' : 'Не удалось сохранить.';
+  if (res.ok) setTimeout(() => $('settingsModal').classList.add('hidden'), 900);
+};
+
+// применяем сохранённый режим анимаций при старте
+ipcRenderer.invoke('config:get').then((cfg) => applyAnimations(cfg.animations));

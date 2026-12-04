@@ -13,6 +13,7 @@
         <h1>STELLARIA</h1>
       </div>
       <span id="status" class="muted"><span id="connDot" class="dot"></span><span id="statusText">…</span></span>
+      <button id="btnSettings" class="icon-btn" title="Настройки">⚙</button>
     </header>
 
     <main>
@@ -156,6 +157,44 @@
     </main>
 
     <div id="version" class="version">0.1.0</div>
+
+    <div id="settingsModal" class="modal hidden">
+      <div class="modal-card">
+        <h2>Настройки</h2>
+
+        <label class="field">
+          <span>Анимации интерфейса</span>
+          <select id="setAnim">
+            <option value="on">включены</option>
+            <option value="off">выключены (статично)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Riot API ключ <small id="riotKeyState" class="muted"></small></span>
+          <input id="setRiotKey" placeholder="RGAPI-..." />
+        </label>
+
+        <label class="field">
+          <span>AI: ключ</span>
+          <input id="setAiKey" placeholder="ключ провайдера" />
+        </label>
+        <label class="field">
+          <span>AI: адрес API</span>
+          <input id="setAiUrl" placeholder="https://api.openai.com/v1" />
+        </label>
+        <label class="field">
+          <span>AI: модель</span>
+          <input id="setAiModel" placeholder="например, gpt-4o-mini" />
+        </label>
+
+        <div class="modal-actions">
+          <button id="settingsSave" class="primary">Сохранить</button>
+          <button id="settingsClose">Закрыть</button>
+        </div>
+        <div class="muted small" id="settingsHint"></div>
+      </div>
+    </div>
 
     <script src="panel.js"></script>
   </body>

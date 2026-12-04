@@ -40,9 +40,11 @@ const cacheDir = path.join(app.getPath('userData'), 'cache');
 // Riot API подключается, если в конфиге лежит ключ. Без него приложение живёт на локальном клиенте.
 let riot = null;
 let riotPuuid = null;
+let appConfig = {};
 try {
   const cfgPath = path.join(app.getPath('userData'), 'config.json');
   const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, ''));
+  appConfig = cfg;
   console.log('[riot] config:', cfgPath, 'key:', cfg.riotApiKey ? cfg.riotApiKey.slice(0, 10) + '...' + cfg.riotApiKey.slice(-4) : 'нет');
   if (cfg.riotApiKey) riot = new RiotApi({ apiKey: cfg.riotApiKey, platform: cfg.platform, region: cfg.region });
 } catch (e) {
@@ -448,6 +450,37 @@ async function buildTierList(role) {
   } catch {}
   tierJobs.delete(role);
 }
+
+function saveConfig() {
+  try {
+    fs.writeFileSync(path.join(app.getPath('userData'), 'config.json'), JSON.stringify(appConfig, null, 2), 'utf8');
+  } catch (e) {
+    console.error('[config] не сохранился:', e.message);
+  }
+}
+
+ipcMain.handle('config:get', () => ({
+  riotKey: Boolean(appConfig.riotApiKey),
+  riotKeyTail: appConfig.riotApiKey ? appConfig.riotApiKey.slice(-4) : '',
+  aiBaseUrl: appConfig.aiBaseUrl || '',
+  aiModel: appConfig.aiModel || '',
+  hasAiKey: Boolean(appConfig.aiApiKey),
+  animations: appConfig.animations !== false,
+}));
+
+ipcMain.handle('config:set', (_e, patch) => {
+  if (typeof patch.riotApiKey === 'string') {
+    appConfig.riotApiKey = patch.riotApiKey.trim();
+    riot = appConfig.riotApiKey ? new RiotApi({ apiKey: appConfig.riotApiKey, platform: appConfig.platform || 'ru', region: appConfig.region || 'europe' }) : null;
+    riotPuuid = null;
+  }
+  if (typeof patch.aiApiKey === 'string') appConfig.aiApiKey = patch.aiApiKey.trim();
+  if (typeof patch.aiBaseUrl === 'string') appConfig.aiBaseUrl = patch.aiBaseUrl.trim();
+  if (typeof patch.aiModel === 'string') appConfig.aiModel = patch.aiModel.trim();
+  if (typeof patch.animations === 'boolean') appConfig.animations = patch.animations;
+  saveConfig();
+  return { ok: true };
+});
 
 ipcMain.handle('tierlist:get', async (_e, role) => {
   const patch = state.catalog.patch;
