@@ -110,16 +110,20 @@ function renderStatus(s) {
   }
   const roleLabel = (ROLES.find(([k]) => k === state.pick.role) || [, '—'])[1];
   $('chipInfo').textContent = `Патч ${state.catalog.patch || '—'} · позиция «${roleLabel}»`;
-  if (s.error) {
-    $('statusText').textContent = s.error;
-    $('status').className = 'muted';
-    $('connDot').className = 'dot off';
-  } else {
-    $('statusText').textContent = connected
-      ? `Клиент подключён${s.summoner ? ` · ${s.summoner.gameName}#${s.summoner.tagLine}` : ''}`
+  const statusText = s.error
+    ? s.error
+    : connected
+      ? `Клиент подключён${s.summoner ? ' · ' + s.summoner.gameName + '#' + s.summoner.tagLine : ''}`
       : 'Клиент Лиги не запущен';
-    $('status').className = connected ? 'muted gold' : 'muted';
+
+  if (s.error) {
+    $('statusText').textContent = statusText;
+    $('connDot').className = 'dot off';
+    $('connDot').title = statusText;
+  } else {
+    $('statusText').textContent = statusText;
     $('connDot').className = connected ? 'dot' : 'dot off';
+    $('connDot').title = statusText;
   }
   $('btnRunes').disabled = !connected;
   $('btnItems').disabled = !connected;
@@ -1002,7 +1006,23 @@ function applyAnimations(on) {
   document.body.classList.toggle('no-motion', !on);
 }
 
+const AI_PRESETS = {
+  openai: { url: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
+  gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.0-flash' },
+  openrouter: { url: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini' },
+  groq: { url: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile' },
+  deepseek: { url: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+  ollama: { url: 'http://127.0.0.1:11434/v1', model: 'llama3.1' },
+  custom: { url: '', model: '' },
+};
+
 $('btnSettings').onclick = openSettings;
+$('setAiPreset').onchange = () => {
+  const preset = AI_PRESETS[$('setAiPreset').value];
+  if (!preset) return;
+  if (preset.url) $('setAiUrl').value = preset.url;
+  if (preset.model) $('setAiModel').value = preset.model;
+};
 $('settingsClose').onclick = () => $('settingsModal').classList.add('hidden');
 $('settingsModal').onclick = (e) => {
   if (e.target === $('settingsModal')) $('settingsModal').classList.add('hidden');

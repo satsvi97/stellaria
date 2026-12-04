@@ -12,8 +12,11 @@
         <span class="star">✦</span>
         <h1>STELLARIA</h1>
       </div>
-      <span id="status" class="muted"><span id="connDot" class="dot"></span><span id="statusText">…</span></span>
-      <button id="btnSettings" class="icon-btn" title="Настройки">⚙</button>
+      <div class="header-right">
+        <span id="connDot" class="dot" title="…"></span>
+        <button id="btnSettings" class="icon-btn" title="Настройки">⚙</button>
+        <span id="statusText" class="sr-only">…</span>
+      </div>
     </header>
 
     <main>
@@ -191,6 +194,19 @@
           <input id="setRiotKey" placeholder="RGAPI-..." />
         </label>
 
+        <label class="field">
+          <span>AI: провайдер</span>
+          <select id="setAiPreset">
+            <option value="">выбери провайдера</option>
+            <option value="openai">OpenAI</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="groq">Groq</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="ollama">Ollama (локально)</option>
+            <option value="custom">Свой адрес</option>
+          </select>
+        </label>
         <label class="field">
           <span>AI: ключ</span>
           <input id="setAiKey" placeholder="ключ провайдера" />
