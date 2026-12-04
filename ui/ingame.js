@@ -8,7 +8,7 @@ function mmss(seconds) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function render(ingame) {
+function render(ingame, overlay) {
   const root = $('root');
   const idle = $('idle');
   if (!ingame) {
@@ -47,5 +47,18 @@ function render(ingame) {
   }
 }
 
-ipcRenderer.on('state', (_e, s) => render(s.ingame));
-ipcRenderer.invoke('state:get').then((s) => render(s.ingame));
+function applyOverlay(overlay) {
+  const flags = overlay || { timers: true, stats: true };
+  $('timers').style.display = flags.timers ? '' : 'none';
+  $('stats').style.display = flags.stats ? '' : 'none';
+  $('items').style.display = flags.stats ? '' : 'none';
+}
+
+ipcRenderer.on('state', (_e, s) => {
+  applyOverlay(s.overlay);
+  render(s.ingame, s.overlay);
+});
+ipcRenderer.invoke('state:get').then((s) => {
+  applyOverlay(s.overlay);
+  render(s.ingame, s.overlay);
+});

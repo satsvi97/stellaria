@@ -219,6 +219,7 @@ async function poll() {
     }
 
     await autoImportForChampSelect();
+    state.overlay = { timers: appConfig.overlayTimers !== false, stats: appConfig.overlayStats !== false };
     send('state', state);
   } finally {
     polling = false;
@@ -554,7 +555,34 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
   }
 });
 
+function themesDir() {
+  return path.join(app.getPath('userData'), 'themes');
+}
+
+ipcMain.handle('themes:list', () => {
+  const dir = themesDir();
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    return fs.readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => {
+        try {
+          const t2 = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8').replace(/^\uFEFF/, ''));
+          return { file: f, name: t2.name || f.replace(/\.json$/, ''), colors: t2.colors || {} };
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+});
+
 ipcMain.handle('config:get', () => ({
+  theme: appConfig.theme || '',
+  overlayTimers: appConfig.overlayTimers !== false,
+  overlayStats: appConfig.overlayStats !== false,
   autoRunes: appConfig.autoRunes !== false,
   autoItems: appConfig.autoItems !== false,
   autoIngame: appConfig.autoIngame !== false,
@@ -576,6 +604,9 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (typeof patch.aiBaseUrl === 'string') appConfig.aiBaseUrl = patch.aiBaseUrl.trim();
   if (typeof patch.aiModel === 'string') appConfig.aiModel = patch.aiModel.trim();
   if (typeof patch.animations === 'boolean') appConfig.animations = patch.animations;
+  if (typeof patch.theme === 'string') appConfig.theme = patch.theme;
+  if (typeof patch.overlayTimers === 'boolean') appConfig.overlayTimers = patch.overlayTimers;
+  if (typeof patch.overlayStats === 'boolean') appConfig.overlayStats = patch.overlayStats;
   if (typeof patch.autoRunes === 'boolean') appConfig.autoRunes = patch.autoRunes;
   if (typeof patch.autoItems === 'boolean') appConfig.autoItems = patch.autoItems;
   if (typeof patch.autoIngame === 'boolean') appConfig.autoIngame = patch.autoIngame;

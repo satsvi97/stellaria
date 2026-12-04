@@ -180,7 +180,22 @@
           <input type="checkbox" id="setAutoIngame" class="switch" />
         </label>
 
+        <div class="set-section">Оверлей в игре</div>
+        <label class="toggle-row">
+          <span><b>Таймеры объектов</b><small>Дракон, барон, глашатай, грифы</small></span>
+          <input type="checkbox" id="setOverlayTimers" class="switch" />
+        </label>
+        <label class="toggle-row">
+          <span><b>Статистика</b><small>KDA, CS, уровень и предметы</small></span>
+          <input type="checkbox" id="setOverlayStats" class="switch" />
+        </label>
+        <div class="muted small">Комментатор по событиям появится позже — ему нужен ключ AI.</div>
+
         <div class="set-section">Интерфейс</div>
+        <label class="field">
+          <span>Тема</span>
+          <select id="setTheme"><option value="">Stellaria (по умолчанию)</option></select>
+        </label>
         <label class="field">
           <span>Анимации интерфейса</span>
           <select id="setAnim">

@@ -996,6 +996,15 @@ async function openSettings() {
   $('setAiUrl').value = cfg.aiBaseUrl || '';
   $('setAiModel').value = cfg.aiModel || '';
   $('setStatsSource').value = 'lolalytics';
+  $('setOverlayTimers').checked = cfg.overlayTimers;
+  $('setOverlayStats').checked = cfg.overlayStats;
+
+  const themes = await ipcRenderer.invoke('themes:list');
+  const sel = $('setTheme');
+  sel.innerHTML = '<option value="">Stellaria (по умолчанию)</option>' +
+    themes.map((th) => `<option value="${th.file}">${th.name}</option>`).join('');
+  sel.value = cfg.theme || '';
+  sel.dataset.colors = JSON.stringify(Object.fromEntries(themes.map((th) => [th.file, th.colors])));
   $('setAutoRunes').checked = cfg.autoRunes;
   $('setAutoItems').checked = cfg.autoItems;
   $('setAutoIngame').checked = cfg.autoIngame;
@@ -1035,6 +1044,9 @@ $('settingsSave').onclick = async () => {
     autoRunes: $('setAutoRunes').checked,
     autoItems: $('setAutoItems').checked,
     autoIngame: $('setAutoIngame').checked,
+    overlayTimers: $('setOverlayTimers').checked,
+    overlayStats: $('setOverlayStats').checked,
+    theme: $('setTheme').value,
     aiBaseUrl: $('setAiUrl').value,
     aiModel: $('setAiModel').value,
   };
@@ -1043,9 +1055,28 @@ $('settingsSave').onclick = async () => {
 
   const res = await ipcRenderer.invoke('config:set', patch);
   applyAnimations(patch.animations);
+  applyTheme(patch.theme, JSON.parse($('setTheme').dataset.colors || '{}'));
   $('settingsHint').textContent = res.ok ? 'Сохранено.' : 'Не удалось сохранить.';
   if (res.ok) setTimeout(() => $('settingsModal').classList.add('hidden'), 900);
 };
 
-// применяем сохранённый режим анимаций при старте
-ipcRenderer.invoke('config:get').then((cfg) => applyAnimations(cfg.animations));
+// тема: цвета из JSON-файла ложатся на CSS-переменные
+function applyTheme(file, map) {
+  for (const key of ['--bg', '--panel', '--panel-2', '--line', '--pink', '--teal', '--gold', '--text', '--muted']) {
+    document.documentElement.style.removeProperty(key);
+  }
+  if (!file || !map[file]) return;
+  for (const [key, value] of Object.entries(map[file])) {
+    if (key.startsWith('--')) document.documentElement.style.setProperty(key, value);
+  }
+}
+
+// применяем сохранённые настройки при старте
+ipcRenderer.invoke('config:get').then(async (cfg) => {
+  applyAnimations(cfg.animations);
+  if (cfg.theme) {
+    const themes = await ipcRenderer.invoke('themes:list');
+    const map = Object.fromEntries((themes || []).map((th) => [th.file, th.colors]));
+    applyTheme(cfg.theme, map);
+  }
+});
