@@ -329,6 +329,7 @@ const TABS = {
   matches: ['viewMatches', 'tabMatches'],
   pool: ['viewPool', 'tabPool'],
   ranks: ['viewRanks', 'tabRanks'],
+  review: ['viewReview', 'tabReview'],
 };
 
 function showTab(which) {
@@ -339,12 +340,14 @@ function showTab(which) {
   if (which === 'matches') loadMatches();
   if (which === 'pool') loadPool();
   if (which === 'ranks') loadRanks();
+  if (which === 'review') loadReview();
 }
 
 $('tabBuild').onclick = () => showTab('build');
 $('tabMatches').onclick = () => showTab('matches');
 $('tabPool').onclick = () => showTab('pool');
 $('tabRanks').onclick = () => showTab('ranks');
+$('tabReview').onclick = () => showTab('review');
 $('profileLink').onclick = () => ipcRenderer.invoke('open:profile');
 
 // ——— мои матчи
@@ -508,8 +511,8 @@ function renderMiniSession(session, ok, stats) {
 loadMatches();
 
 // ——— пул чемпионов
-const ROLE_LABEL = { top: 'Топ', jungle: 'Лес', middle: 'Мид', bottom: 'Бот', support: 'Саппорт' };
-const ROLE_FILE = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'utility' };
+const ROLE_LABEL = { top: 'Топ', jungle: 'Лес', middle: 'Мид', bottom: 'Бот', support: 'Саппорт', aram: 'ARAM и прочие режимы' };
+const ROLE_FILE = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'utility', aram: 'fill' };
 let poolLoaded = false;
 
 async function loadPool() {
@@ -606,5 +609,77 @@ async function loadRanks() {
     <section class="card">
       <h2>Ранговые матчи</h2>
       ${matchesHtml}
+    </section>`;
+}
+
+// ——— ревью
+let reviewLoaded = false;
+
+function metricCard(label, value) {
+  return `<div class="metric"><div class="metric-value">${value}</div><div class="muted small">${label}</div></div>`;
+}
+
+async function loadReview() {
+  if (reviewLoaded) return;
+  reviewLoaded = true;
+  const res = await ipcRenderer.invoke('review:get');
+  const box = $('viewReview');
+  if (!res.ok || !res.review.overall) {
+    box.innerHTML = `<section class="card"><div class="muted">${res.ok ? 'Матчей пока нет — ревью появится после первых игр.' : 'Клиент не отдал историю: ' + res.error}</div></section>`;
+    return;
+  }
+  const r = res.review;
+  const o = r.overall;
+
+  const roleRows = r.byRole.map((x) => `
+    <div class="role-row">
+      <img class="role-icon" src="../assets/positions/${ROLE_FILE[x.role] || 'fill'}.png" alt="">
+      <div class="role-row-name">${x.name}<div class="muted small">${x.games} игр · ${x.winrate} %</div></div>
+      <div class="role-bar"><span style="width:${Math.min(100, x.winrate)}%"></span></div>
+      <div class="role-row-kda">${x.kda} KDA<div class="muted small">${x.csPerMin} CS/мин</div></div>
+    </div>`).join('');
+
+  const findings = r.findings.map((f) => `
+    <div class="finding ${f.tone}">
+      <div class="finding-title">${f.title}</div>
+      <div class="small">${f.text}</div>
+    </div>`).join('');
+
+  const items = r.topItems.map((it) => `
+    <div class="item-row">
+      <img class="icon small" src="${itemIcon(it.id)}" alt="" onerror="this.style.display='none'">
+      <div class="item-row-name">${(state.catalog.items[String(it.id)] || {}).name || it.id}</div>
+      <div class="role-bar"><span style="width:${it.share}%"></span></div>
+      <div class="muted small">${it.share} % игр</div>
+    </div>`).join('');
+
+  box.innerHTML = `
+    <section class="card">
+      <h2>Общая картина</h2>
+      <div class="review-metrics">
+        ${metricCard('матчей', o.games)}
+        ${metricCard('винрейт', o.winrate + ' %')}
+        ${metricCard('KDA', o.kda)}
+        ${metricCard('смертей за игру', o.deaths)}
+        ${metricCard('CS в минуту', o.csPerMin)}
+        ${metricCard('обзор за игру', o.vision)}
+        ${metricCard('участие в убийствах', o.kp === null ? '—' : o.kp + ' %')}
+        ${metricCard('урон по чемпионам', Math.round(o.damage / 1000) + 'k')}
+      </div>
+      <div class="muted small" style="margin-top:10px">Общая картина — по всем режимам, включая ARAM. Позиции, фарм и обзор ниже считаются только по Ущелью.</div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>По позициям</h2>
+      ${roleRows || '<div class="muted">Нужно минимум две игры на позицию.</div>'}
+    </section>
+    <section class="card">
+      <h2>Что видно</h2>
+      ${findings || '<div class="muted">Пока мало данных для выводов.</div>'}
+    </section>
+    <section class="card">
+      <h2>Что покупаешь</h2>
+      ${items || '<div class="muted">Данных о предметах пока нет.</div>'}
+      <div class="muted small" style="margin-top:12px">Видео и клипы из матчей Riot наружу не отдаёт — разбор строится только на цифрах игры.</div>
     </section>`;
 }

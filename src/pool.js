@@ -1,4 +1,5 @@
-const ROLES = ['top', 'jungle', 'middle', 'bottom', 'support'];
+const ROLES = ['top', 'jungle', 'middle', 'bottom', 'support', 'aram'];
+const SR_QUEUES = new Set([400, 420, 430, 440]);
 
 // Пул по ролям: матчи дают винрейт и KDA, мастерство — уровень и очки чемпиона.
 function poolByRole(matches, mastery) {
@@ -7,8 +8,8 @@ function poolByRole(matches, mastery) {
 
   const byRole = new Map(ROLES.map((r) => [r, new Map()]));
   for (const m of matches || []) {
-    if (!m.role) continue;
-    const bucket = byRole.get(m.role);
+    const key = SR_QUEUES.has(m.queueId) && m.role ? m.role : 'aram';
+    const bucket = byRole.get(key);
     if (!bucket) continue;
     const row = bucket.get(m.championId) || { championId: m.championId, games: 0, wins: 0, kills: 0, deaths: 0, assists: 0, cs: 0 };
     row.games += 1;

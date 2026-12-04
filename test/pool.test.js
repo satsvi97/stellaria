@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { poolByRole } = require('../src/pool');
 
-const m = (o) => ({ championId: 1, win: true, kills: 5, deaths: 2, assists: 5, cs: 100, role: 'middle', ...o });
+const m = (o) => ({ championId: 1, win: true, kills: 5, deaths: 2, assists: 5, cs: 100, role: 'middle', queueId: 420, ...o });
 
 test('groups champions by role with winrate', () => {
   const out = poolByRole([m({ championId: 18, win: true }), m({ championId: 18, win: false })], []);
@@ -18,9 +18,10 @@ test('attaches mastery level and points', () => {
   assert.strictEqual(out[0].champions[0].masteryPoints, 40000);
 });
 
-test('skips matches without role and roles without games', () => {
+test('matches without a rift role land in the aram bucket', () => {
   const out = poolByRole([m({ role: null })], []);
-  assert.strictEqual(out.length, 0);
+  assert.strictEqual(out.length, 1);
+  assert.strictEqual(out[0].role, 'aram');
 });
 
 test('sorts by games then mastery', () => {

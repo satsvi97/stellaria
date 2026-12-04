@@ -14,6 +14,7 @@ const { fetchMatches } = require('./src/matches');
 const { summarize } = require('./src/stats');
 const { sessionAdvice } = require('./src/session');
 const { poolByRole } = require('./src/pool');
+const { buildReview } = require('./src/review');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -295,6 +296,15 @@ ipcMain.handle('ranks:get', async () => {
     return { ok: true, stats, ranked };
   } catch (err) {
     return { ok: false, error: err.message, stats: null, ranked: [] };
+  }
+});
+
+ipcMain.handle('review:get', async () => {
+  try {
+    const matches = await fetchMatches(lcu, 100);
+    return { ok: true, review: buildReview(matches) };
+  } catch (err) {
+    return { ok: false, error: err.message };
   }
 });
 

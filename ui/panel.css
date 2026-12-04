@@ -267,3 +267,26 @@ h2::before {
   content: ""; flex: 1; height: 1px;
   background: linear-gradient(90deg, transparent, rgba(232, 195, 150, 0.3), transparent);
 }
+
+/* вкладка «Ревью» */
+#viewReview { display: flex; flex-direction: column; gap: 14px; }
+.review-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.metric { border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); padding: 14px 16px; }
+.metric-value { font-family: Cinzel, serif; font-size: 24px; color: var(--gold); }
+.role-row, .item-row {
+  display: grid; grid-template-columns: 32px 180px 1fr 120px; align-items: center;
+  gap: 14px; padding: 10px 0; border-bottom: 1px solid rgba(58, 36, 80, 0.6);
+}
+.item-row { grid-template-columns: 40px 200px 1fr 90px; }
+.role-row:last-child, .item-row:last-child { border-bottom: none; }
+.role-row-name { font-size: 14px; }
+.role-row-kda { text-align: right; font-size: 14px; }
+.role-bar { height: 8px; border-radius: 4px; background: #120c1e; overflow: hidden; }
+.role-bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--pink), var(--teal)); border-radius: 4px; }
+.finding { border-left: 2px solid var(--line); padding: 8px 0 8px 12px; margin-bottom: 12px; }
+.finding-title { font-size: 14px; color: var(--text); margin-bottom: 3px; }
+.finding.bad { border-left-color: var(--pink); }
+.finding.bad .finding-title { color: var(--pink); }
+.finding.good { border-left-color: var(--teal); }
+.finding.good .finding-title { color: var(--teal); }
+.finding.neutral { border-left-color: var(--gold); }
