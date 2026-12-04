@@ -15,6 +15,7 @@ const { summarize } = require('./src/stats');
 const { sessionAdvice } = require('./src/session');
 const { poolByRole } = require('./src/pool');
 const { buildReview } = require('./src/review');
+const { aramStats } = require('./src/aram');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -305,6 +306,26 @@ ipcMain.handle('review:get', async () => {
     return { ok: true, review: buildReview(matches) };
   } catch (err) {
     return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('aram:get', async () => {
+  try {
+    const matches = await fetchMatches(lcu, 100);
+    return { ok: true, stats: aramStats(matches) };
+  } catch (err) {
+    return { ok: false, error: err.message, stats: null };
+  }
+});
+
+ipcMain.handle('tft:get', async () => {
+  try {
+    const summoner = await lcu.get('/lol-summoner/v1/current-summoner');
+    const res = await lcu.get(`/lol-match-history/v1/products/tft/${summoner.puuid}/matches?count=20`);
+    const games = (res && res.games) || [];
+    return { ok: true, games: games.length, recent: games.slice(0, 10) };
+  } catch (err) {
+    return { ok: false, error: err.message, games: 0, recent: [] };
   }
 });
 

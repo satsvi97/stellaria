@@ -330,6 +330,8 @@ const TABS = {
   pool: ['viewPool', 'tabPool'],
   ranks: ['viewRanks', 'tabRanks'],
   review: ['viewReview', 'tabReview'],
+  aram: ['viewAram', 'tabAram'],
+  tft: ['viewTft', 'tabTft'],
 };
 
 function showTab(which) {
@@ -341,6 +343,8 @@ function showTab(which) {
   if (which === 'pool') loadPool();
   if (which === 'ranks') loadRanks();
   if (which === 'review') loadReview();
+  if (which === 'aram') loadAram();
+  if (which === 'tft') loadTft();
 }
 
 $('tabBuild').onclick = () => showTab('build');
@@ -348,6 +352,8 @@ $('tabMatches').onclick = () => showTab('matches');
 $('tabPool').onclick = () => showTab('pool');
 $('tabRanks').onclick = () => showTab('ranks');
 $('tabReview').onclick = () => showTab('review');
+$('tabAram').onclick = () => showTab('aram');
+$('tabTft').onclick = () => showTab('tft');
 $('profileLink').onclick = () => ipcRenderer.invoke('open:profile');
 
 // ——— мои матчи
@@ -682,4 +688,87 @@ async function loadReview() {
       ${items || '<div class="muted">Данных о предметах пока нет.</div>'}
       <div class="muted small" style="margin-top:12px">Видео и клипы из матчей Riot наружу не отдаёт — разбор строится только на цифрах игры.</div>
     </section>`;
+}
+
+// ——— ARAM
+let aramLoaded = false;
+
+async function loadAram() {
+  if (aramLoaded) return;
+  aramLoaded = true;
+  const res = await ipcRenderer.invoke('aram:get');
+  const box = $('viewAram');
+  if (!res.ok || !res.stats) {
+    box.innerHTML = `<section class="card"><div class="muted">${res.ok ? 'В ARAM ещё нет игр — сыграешь, появится статистика.' : 'Клиент не отдал историю: ' + res.error}</div></section>`;
+    return;
+  }
+  const s = res.stats;
+  const champs = s.champions.slice(0, 12).map((c) => `
+    <div class="champ-card">
+      <img src="${champIcon(championAlias(c.championId) || '')}" alt="">
+      <div class="champ-card-name">${championName(c.championId)}</div>
+      <div class="wr ${c.winrate >= 55 ? 'good' : c.winrate < 45 ? 'bad' : ''}">${c.winrate} % · ${c.wins}П–${c.games - c.wins}П</div>
+      <div class="muted small">${c.kda} KDA</div>
+    </div>`).join('');
+  const items = s.items.map((it) => `
+    <div class="item-row">
+      <img class="icon small" src="${itemIcon(it.id)}" alt="" onerror="this.style.display='none'">
+      <div class="item-row-name">${(state.catalog.items[String(it.id)] || {}).name || it.id}</div>
+      <div class="role-bar"><span style="width:${it.share}%"></span></div>
+      <div class="muted small">${it.share} %</div>
+    </div>`).join('');
+
+  box.innerHTML = `
+    <section class="card">
+      <h2>ARAM и майхем</h2>
+      <div class="review-metrics">
+        ${metricCard('игр', s.games)}
+        ${metricCard('винрейт', s.winrate + ' %')}
+        ${metricCard('KDA', s.kda)}
+        ${metricCard('смертей за игру', s.deaths)}
+        ${metricCard('урон по чемпионам', Math.round(s.damage / 1000) + 'k')}
+        ${metricCard('получено урона', Math.round(s.damageTaken / 1000) + 'k')}
+        ${metricCard('длительность', s.durationMin + ' мин')}
+      </div>
+    </section>
+    <section class="card">
+      <h2>Чемпионы в ARAM</h2>
+      <div class="pool-grid">${champs}</div>
+    </section>
+    <section class="card">
+      <h2>Что покупаешь в ARAM</h2>
+      ${items}
+    </section>`;
+}
+
+// ——— TFT
+let tftLoaded = false;
+
+async function loadTft() {
+  if (tftLoaded) return;
+  tftLoaded = true;
+  const res = await ipcRenderer.invoke('tft:get');
+  const box = $('viewTft');
+  if (!res.ok) {
+    box.innerHTML = `<section class="card"><div class="muted">Клиент не отдал TFT: ${res.error}</div></section>`;
+    return;
+  }
+  if (!res.games) {
+    box.innerHTML = `<section class="card">
+      <h2>TFT</h2>
+      <div class="muted">Клиент хранит только те TFT-игры, что сыграны на этой машине, и сейчас их нет.
+      Как только сыграешь — здесь появятся места, композиции и предметы. Полную историю TFT можно взять
+      только через Riot API, но для этого нужен свой ключ.</div>
+    </section>`;
+    return;
+  }
+  const rows = res.recent.map((g, i) => `
+    <div class="match ${(g.placement && g.placement <= 4) ? 'win' : 'lose'}">
+      <div class="match-champ"><div><div class="match-result">${g.placement ? 'Место ' + g.placement : 'Игра ' + (i + 1)}</div>
+      <div class="muted">${g.game_datetime ? new Date(g.game_datetime).toLocaleDateString('ru-RU') : ''}</div></div></div>
+      <div class="match-kda"><b>${g.level || '—'}</b><div class="muted">уровень</div></div>
+      <div class="match-cs"><b>${g.last_round || '—'}</b><div class="muted">раунд</div></div>
+      <div class="match-vision"><b>${g.players_eliminated || '—'}</b><div class="muted">выбито</div></div>
+    </div>`).join('');
+  box.innerHTML = `<section class="card"><h2>TFT · последние игры</h2>${rows}</section>`;
 }
