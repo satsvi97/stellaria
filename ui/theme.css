@@ -32,11 +32,25 @@ body {
     var(--bg);
 }
 
-/* золотые частицы на фоне — медленно дрейфуют, как пыль */
+/* картинка-фон под частицами */
 body::before {
   content: "";
   position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url("../img/bg2.jpg") center / cover no-repeat;
+  opacity: 0.1;
+}
+
+header, main { position: relative; z-index: 2; }
+
+/* золотые частицы на фоне — медленно дрейфуют, как пыль */
+body::after {
+  content: "";
+  position: fixed;
   inset: -60px;
+  z-index: 1;
   pointer-events: none;
   background-image:
     radial-gradient(2px 2px at 8% 22%, rgba(232, 195, 150, 0.55), transparent 60%),
@@ -73,7 +87,7 @@ body::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body::before { animation: none; }
+  body::after { animation: none; }
 }
 
 button {

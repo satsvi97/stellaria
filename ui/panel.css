@@ -25,7 +25,7 @@ h1 {
 
 .star { color: var(--pink); font-size: 30px; text-shadow: 0 0 22px rgba(255, 123, 198, 0.75); }
 
-main { padding: 12px 24px 28px; max-width: 1120px; }
+main { padding: 12px 24px 28px; max-width: none; width: 100%; box-sizing: border-box; }
 
 .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
 .tabs button {
@@ -34,7 +34,7 @@ main { padding: 12px 24px 28px; max-width: 1120px; }
 }
 .tabs button.active { color: var(--text); border-color: var(--line); background: var(--panel-2); }
 
-.layout { display: grid; grid-template-columns: 300px 1fr; gap: 14px; align-items: start; }
+.layout { display: grid; grid-template-columns: clamp(260px, 24vw, 340px) minmax(0, 1fr); gap: 14px; align-items: start; }
 .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 /* профиль — как в макете: круглый аватар по центру, ник и титул под ним */
