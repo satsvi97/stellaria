@@ -241,8 +241,12 @@
           <input id="setAiUrl" placeholder="https://api.openai.com/v1" />
         </label>
         <label class="field">
-          <span>AI: модель</span>
-          <input id="setAiModel" placeholder="например, gpt-4o-mini" />
+          <span>AI: модель <small id="modelState" class="muted"></small></span>
+          <div class="row">
+            <input id="setAiModel" list="aiModels" placeholder="например, gpt-4o-mini" />
+            <button id="loadModels" type="button">загрузить</button>
+          </div>
+          <datalist id="aiModels"></datalist>
         </label>
 
         <div class="set-note">Оверлея поверх игры нет и не будет: он невозможен без инъекции в процесс, а это бан Vanguard. Всё, что у нас есть — отдельное окно поверх игры в режиме «Оконный без рамки».</div>

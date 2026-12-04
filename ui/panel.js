@@ -1027,6 +1027,23 @@ const AI_PRESETS = {
 };
 
 $('btnSettings').onclick = openSettings;
+$('loadModels').onclick = async () => {
+  const status = $('modelState');
+  status.textContent = 'загружаю…';
+  const patch = {};
+  if ($('setAiKey').value.trim()) patch.aiApiKey = $('setAiKey').value.trim();
+  if ($('setAiUrl').value.trim()) patch.aiBaseUrl = $('setAiUrl').value.trim();
+  if (Object.keys(patch).length) await ipcRenderer.invoke('config:set', patch);
+  const res = await ipcRenderer.invoke('ai:models');
+  if (!res.ok) {
+    status.textContent = res.error;
+    return;
+  }
+  const dl = $('aiModels');
+  dl.innerHTML = res.models.map((m) => `<option value="${m}"></option>`).join('');
+  status.textContent = 'доступно моделей: ' + res.models.length;
+};
+
 $('setAiPreset').onchange = () => {
   const preset = AI_PRESETS[$('setAiPreset').value];
   if (!preset) return;

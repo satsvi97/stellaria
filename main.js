@@ -531,6 +531,28 @@ async function buildCoachContext() {
   };
 }
 
+ipcMain.handle('ai:models', async () => {
+  if (!appConfig.aiBaseUrl) return { ok: false, error: 'Не указан адрес API.' };
+  try {
+    const url = appConfig.aiBaseUrl.replace(/\/$/, '') + '/models';
+    const res = await new Promise((resolve, reject) => {
+      require('node:https').get(url, { headers: { Authorization: 'Bearer ' + (appConfig.aiApiKey || '') }, timeout: 15000 }, (r) => {
+        let d = '';
+        r.setEncoding('utf8');
+        r.on('data', (c) => (d += c));
+        r.on('end', () => {
+          if (r.statusCode >= 400) return reject(new Error('AI ' + r.statusCode + ': ' + d.slice(0, 120)));
+          try { resolve(JSON.parse(d)); } catch (e) { reject(e); }
+        });
+      }).on('error', reject);
+    });
+    const ids = (res.data || res.models || []).map((m) => m.id).filter(Boolean).sort();
+    return { ok: true, models: ids };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
 ipcMain.handle('ai:chat', async (_e, messages) => {
   if (!appConfig.aiApiKey) return { ok: false, error: 'Нет ключа AI — открой настройки.' };
   if (!appConfig.aiBaseUrl) return { ok: false, error: 'Не указан адрес API в настройках.' };
