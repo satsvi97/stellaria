@@ -190,6 +190,15 @@
 
         <div class="set-section">Источники данных</div>
         <label class="field">
+          <span>База статистики</span>
+          <select id="setStatsSource">
+            <option value="lolalytics">lolalytics — работает</option>
+            <option value="ugg" disabled>u.gg — закрыто (403)</option>
+            <option value="opgg" disabled>op.gg — данные рисуются скриптами</option>
+            <option value="riot">Riot API — только твоя история</option>
+          </select>
+        </label>
+        <label class="field">
           <span>Riot API ключ <small id="riotKeyState" class="muted"></small></span>
           <input id="setRiotKey" placeholder="RGAPI-..." />
         </label>

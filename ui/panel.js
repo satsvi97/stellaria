@@ -995,6 +995,7 @@ async function openSettings() {
   $('setAiKey').placeholder = cfg.hasAiKey ? 'ключ сохранён, введи новый чтобы заменить' : 'ключ провайдера';
   $('setAiUrl').value = cfg.aiBaseUrl || '';
   $('setAiModel').value = cfg.aiModel || '';
+  $('setStatsSource').value = 'lolalytics';
   $('setAutoRunes').checked = cfg.autoRunes;
   $('setAutoItems').checked = cfg.autoItems;
   $('setAutoIngame').checked = cfg.autoIngame;
