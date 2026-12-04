@@ -30,6 +30,7 @@ const lcu = new LcuClient(LCU_LOCKFILE);
 const cacheDir = path.join(app.getPath('userData'), 'cache');
 const state = {
   clientConnected: false,
+  appVersion: null,
   summoner: null,
   champSelect: { active: false, enemies: [], myRole: null, banned: [] },
   ingame: null,
@@ -267,6 +268,7 @@ ipcMain.handle('window:ingame', () => {
 });
 
 app.whenReady().then(async () => {
+  state.appVersion = app.getVersion();
   createPanel();
   createIngameWindow();
   createTray();

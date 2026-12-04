@@ -10,7 +10,7 @@
     <header>
       <div class="brand">
         <span class="star">✦</span>
-        <h1>Stellaria</h1>
+        <h1>STELLARIA</h1>
       </div>
       <span id="status" class="muted">…</span>
     </header>
@@ -24,13 +24,11 @@
       <div id="viewBuild" class="layout">
         <div class="col">
           <section class="card profile-card">
-            <img id="avatar" class="avatar" alt="" />
-            <div class="profile-text">
-              <div id="nick" class="nick">—</div>
-              <div id="lvl" class="muted">уровень —</div>
-              <div id="title" class="title hidden">—</div>
-            </div>
             <span class="profile-link">↗</span>
+            <img id="avatar" class="avatar" alt="" />
+            <div id="nick" class="nick">—</div>
+            <div id="lvl" class="lvl">уровень —</div>
+            <div id="title" class="title hidden">—</div>
           </section>
 
           <div class="divider"><span>✦</span></div>
@@ -42,6 +40,11 @@
             <div class="row roles" id="roles"></div>
             <div class="chip" id="chipInfo">Патч — · позиция не выбрана</div>
             <div class="muted small" id="source"></div>
+          </section>
+
+          <section class="card hidden" id="miniSession">
+            <h2>Сессия</h2>
+            <div id="miniSessionBody" class="mini"></div>
           </section>
 
           <section class="card hidden" id="champSelect">
@@ -118,6 +121,8 @@
         </section>
       </div>
     </main>
+
+    <div id="version" class="version">0.1.0</div>
 
     <script src="panel.js"></script>
   </body>

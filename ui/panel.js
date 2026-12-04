@@ -86,6 +86,7 @@ function renderCatalog() {
 
 function renderStatus(s) {
   const connected = s.clientConnected;
+  if (s.appVersion) $('version').textContent = s.appVersion;
   if (connected && s.summoner) {
     $('avatar').src = `https://ddragon.leagueoflegends.com/cdn/${state.catalog.patch}/img/profileicon/${s.summoner.profileIconId}.png`;
     $('nick').textContent = `${s.summoner.gameName}#${s.summoner.tagLine}`;
@@ -449,7 +450,25 @@ async function loadMatches() {
     renderSummary(res.stats);
     renderMatchList(res.matches || []);
     renderPool(res.stats);
+    renderMiniSession(res.session, res.ok, res.stats);
   } finally {
     matchesLoading = false;
   }
 }
+
+function renderMiniSession(session, ok, stats) {
+  const box = $('miniSessionBody');
+  const card = $('miniSession');
+  if (!ok) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.classList.remove('hidden');
+  box.innerHTML = `
+    <div>сегодня: <b>${session.gamesToday}</b> матчей · <b>${session.hoursToday}</b> ч</div>
+    <div class="muted">винрейт <b>${stats.winrate === null ? '—' : stats.winrate + ' %'}</b> · KDA <b>${stats.kda === null ? '—' : stats.kda}</b></div>
+    ${session.advice ? `<div class="tip" style="margin-top:10px"><b>Хватит</b> — ${session.advice}</div>` : ''}
+  `;
+}
+
+loadMatches();
