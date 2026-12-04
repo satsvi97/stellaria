@@ -317,3 +317,23 @@ h2::before {
 .istat-name { font-size: 13px; }
 .istat-num { font-size: 13px; text-align: right; }
 .istat-delta { font-size: 13px; text-align: right; }
+
+/* вкладка «Тиры» */
+#viewTier { display: flex; flex-direction: column; gap: 14px; }
+.tier-row { display: flex; gap: 14px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid rgba(58,36,80,0.5); }
+.tier-badge {
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  font-family: Cinzel, serif; font-size: 20px; color: #2a0b1e; flex: none;
+}
+.tier-badge.s { background: linear-gradient(180deg,#ffd76e,#e8a33c); }
+.tier-badge.a { background: linear-gradient(180deg,#a9e08a,#6bbf59); }
+.tier-badge.b { background: linear-gradient(180deg,#8fd0e8,#5aa9c9); }
+.tier-badge.c { background: linear-gradient(180deg,#c7a8e8,#9b7cc4); }
+.tier-champs { display: flex; flex-wrap: wrap; gap: 8px; }
+.tier-champ {
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
+  padding: 6px 10px 6px 6px; font-size: 12px;
+}
+.tier-champ img { width: 28px; height: 28px; border-radius: 6px; }
+.tier-champ b { color: var(--gold); font-weight: 600; }

@@ -19,6 +19,7 @@ const { buildReview } = require('./src/review');
 const { aramStats } = require('./src/aram');
 const { myBuilds } = require('./src/mybuilds');
 const { itemStats } = require('./src/itemstats');
+const { groupByTier } = require('./src/tierlist');
 const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 
 let jungleRoute = () => null;
@@ -394,6 +395,70 @@ ipcMain.handle('review:get', async () => {
   } catch (err) {
     return { ok: false, error: err.message };
   }
+});
+
+// ——— тир-лист: считаем сами, обходя страницы чемпионов в фоне
+const tierJobs = new Map();
+
+function tierCachePath(patch, role) {
+  return path.join(app.getPath('userData'), 'cache', `tierlist-${patch}-${role}.json`);
+}
+
+function readTierCache(patch, role) {
+  try {
+    return JSON.parse(fs.readFileSync(tierCachePath(patch, role), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+async function buildTierList(role) {
+  const patch = state.catalog.patch;
+  if (!patch) return;
+  const champions = state.catalog.champions || [];
+  const job = { role, done: 0, total: champions.length, entries: [] };
+  tierJobs.set(role, job);
+
+  for (const champ of champions) {
+    try {
+      const build = await fetchBuild(champ.alias, role, patch, cacheDir);
+      const st = build.stats || {};
+      job.entries.push({
+        alias: champ.alias,
+        name: champ.name,
+        championId: champ.id,
+        winrate: st.winrate,
+        pickrate: st.pickrate,
+        banrate: st.banrate,
+        tier: st.tier,
+      });
+    } catch {
+      // чемпион без данных просто выпадает из тир-листа
+    }
+    job.done += 1;
+    if (job.done % 20 === 0) {
+      try {
+        fs.writeFileSync(tierCachePath(patch, role), JSON.stringify(job.entries), 'utf8');
+      } catch {}
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  try {
+    fs.writeFileSync(tierCachePath(patch, role), JSON.stringify(job.entries), 'utf8');
+  } catch {}
+  tierJobs.delete(role);
+}
+
+ipcMain.handle('tierlist:get', async (_e, role) => {
+  const patch = state.catalog.patch;
+  if (!patch) return { ok: false, error: 'нет патча' };
+  const cached = readTierCache(patch, role);
+  if (cached && cached.length >= 60) return { ok: true, building: false, groups: groupByTier(cached) };
+
+  const job = tierJobs.get(role);
+  if (job) return { ok: true, building: true, progress: { done: job.done, total: job.total } };
+  buildTierList(role);
+  return { ok: true, building: true, progress: { done: 0, total: (state.catalog.champions || []).length } };
 });
 
 ipcMain.handle('itemstats:get', async (_e, championId) => {

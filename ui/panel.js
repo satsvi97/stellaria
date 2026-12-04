@@ -406,6 +406,7 @@ const TABS = {
   review: ['viewReview', 'tabReview'],
   aram: ['viewAram', 'tabAram'],
   tft: ['viewTft', 'tabTft'],
+  tier: ['viewTier', 'tabTier'],
 };
 
 function showTab(which) {
@@ -419,6 +420,7 @@ function showTab(which) {
   if (which === 'review') loadReview();
   if (which === 'aram') loadAram();
   if (which === 'tft') loadTft();
+  if (which === 'tier') loadTier();
 }
 
 $('tabBuild').onclick = () => showTab('build');
@@ -428,6 +430,7 @@ $('tabRanks').onclick = () => showTab('ranks');
 $('tabReview').onclick = () => showTab('review');
 $('tabAram').onclick = () => showTab('aram');
 $('tabTft').onclick = () => showTab('tft');
+$('tabTier').onclick = () => showTab('tier');
 $('profileLink').onclick = () => ipcRenderer.invoke('open:profile');
 
 // ——— мои матчи
@@ -845,4 +848,78 @@ async function loadTft() {
       <div class="match-vision"><b>${g.playersEliminated || '—'}</b><div class="muted">выбито</div></div>
     </div>`).join('');
   box.innerHTML = `<section class="card"><h2>TFT · последние игры</h2>${rows}</section>`;
+}
+
+// ——— тир-лист
+let tierRole = 'middle';
+let tierTimer = null;
+
+function renderTier(res) {
+  const box = $('viewTier');
+  const roles = ['top', 'jungle', 'middle', 'bottom', 'support'];
+  const roleButtons = roles
+    .map((r) => `<button class="mode ${r === tierRole ? 'active' : ''}" data-role="${r}">${ROLE_LABEL[r]}</button>`)
+    .join('');
+
+  if (!res.ok) {
+    box.innerHTML = `<section class="card"><div class="muted">Не получилось: ${res.error || 'нет данных'}</div></section>`;
+    return;
+  }
+  if (res.building) {
+    const p = res.progress || { done: 0, total: 0 };
+    const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
+    box.innerHTML = `
+      <section class="card">
+        <h2>Тиры · ${ROLE_LABEL[tierRole]}</h2>
+        <div class="mode-switch">${roleButtons}</div>
+        <div class="muted">Считаю тир-лист по страницам чемпионов: ${p.done} из ${p.total} (${pct} %). Это займёт пару минут, потом результат закэшируется.</div>
+        <div class="role-bar" style="margin-top:10px"><span style="width:${pct}%"></span></div>
+      </section>`;
+    bindTierRoles();
+    clearTimeout(tierTimer);
+    tierTimer = setTimeout(loadTier, 4000);
+    return;
+  }
+
+  const groups = (res.groups || [])
+    .map((g) => `
+      <div class="tier-row">
+        <div class="tier-badge ${/S/.test(g.tier) ? 's' : /^A/.test(g.tier) ? 'a' : /^B/.test(g.tier) ? 'b' : 'c'}">${g.tier}</div>
+        <div class="tier-champs">
+          ${g.champions.map((c) => `
+            <div class="tier-champ" title="${c.name} · ${c.winrate} % побед">
+              <img src="${champIcon(c.alias)}" alt="">
+              <span>${c.name}</span>
+              <b>${c.winrate === null ? '—' : c.winrate + ' %'}</b>
+            </div>`).join('')}
+        </div>
+      </div>`)
+    .join('');
+
+  box.innerHTML = `
+    <section class="card">
+      <h2>Тиры · ${ROLE_LABEL[tierRole]}</h2>
+      <div class="mode-switch">${roleButtons}</div>
+      <div class="muted small" style="margin:8px 0 14px">Считано по винрейту страниц чемпионов на текущем патче, а не скопировано с чужого тир-листа.</div>
+      ${groups || '<div class="muted">Пусто.</div>'}
+    </section>`;
+  bindTierRoles();
+}
+
+function bindTierRoles() {
+  for (const b of document.querySelectorAll('#viewTier .mode')) {
+    b.onclick = () => {
+      tierRole = b.dataset.role;
+      loadTier(true);
+    };
+  }
+}
+
+async function loadTier(force) {
+  clearTimeout(tierTimer);
+  if (force) {
+    // смена роли: перерисовываем сразу, чтобы кнопка отозвалась
+  }
+  const res = await ipcRenderer.invoke('tierlist:get', tierRole);
+  renderTier(res);
 }
