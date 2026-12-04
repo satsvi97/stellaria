@@ -295,3 +295,15 @@ h2::before {
 .mybuild { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 10px 12px; }
 .good { color: var(--teal); }
 .bad { color: var(--pink); }
+
+.world-stats { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
+.wstat {
+  display: flex; flex-direction: column; gap: 2px; min-width: 90px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2);
+  padding: 8px 12px;
+}
+.wstat b { font-family: Cinzel, serif; font-size: 18px; color: var(--gold); }
+.wstat span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.wstat.good b { color: var(--teal); }
+.wstat.bad b { color: var(--pink); }
+.wstat.tier b { font-size: 22px; }

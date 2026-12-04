@@ -141,6 +141,7 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
       later,
       alternatives,
     },
+    stats: parseChampionStats(html),
     groups: parsed.groups,
     skills: parsed.skills,
     sourceDate: new Date().toISOString(),
@@ -157,11 +158,32 @@ function cachedBuild(cacheDir, patch, championKey, role) {
   try {
     const build = JSON.parse(fs.readFileSync(file, 'utf8'));
     // кэш старого формата (до «Дальше / Альтернативы») считаем устаревшим
-    if (!build.items || build.items.later === undefined) return null;
+    if (!build.items || build.items.later === undefined || !build.stats) return null;
     return build;
   } catch {
     return null;
   }
 }
 
-module.exports = { parseBuild, resolveRunes, buildTreeMap, fetchBuild, cachedBuild, httpGet, validateBuild };
+// На lolalytics над сборкой висит блок: тир, винрейт, пикрейт, банрейт.
+// Значение стоит перед подписью, подписи помечены классом text-xs text-[#bbbbbb].
+function parseChampionStats(html) {
+  const out = { winrate: null, wrDelta: null, pickrate: null, banrate: null, tier: null };
+  const labelRe = /class="text-xs text-\[#bbbbbb\]"[^>]*>([A-Za-z][A-Za-z ]{2,14})</g;
+  let m;
+  while ((m = labelRe.exec(html))) {
+    const label = m[1].trim();
+    const before = html.slice(Math.max(0, m.index - 700), m.index);
+    const vals = [...before.matchAll(/<!--t=[a-z0-9]+-->([^<]{1,20})<!---->/g)].map((x) => x[1].trim());
+    const last = vals.length ? vals[vals.length - 1] : null;
+    const num = last === null ? null : Number(last.replace(/[^0-9.,]/g, '').replace(',', '.'));
+    if (label === 'Win Rate' && Number.isFinite(num)) out.winrate = num;
+    if (label === 'WR Delta' && Number.isFinite(num)) out.wrDelta = num;
+    if (label === 'Pick Rate' && Number.isFinite(num)) out.pickrate = num;
+    if (label === 'Ban Rate' && Number.isFinite(num)) out.banrate = num;
+    if (label === 'Tier' && last && last.length <= 3) out.tier = last;
+  }
+  return out;
+}
+
+module.exports = { parseBuild, parseChampionStats, resolveRunes, buildTreeMap, fetchBuild, cachedBuild, httpGet, validateBuild };

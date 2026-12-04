@@ -191,6 +191,20 @@ async function renderBuild(build) {
   const roleLabel = (ROLES.find(([k]) => k === build.role) || [, build.role])[1];
   $('buildMeta').textContent = `${roleLabel} · патч ${build.patch} · данные от ${String(build.sourceDate).slice(0, 10)}`;
 
+  // статистика по миру (тир, винрейт, пикрейт) — как в Blitz, только бесплатно
+  const statsBox = $('worldStats');
+  if (statsBox) {
+    const st = build.stats || {};
+    const chip = (label, value, cls) => value === null || value === undefined ? '' : `<div class="wstat ${cls || ''}"><b>${value}</b><span>${label}</span></div>`;
+    statsBox.innerHTML = [
+      chip('тир', st.tier, 'tier'),
+      chip('винрейт', st.winrate !== null ? st.winrate + ' %' : null),
+      chip('Δ винрейта', st.wrDelta !== null ? (st.wrDelta > 0 ? '+' : '') + st.wrDelta + ' %' : null, st.wrDelta > 0 ? 'good' : 'bad'),
+      chip('пикрейт', st.pickrate !== null ? st.pickrate + ' %' : null),
+      chip('банрейт', st.banrate !== null ? st.banrate + ' %' : null),
+    ].join('');
+  }
+
   const runes = $('runes');
   runes.innerHTML = '';
   for (const id of build.runes.selectedPerkIds) {
