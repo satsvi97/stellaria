@@ -1,0 +1,48 @@
+body {
+  background: transparent;
+  padding: 8px;
+  user-select: none;
+  -webkit-app-region: no-drag;
+}
+
+#root,
+.idle {
+  background: linear-gradient(180deg, rgba(22, 16, 34, 0.86), rgba(13, 9, 20, 0.92));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.idle { color: var(--muted); font-size: 13px; text-align: center; }
+
+.clock {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+}
+
+.stats {
+  font-size: 15px;
+  margin: 4px 0 8px;
+  color: var(--text);
+}
+
+.stats b { color: var(--pink); }
+
+.items { gap: 4px; margin-bottom: 8px; }
+.items img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+
+.timers { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+
+.timer { display: flex; justify-content: space-between; gap: 8px; }
+.timer .label { color: var(--muted); }
+.timer .value { color: var(--teal); font-variant-numeric: tabular-nums; }
+.timer.dead .value { color: var(--pink); }
+.timer.alive .value { color: var(--gold); }

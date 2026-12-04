@@ -1,0 +1,91 @@
+:root {
+  --bg: #0d0914;
+  --panel: #161022;
+  --panel-2: #1d1430;
+  --line: #3a2450;
+  --pink: #ff7bc6;
+  --teal: #5ce1e6;
+  --gold: #e8c396;
+  --text: #ece6f7;
+  --muted: #9d8fb8;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(1200px 600px at 20% -10%, rgba(255, 123, 198, 0.12), transparent 60%),
+    radial-gradient(900px 500px at 90% 10%, rgba(92, 225, 230, 0.08), transparent 60%),
+    var(--bg);
+}
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: linear-gradient(180deg, #2a1a42, #1d1230);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.1s;
+}
+
+button:hover:not(:disabled) { border-color: var(--pink); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+button.primary {
+  background: linear-gradient(180deg, #ff8fd0, #e0509f);
+  border-color: #ff9ad6;
+  color: #2a0b1e;
+  font-weight: 600;
+}
+
+input {
+  font: inherit;
+  color: var(--text);
+  background: #120c1e;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 12px;
+  outline: none;
+  width: 100%;
+}
+
+input:focus { border-color: var(--teal); }
+
+.card {
+  background: linear-gradient(180deg, rgba(29, 20, 48, 0.92), rgba(22, 16, 34, 0.92));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+
+.muted { color: var(--muted); font-size: 13px; }
+.gold { color: var(--gold); }
+.hidden { display: none !important; }
+
+h2 {
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #0b0714;
+}
+
+.icon.small { width: 40px; height: 40px; }
+.icon.round { border-radius: 50%; }

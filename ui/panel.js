@@ -1,0 +1,240 @@
+const { ipcRenderer } = require('electron');
+
+const ROLES = [
+  ['top', 'Топ'],
+  ['jungle', 'Лес'],
+  ['middle', 'Мид'],
+  ['bottom', 'Бот'],
+  ['support', 'Саппорт'],
+];
+
+const state = { catalog: { patch: null, champions: [], runeTrees: [], items: {} }, pick: { alias: null, role: 'middle' } };
+let currentBuild = null;
+
+const $ = (id) => document.getElementById(id);
+const perkBase = 'https://ddragon.leagueoflegends.com/cdn/img/';
+
+// Осколки характеристик не входят в runesReforged, их иконки и подписи заданы жёстко.
+const STAT_MODS = {
+  5001: { name: 'Здоровье', icon: 'perk-images/StatMods/StatModsHealthPlusIcon.png' },
+  5002: { name: 'Броня', icon: 'perk-images/StatMods/StatModsArmorIcon.png' },
+  5003: { name: 'Сопротивление магии', icon: 'perk-images/StatMods/StatModsMagicResIcon.png' },
+  5005: { name: 'Скорость атаки', icon: 'perk-images/StatMods/StatModsAttackSpeedIcon.png' },
+  5007: { name: 'Ускорение умений', icon: 'perk-images/StatMods/StatModsCDRScalingIcon.png' },
+  5008: { name: 'Адаптивная сила', icon: 'perk-images/StatMods/StatModsAdaptiveForceIcon.png' },
+  5010: { name: 'Скорость передвижения', icon: 'perk-images/StatMods/StatModsMovementSpeedIcon.png' },
+  5011: { name: 'Здоровье (рост)', icon: 'perk-images/StatMods/StatModsHealthScalingIcon.png' },
+  5013: { name: 'Стойкость', icon: 'perk-images/StatMods/StatModsTenacityIcon.png' },
+};
+
+function perkById(id) {
+  for (const tree of state.catalog.runeTrees) {
+    for (const slot of tree.slots || []) {
+      for (const perk of slot.runes || []) if (perk.id === id) return perk;
+    }
+  }
+  return null;
+}
+
+function champById(id) {
+  return state.catalog.champions.find((c) => c.id === Number(id)) || null;
+}
+
+function itemIcon(id) {
+  const item = state.catalog.items[String(id)];
+  const file = (item && item.image && item.image.full) || `${id}.png`;
+  return `https://ddragon.leagueoflegends.com/cdn/${state.catalog.patch}/img/item/${file}`;
+}
+
+function champIcon(alias) {
+  return `https://ddragon.leagueoflegends.com/cdn/${state.catalog.patch}/img/champion/${alias}.png`;
+}
+
+function renderCatalog() {
+  const dl = $('champions');
+  dl.innerHTML = '';
+  for (const c of state.catalog.champions) {
+    const opt = document.createElement('option');
+    opt.value = c.name;
+    dl.appendChild(opt);
+  }
+
+  const roles = $('roles');
+  roles.innerHTML = '';
+  for (const [key, label] of ROLES) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.className = key === state.pick.role ? 'active' : '';
+    b.onclick = () => {
+      state.pick.role = key;
+      renderCatalog();
+      if (state.pick.alias) loadBuild();
+    };
+    roles.appendChild(b);
+  }
+}
+
+function renderStatus(s) {
+  const connected = s.clientConnected;
+  $('status').textContent = connected
+    ? `Клиент подключён${s.summoner ? ` · ${s.summoner.gameName}#${s.summoner.tagLine}` : ''}`
+    : 'Клиент Лиги не запущен';
+  $('status').className = connected ? 'muted gold' : 'muted';
+  $('btnRunes').disabled = !connected;
+  $('btnItems').disabled = !connected;
+}
+
+function renderChampSelect(s) {
+  const box = $('champSelect');
+  const cs = s.champSelect || {};
+  if (!cs.active || !cs.enemies || !cs.enemies.length) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  const list = $('enemyList');
+  list.innerHTML = '';
+  for (const id of cs.enemies) {
+    const champ = champById(id);
+    if (!champ) continue;
+    const div = document.createElement('div');
+    div.className = 'enemy';
+    const img = document.createElement('img');
+    img.className = 'icon small round';
+    img.src = champIcon(champ.alias);
+    const name = document.createElement('span');
+    name.textContent = champ.name;
+    div.append(img, name);
+    div.onclick = () => showTips([champ.name]);
+    list.appendChild(div);
+  }
+  $('pickHint').textContent =
+    'Нажми на чемпиона врага — покажу, как против него стоять. Подбор «кого взять» по винрейту появится во второй версии.';
+  showTips(cs.enemies.map((id) => (champById(id) || {}).name).filter(Boolean));
+}
+
+async function showTips(names) {
+  const box = $('tips');
+  box.innerHTML = '';
+  for (const name of names) {
+    const tip = await ipcRenderer.invoke('counter:tip', name);
+    if (!tip) continue;
+    const div = document.createElement('div');
+    div.className = 'tip';
+    div.innerHTML = `<b>${name}</b> — ${tip}`;
+    box.appendChild(div);
+  }
+  if (!box.children.length) box.innerHTML = '<div class="muted">Советов против этих чемпионов пока нет.</div>';
+}
+
+function renderBuild(build) {
+  currentBuild = build;
+  $('build').classList.remove('hidden');
+  const champ = state.catalog.champions.find((c) => c.alias === build.championKey) || { name: build.championKey, id: 0 };
+
+  $('champName').textContent = champ.name;
+  $('champIcon').src = champIcon(build.championKey);
+  const roleLabel = (ROLES.find(([k]) => k === build.role) || [, build.role])[1];
+  $('buildMeta').textContent = `${roleLabel} · патч ${build.patch} · данные от ${String(build.sourceDate).slice(0, 10)}`;
+
+  const runes = $('runes');
+  runes.innerHTML = '';
+  for (const id of build.runes.selectedPerkIds) {
+    const perk = perkById(id);
+    const shard = STAT_MODS[id];
+    if (!perk && !shard) continue;
+    const img = document.createElement('img');
+    img.className = 'icon round';
+    img.src = perkBase + (perk ? perk.icon : shard.icon);
+    img.title = perk ? perk.name : shard.name;
+    runes.appendChild(img);
+  }
+
+  const items = $('items');
+  items.innerHTML = '';
+  for (const group of build.groups || []) {
+    const div = document.createElement('div');
+    div.className = 'item-group';
+    div.innerHTML = `<div class="label">${group.label}</div>`;
+    const row = document.createElement('div');
+    row.className = 'row';
+    for (const id of group.ids) {
+      const img = document.createElement('img');
+      img.className = 'icon small';
+      img.src = itemIcon(id);
+      img.title = (state.catalog.items[String(id)] || {}).name || id;
+      row.appendChild(img);
+    }
+    div.appendChild(row);
+    items.appendChild(div);
+  }
+
+  const skills = $('skills');
+  skills.innerHTML = '';
+  (build.skills || []).forEach((letter, i) => {
+    if (i) {
+      const arrow = document.createElement('span');
+      arrow.className = 'arrow';
+      arrow.textContent = '›';
+      skills.appendChild(arrow);
+    }
+    const s = document.createElement('div');
+    s.className = 'skill';
+    s.textContent = letter.toUpperCase();
+    skills.appendChild(s);
+  });
+
+  $('notice').textContent = '';
+}
+
+async function loadBuild() {
+  const champ = state.catalog.champions.find((c) => c.name === $('champSearch').value.trim());
+  if (!champ) return;
+  state.pick.alias = champ.alias;
+  $('notice').textContent = 'Загружаю билд…';
+  $('build').classList.remove('hidden');
+  const res = await ipcRenderer.invoke('build:get', { alias: champ.alias, role: state.pick.role });
+  if (res.error || !res.build) {
+    $('notice').textContent = res.error || 'Нет данных по этому чемпиону.';
+    return;
+  }
+  renderBuild(res.build);
+}
+
+$('champSearch').addEventListener('change', loadBuild);
+
+$('btnRunes').onclick = async () => {
+  if (!currentBuild) return;
+  const res = await ipcRenderer.invoke('apply:runes', {
+    championName: $('champName').textContent,
+    runes: currentBuild.runes,
+  });
+  $('notice').textContent = res.ok ? 'Руны вставлены в клиент.' : 'Ошибка: ' + res.error;
+};
+
+$('btnItems').onclick = async () => {
+  if (!currentBuild) return;
+  const champ = state.catalog.champions.find((c) => c.alias === currentBuild.championKey);
+  const blocks = (currentBuild.groups || []).map((g) => ({
+    type: g.label,
+    items: g.ids.map((id) => ({ id, count: 1 })),
+  }));
+  const res = await ipcRenderer.invoke('apply:items', {
+    championId: champ ? champ.id : 0,
+    name: 'stellaria: ' + (champ ? champ.name : currentBuild.championKey),
+    blocks,
+  });
+  $('notice').textContent = res.ok ? 'Сборка добавлена в магазин.' : 'Ошибка: ' + res.error;
+};
+
+ipcRenderer.on('state', (_e, s) => {
+  renderStatus(s);
+  renderChampSelect(s);
+});
+
+(async () => {
+  const s = await ipcRenderer.invoke('state:get');
+  state.catalog = s.catalog;
+  renderCatalog();
+  renderStatus(s);
+})();

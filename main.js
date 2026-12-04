@@ -1,0 +1,238 @@
+const path = require('node:path');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage } = require('electron');
+
+const { LcuClient } = require('./src/lcu');
+const { applyRunes } = require('./src/apply');
+const { applyItemSet } = require('./src/item-set');
+const { fetchBuild, cachedBuild } = require('./src/stats-source');
+const { shouldShowIngame, normalizeIngame } = require('./src/ingame');
+const { parseSession } = require('./src/champselect');
+const { counterTip } = require('./src/counters');
+const { liveGet } = require('./src/live');
+const ddragon = require('./src/ddragon');
+
+let jungleRoute = () => null;
+try {
+  jungleRoute = require('./src/jungle').jungleRoute;
+} catch {
+  // модуль появится позже
+}
+
+const LCU_LOCKFILE = 'H:\\Game\\Riot Games\\League of Legends\\lockfile';
+const lcu = new LcuClient(LCU_LOCKFILE);
+
+const cacheDir = path.join(app.getPath('userData'), 'cache');
+const state = {
+  clientConnected: false,
+  summoner: null,
+  champSelect: { active: false, enemies: [], myRole: null, banned: [] },
+  ingame: null,
+  catalog: { patch: null, champions: [], runeTrees: [], items: {} },
+  error: null,
+};
+
+let panel = null;
+let ingameWin = null;
+let tray = null;
+let lastGameAt = 0;
+
+function send(channel, payload) {
+  if (panel && !panel.isDestroyed()) panel.webContents.send(channel, payload);
+  if (ingameWin && !ingameWin.isDestroyed()) ingameWin.webContents.send(channel, payload);
+}
+
+async function loadCatalog() {
+  try {
+    const patch = await ddragon.latestPatch(cacheDir);
+    const [champions, runeTrees, items] = await Promise.all([
+      ddragon.championIndex(patch, cacheDir),
+      ddragon.runeTrees(patch, cacheDir),
+      ddragon.itemData(patch, cacheDir),
+    ]);
+    state.catalog = { patch, champions, runeTrees, items };
+  } catch (err) {
+    state.error = 'Нет связи с Data Dragon — списки чемпионов и иконки недоступны: ' + err.message;
+  }
+}
+
+let polling = false;
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    try {
+      state.summoner = await lcu.get('/lol-summoner/v1/current-summoner');
+      state.clientConnected = true;
+      state.error = null;
+    } catch {
+      state.clientConnected = false;
+      state.summoner = null;
+    }
+
+    if (state.clientConnected) {
+      try {
+        state.champSelect = parseSession(await lcu.get('/lol-champ-select/v1/session'));
+      } catch {
+        state.champSelect = { active: false, enemies: [], myRole: null, banned: [] };
+      }
+    } else {
+      state.champSelect = { active: false, enemies: [], myRole: null, banned: [] };
+    }
+
+    let gamestats = null;
+    try {
+      gamestats = await liveGet('/liveclientdata/gamestats');
+    } catch {
+      gamestats = null;
+    }
+
+    if (shouldShowIngame(gamestats)) {
+      const [playerlist, eventdata] = await Promise.all([
+        liveGet('/liveclientdata/playerlist').catch(() => null),
+        liveGet('/liveclientdata/eventdata').catch(() => null),
+      ]);
+      state.ingame = normalizeIngame(gamestats, playerlist, (eventdata && eventdata.Events) || []);
+      lastGameAt = Date.now();
+      if (ingameWin && !ingameWin.isVisible()) ingameWin.showInactive();
+    } else {
+      state.ingame = null;
+      if (ingameWin && ingameWin.isVisible() && Date.now() - lastGameAt > 10000) ingameWin.hide();
+    }
+
+    send('state', state);
+  } finally {
+    polling = false;
+  }
+}
+
+function logRendererErrors(win, tag) {
+  win.webContents.on('console-message', (event, ...args) => {
+    const details = args[0] && typeof args[0] === 'object' ? args[0] : null;
+    const level = details ? details.level : args[0];
+    const message = details ? details.message : args[1];
+    if (level === 'error' || level === 3) console.error(`[${tag}] ${message}`);
+  });
+  win.webContents.on('did-fail-load', (_e, code, desc) => console.error(`[${tag}] не загрузилось: ${code} ${desc}`));
+}
+
+function createPanel() {
+  panel = new BrowserWindow({
+    width: 980,
+    height: 720,
+    minWidth: 760,
+    minHeight: 560,
+    title: 'Stellaria',
+    backgroundColor: '#0d0914',
+    autoHideMenuBar: true,
+    webPreferences: { nodeIntegration: true, contextIsolation: false },
+  });
+  panel.loadFile(path.join(__dirname, 'ui', 'panel.html'));
+  logRendererErrors(panel, 'panel');
+  panel.on('closed', () => (panel = null));
+}
+
+function createIngameWindow() {
+  ingameWin = new BrowserWindow({
+    width: 320,
+    height: 420,
+    x: 20,
+    y: 120,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    focusable: false,
+    skipTaskbar: true,
+    resizable: false,
+    show: false,
+    webPreferences: { nodeIntegration: true, contextIsolation: false },
+  });
+  ingameWin.setAlwaysOnTop(true, 'screen-saver');
+  ingameWin.setIgnoreMouseEvents(true);
+  ingameWin.loadFile(path.join(__dirname, 'ui', 'ingame.html'));
+  logRendererErrors(ingameWin, 'ingame');
+  ingameWin.on('closed', () => (ingameWin = null));
+}
+
+function toggleIngame() {
+  if (!ingameWin) return;
+  if (ingameWin.isVisible()) ingameWin.hide();
+  else ingameWin.showInactive();
+}
+
+function createTray() {
+  const iconPath = path.join(__dirname, 'assets', 'tray.png');
+  const icon = nativeImage.createFromPath(iconPath);
+  tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
+  tray.setToolTip('Stellaria');
+  const rebuild = () =>
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Показать Stellaria', click: () => (panel ? panel.show() : createPanel()) },
+        { label: 'Окно в игре', click: toggleIngame },
+        { type: 'separator' },
+        {
+          label: 'Запускать с Windows',
+          type: 'checkbox',
+          checked: app.getLoginItemSettings().openAtLogin,
+          click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }),
+        },
+        { type: 'separator' },
+        { label: 'Выход', click: () => app.quit() },
+      ])
+    );
+  rebuild();
+  tray.on('click', () => (panel ? panel.show() : createPanel()));
+}
+
+ipcMain.handle('state:get', () => state);
+
+ipcMain.handle('build:get', async (_e, { alias, role }) => {
+  const patch = state.catalog.patch;
+  if (!patch) return { build: null, error: 'Нет патча Data Dragon' };
+  const cached = cachedBuild(cacheDir, patch, alias, role);
+  if (cached) return { build: cached, error: null };
+  try {
+    return { build: await fetchBuild(alias, role, patch, cacheDir), error: null };
+  } catch (err) {
+    return { build: null, error: 'Не удалось получить билд: ' + err.message };
+  }
+});
+
+ipcMain.handle('apply:runes', async (_e, { championName, runes }) => {
+  try {
+    const r = await applyRunes(lcu, championName, runes);
+    return { ok: true, ...r };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('apply:items', async (_e, { championId, name, blocks }) => {
+  try {
+    if (!state.summoner) throw new Error('Клиент не запущен');
+    const r = await applyItemSet(lcu, state.summoner.summonerId, championId, name, blocks);
+    return { ok: true, ...r };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('counter:tip', (_e, championName) => counterTip(championName));
+
+ipcMain.handle('window:ingame', () => {
+  toggleIngame();
+  return true;
+});
+
+app.whenReady().then(async () => {
+  createPanel();
+  createIngameWindow();
+  createTray();
+  await loadCatalog();
+  poll();
+  setInterval(poll, 1000);
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
