@@ -90,11 +90,19 @@ function renderStatus(s) {
   if (connected && s.summoner) {
     $('avatar').src = `https://ddragon.leagueoflegends.com/cdn/${state.catalog.patch}/img/profileicon/${s.summoner.profileIconId}.png`;
     $('nick').textContent = `${s.summoner.gameName}#${s.summoner.tagLine}`;
-    $('lvl').textContent = `уровень ${s.summoner.summonerLevel}`;
+    $('lvl').textContent = `${s.summoner.summonerLevel}`;
+    const title = $('title');
+    if (s.title) {
+      title.textContent = s.title;
+      title.classList.remove('hidden');
+    } else {
+      title.classList.add('hidden');
+    }
   } else {
     $('avatar').removeAttribute('src');
     $('nick').textContent = 'профиль не загружен';
-    $('lvl').textContent = 'клиент не запущен';
+    $('lvl').textContent = '—';
+    $('title').classList.add('hidden');
   }
   const roleLabel = (ROLES.find(([k]) => k === state.pick.role) || [, '—'])[1];
   $('chipInfo').textContent = `Патч ${state.catalog.patch || '—'} · позиция «${roleLabel}»`;

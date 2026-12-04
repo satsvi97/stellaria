@@ -57,12 +57,16 @@ main { padding: 12px 24px 28px; max-width: 1120px; }
   text-shadow: 0 0 16px rgba(232, 195, 150, 0.55);
   margin-top: 4px;
 }
-.lvl { font-size: 12px; color: var(--muted); }
+.lvl {
+  position: absolute; top: 12px; left: 14px;
+  font-size: 10px; color: var(--muted);
+  background: #2a1a42; border: 1px solid var(--line);
+  border-radius: 8px; padding: 2px 8px;
+}
 .title {
-  display: inline-block; font-size: 11px; color: #c9b3ff;
-  background: rgba(179, 136, 255, 0.14);
-  border-radius: 10px; padding: 3px 10px;
-  text-shadow: 0 0 10px rgba(179, 136, 255, 0.6);
+  display: block; font-size: 12px; color: #d9c8ff;
+  text-shadow: 0 0 10px rgba(179, 136, 255, 0.55);
+  margin-top: 2px;
 }
 .profile-link { position: absolute; top: 12px; right: 14px; color: var(--muted); font-size: 15px; }
 

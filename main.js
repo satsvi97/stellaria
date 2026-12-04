@@ -31,6 +31,7 @@ const cacheDir = path.join(app.getPath('userData'), 'cache');
 const state = {
   clientConnected: false,
   appVersion: null,
+  title: null,
   summoner: null,
   champSelect: { active: false, enemies: [], myRole: null, banned: [] },
   ingame: null,
@@ -84,9 +85,18 @@ async function poll() {
   polling = true;
   try {
     try {
-      state.summoner = await lcu.get('/lol-summoner/v1/current-summoner');
+      const summoner = await lcu.get('/lol-summoner/v1/current-summoner');
+      state.summoner = summoner;
       state.clientConnected = true;
       state.error = null;
+      if (!state.title) {
+        try {
+          const summary = await lcu.get('/lol-challenges/v1/summary-player-data/local-player');
+          state.title = (summary && summary.title && summary.title.name) || null;
+        } catch {
+          state.title = null;
+        }
+      }
     } catch {
       state.clientConnected = false;
       state.summoner = null;
