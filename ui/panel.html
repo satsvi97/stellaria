@@ -12,13 +12,6 @@
         <span class="star">✦</span>
         <h1>Stellaria</h1>
       </div>
-      <div class="profile" id="profile">
-        <img id="avatar" class="avatar" alt="" />
-        <div>
-          <div id="nick" class="nick">—</div>
-          <div id="lvl" class="muted">уровень —</div>
-        </div>
-      </div>
       <span id="status" class="muted">…</span>
     </header>
 
@@ -28,51 +21,74 @@
         <button id="tabMatches">Мои матчи</button>
       </nav>
 
-      <div id="viewBuild">
-      <section class="card pick">
-        <h2>Кем играешь</h2>
-        <div class="row">
-          <input id="champSearch" list="champions" placeholder="Начни вводить имя чемпиона" />
-          <datalist id="champions"></datalist>
+      <div id="viewBuild" class="layout">
+        <div class="col">
+          <section class="card profile-card">
+            <img id="avatar" class="avatar" alt="" />
+            <div class="profile-text">
+              <div id="nick" class="nick">—</div>
+              <div id="lvl" class="muted">уровень —</div>
+              <div id="title" class="title hidden">—</div>
+            </div>
+            <span class="profile-link">↗</span>
+          </section>
+
+          <div class="divider"><span>✦</span></div>
+
+          <section class="card pick">
+            <h2>Кем играешь</h2>
+            <input id="champSearch" list="champions" placeholder="Начни вводить имя" />
+            <datalist id="champions"></datalist>
+            <div class="row roles" id="roles"></div>
+            <div class="chip" id="chipInfo">Патч — · позиция не выбрана</div>
+            <div class="muted small" id="source"></div>
+          </section>
+
+          <section class="card hidden" id="champSelect">
+            <h2>Пик</h2>
+            <div id="enemyList" class="row enemies"></div>
+            <div id="pickHint" class="muted small"></div>
+            <div id="pickTips"></div>
+          </section>
         </div>
-        <div class="row roles" id="roles"></div>
-      </section>
 
-      <section class="card hidden" id="champSelect">
-        <h2>Пик</h2>
-        <div id="enemyList" class="row"></div>
-        <div id="pickHint" class="muted"></div>
-        <div id="pickTips"></div>
-      </section>
+        <div class="col">
+          <section class="card hidden" id="build">
+            <div class="row build-head">
+              <img id="champIcon" class="champ-icon" alt="" />
+              <div class="grow">
+                <div id="champName" class="champ-name"></div>
+                <div id="buildMeta" class="muted"></div>
+              </div>
+              <div class="build-actions">
+                <button id="btnRunes" class="primary">Вставить руны</button>
+                <button id="btnItems">Собрать в магазин</button>
+              </div>
+            </div>
 
-      <section class="card hidden" id="build">
-        <div class="row build-head">
-          <img id="champIcon" class="icon" alt="" />
-          <div class="grow">
-            <div id="champName" class="champ-name"></div>
-            <div id="buildMeta" class="muted"></div>
-          </div>
-          <button id="btnRunes" class="primary">Вставить руны</button>
-          <button id="btnItems">Собрать в магазин</button>
+            <div class="mode-switch">
+              <button class="mode active">под героя</button>
+              <button class="mode">под контрпик</button>
+            </div>
+
+            <h2>Руны</h2>
+            <div id="runes" class="row runes"></div>
+
+            <h2>Предметы</h2>
+            <div id="items" class="item-groups"></div>
+
+            <h2>Скиллы</h2>
+            <div id="skills" class="row skills"></div>
+
+            <h2 id="jungleTitle" class="hidden">Лес — первая минута</h2>
+            <div id="jungle" class="hidden"></div>
+
+            <h2>Против кого</h2>
+            <div id="tips"></div>
+
+            <div id="notice" class="muted"></div>
+          </section>
         </div>
-
-        <h2>Руны</h2>
-        <div id="runes" class="row"></div>
-
-        <h2>Предметы</h2>
-        <div id="items" class="item-groups"></div>
-
-        <h2>Скиллы</h2>
-        <div id="skills" class="row skills"></div>
-
-        <h2 id="jungleTitle" class="hidden">Лес — первая минута</h2>
-        <div id="jungle" class="hidden"></div>
-
-        <h2>Против кого</h2>
-        <div id="tips"></div>
-
-        <div id="notice" class="muted"></div>
-      </section>
       </div>
 
       <div id="viewMatches" class="hidden">

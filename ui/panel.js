@@ -61,10 +61,20 @@ function renderCatalog() {
 
   const roles = $('roles');
   roles.innerHTML = '';
+  const ICONS = {
+    top: "M8 1 L15 15 H1 Z",
+    jungle: "M8 1 L14 10 H2 Z M6.6 10 H9.4 V15 H6.6 Z",
+    middle: "M8 1 L15 8 L8 15 L1 8 Z",
+    bottom: "M1 1 H6.5 V6.5 H1 Z M9.5 9.5 H15 V15 H9.5 Z",
+    support: "M6.4 1 H9.6 V6.4 H15 V9.6 H9.6 V15 H6.4 V9.6 H1 V6.4 H6.4 Z",
+  };
   for (const [key, label] of ROLES) {
     const b = document.createElement('button');
     b.textContent = label;
+    b.title = label;
     b.className = key === state.pick.role ? 'active' : '';
+    b.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${ICONS[key] || ''}" /></svg>`;
+    b.title = label;
     b.onclick = () => {
       state.pick.role = key;
       renderCatalog();
@@ -76,14 +86,17 @@ function renderCatalog() {
 
 function renderStatus(s) {
   const connected = s.clientConnected;
-  if (s.summoner) {
-    $('profile').classList.remove('hidden');
+  if (connected && s.summoner) {
     $('avatar').src = `https://ddragon.leagueoflegends.com/cdn/${state.catalog.patch}/img/profileicon/${s.summoner.profileIconId}.png`;
     $('nick').textContent = `${s.summoner.gameName}#${s.summoner.tagLine}`;
     $('lvl').textContent = `уровень ${s.summoner.summonerLevel}`;
   } else {
-    $('profile').classList.add('hidden');
+    $('avatar').removeAttribute('src');
+    $('nick').textContent = 'профиль не загружен';
+    $('lvl').textContent = 'клиент не запущен';
   }
+  const roleLabel = (ROLES.find(([k]) => k === state.pick.role) || [, '—'])[1];
+  $('chipInfo').textContent = `Патч ${state.catalog.patch || '—'} · позиция «${roleLabel}»`;
   if (s.error) {
     $('status').textContent = s.error;
     $('status').className = 'muted';
@@ -141,6 +154,14 @@ async function showTips(names, target = 'tips') {
   if (!box.children.length) box.innerHTML = '<div class="muted">Советов против этих чемпионов пока нет.</div>';
 }
 
+const GROUP_LABELS = {
+  'Starting Items': 'Старт',
+  'Core Build': 'Кор',
+  'Item 4': '4-й предмет',
+  'Item 5': '5-й предмет',
+  'Item 6': '6-й предмет',
+};
+
 async function renderBuild(build) {
   currentBuild = build;
   $('build').classList.remove('hidden');
@@ -158,7 +179,7 @@ async function renderBuild(build) {
     const shard = STAT_MODS[id];
     if (!perk && !shard) continue;
     const img = document.createElement('img');
-    img.className = 'icon round';
+    img.className = 'icon round' + (perk ? '' : ' shard');
     img.src = perkBase + (perk ? perk.icon : shard.icon);
     img.title = perk ? perk.name : shard.name;
     runes.appendChild(img);
@@ -169,7 +190,7 @@ async function renderBuild(build) {
   for (const group of build.groups || []) {
     const div = document.createElement('div');
     div.className = 'item-group';
-    div.innerHTML = `<div class="label">${group.label}</div>`;
+    div.innerHTML = `<div class="label">${GROUP_LABELS[group.label] || group.label}</div>`;
     const row = document.createElement('div');
     row.className = 'row';
     for (const id of group.ids) {
