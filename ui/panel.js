@@ -169,6 +169,8 @@ async function renderBuild(build) {
 
   $('champName').textContent = champ.name;
   $('champIcon').src = champIcon(build.championKey);
+  const plate = $('plateChamp');
+  if (plate) plate.textContent = champ.name;
   const roleLabel = (ROLES.find(([k]) => k === build.role) || [, build.role])[1];
   $('buildMeta').textContent = `${roleLabel} · патч ${build.patch} · данные от ${String(build.sourceDate).slice(0, 10)}`;
 

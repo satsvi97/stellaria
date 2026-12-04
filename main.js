@@ -141,10 +141,10 @@ function logRendererErrors(win, tag) {
 
 function createPanel() {
   panel = new BrowserWindow({
-    width: 980,
-    height: 720,
-    minWidth: 760,
-    minHeight: 560,
+    width: 1000,
+    height: 840,
+    minWidth: 820,
+    minHeight: 640,
     title: 'Stellaria',
     backgroundColor: '#0d0914',
     autoHideMenuBar: true,
