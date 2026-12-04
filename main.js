@@ -141,6 +141,7 @@ function syncIngameWindow(ingame) {
     return;
   }
   if (ingame) {
+    if (appConfig.autoIngame === false) return;
     if (!ingameWin.isVisible()) ingameWin.showInactive();
   } else if (ingameWin.isVisible() && Date.now() - lastGameAt > 10000) {
     ingameWin.hide();
@@ -162,6 +163,7 @@ async function loadCatalog() {
 }
 
 let polling = false;
+let lastAutoChampion = null;
 async function poll() {
   if (polling) return;
   polling = true;
@@ -216,6 +218,7 @@ async function poll() {
       syncIngameWindow(null);
     }
 
+    await autoImportForChampSelect();
     send('state', state);
   } finally {
     polling = false;
@@ -230,6 +233,34 @@ function logRendererErrors(win, tag) {
     if (level === 'error' || level === 3) console.error(`[${tag}] ${message}`);
   });
   win.webContents.on('did-fail-load', (_e, code, desc) => console.error(`[${tag}] не загрузилось: ${code} ${desc}`));
+}
+
+async function autoImportForChampSelect() {
+  const cs = state.champSelect || {};
+  if (!cs.active || !cs.myChampionId || !state.clientConnected) return;
+  if (cs.myChampionId === lastAutoChampion) return;
+  lastAutoChampion = cs.myChampionId;
+
+  const champ = (state.catalog.champions || []).find((c) => c.id === cs.myChampionId);
+  const patch = state.catalog.patch;
+  if (!champ || !patch) return;
+  const role = cs.myRole || 'middle';
+  try {
+    const build = await cachedBuild(cacheDir, patch, champ.alias, role) || await fetchBuild(champ.alias, role, patch, cacheDir);
+    if (appConfig.autoRunes !== false && build.runes) {
+      await applyRunes(lcu, champ.name, build.runes).catch((e) => console.error('[auto-runes]', e.message));
+    }
+    if (appConfig.autoItems !== false && state.summoner && build.items) {
+      const blocks = [
+        { type: 'Старт', items: (build.items.start || []).map((id) => ({ id, count: 1 })) },
+        { type: 'Ядро', items: (build.items.core || []).map((id) => ({ id, count: 1 })) },
+        { type: 'Дальше', items: (build.items.later || []).map((id) => ({ id, count: 1 })) },
+      ].filter((b) => b.items.length);
+      if (blocks.length) await applyItemSet(lcu, state.summoner.summonerId, cs.myChampionId, 'stellaria: ' + champ.name, blocks).catch((e) => console.error('[auto-items]', e.message));
+    }
+  } catch (err) {
+    console.error('[auto-import]', err.message);
+  }
 }
 
 function createPanel() {
@@ -459,7 +490,74 @@ function saveConfig() {
   }
 }
 
+function httpsPostJson(url, headers, body) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const payload = JSON.stringify(body);
+    const req = require('node:https').request(
+      {
+        host: u.host, path: u.pathname + u.search, method: 'POST', timeout: 60000,
+        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload), ...headers },
+      },
+      (res) => {
+        let data = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => (data += c));
+        res.on('end', () => {
+          if (res.statusCode >= 400) return reject(new Error('AI ' + res.statusCode + ': ' + data.slice(0, 200)));
+          try { resolve(JSON.parse(data)); } catch (e) { reject(e); }
+        });
+      }
+    );
+    req.on('timeout', () => req.destroy(new Error('AI: таймаут')));
+    req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
+async function buildCoachContext() {
+  const matches = await getMatches();
+  const summary = summarize(matches);
+  const review = buildReview(matches);
+  const pool = poolByRole(matches, []).slice(0, 3);
+  const recent = matches.slice(0, 10).map((m) => `${m.win ? 'победа' : 'поражение'} на ${m.championId}, KDA ${m.kills}/${m.deaths}/${m.assists}, CS ${m.cs}, ${Math.round(m.durationSec / 60)} мин`);
+  return {
+    summary,
+    findings: review.findings.map((f) => f.title + ': ' + f.text),
+    pool: pool.map((r) => r.role + ': ' + r.champions.slice(0, 5).map((c) => c.championId + ' (' + c.games + ' игр, ' + c.winrate + '%)').join(', ')),
+    recent,
+  };
+}
+
+ipcMain.handle('ai:chat', async (_e, messages) => {
+  if (!appConfig.aiApiKey) return { ok: false, error: 'Нет ключа AI — открой настройки.' };
+  if (!appConfig.aiBaseUrl) return { ok: false, error: 'Не указан адрес API в настройках.' };
+  try {
+    const ctx = await buildCoachContext();
+    const system = [
+      'Ты — персональный тренер по League of Legends. Отвечай кратко, по делу, на русском.',
+      'Опирайся только на приведённые данные игрока, не выдумывай цифры.',
+      'Если данных не хватает — скажи прямо.',
+      'Данные игрока:',
+      JSON.stringify(ctx).slice(0, 6000),
+    ].join('\n');
+    const res = await httpsPostJson(
+      appConfig.aiBaseUrl.replace(/\/$/, '') + '/chat/completions',
+      { Authorization: 'Bearer ' + appConfig.aiApiKey },
+      { model: appConfig.aiModel || 'gpt-4o-mini', messages: [{ role: 'system', content: system }, ...messages], temperature: 0.6 }
+    );
+    const text = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content;
+    return text ? { ok: true, text } : { ok: false, error: 'Пустой ответ модели.' };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
 ipcMain.handle('config:get', () => ({
+  autoRunes: appConfig.autoRunes !== false,
+  autoItems: appConfig.autoItems !== false,
+  autoIngame: appConfig.autoIngame !== false,
   riotKey: Boolean(appConfig.riotApiKey),
   riotKeyTail: appConfig.riotApiKey ? appConfig.riotApiKey.slice(-4) : '',
   aiBaseUrl: appConfig.aiBaseUrl || '',
@@ -478,6 +576,9 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (typeof patch.aiBaseUrl === 'string') appConfig.aiBaseUrl = patch.aiBaseUrl.trim();
   if (typeof patch.aiModel === 'string') appConfig.aiModel = patch.aiModel.trim();
   if (typeof patch.animations === 'boolean') appConfig.animations = patch.animations;
+  if (typeof patch.autoRunes === 'boolean') appConfig.autoRunes = patch.autoRunes;
+  if (typeof patch.autoItems === 'boolean') appConfig.autoItems = patch.autoItems;
+  if (typeof patch.autoIngame === 'boolean') appConfig.autoIngame = patch.autoIngame;
   saveConfig();
   return { ok: true };
 });

@@ -162,6 +162,21 @@
       <div class="modal-card">
         <h2>Настройки</h2>
 
+        <div class="set-section">Импорт в клиент</div>
+        <label class="toggle-row">
+          <span><b>Авто-импорт рун</b><small>Когда ты пикаешь чемпиона, страница рун обновляется сама</small></span>
+          <input type="checkbox" id="setAutoRunes" class="switch" />
+        </label>
+        <label class="toggle-row">
+          <span><b>Авто-импорт предметов</b><small>Сборка кладётся в магазин без нажатий</small></span>
+          <input type="checkbox" id="setAutoItems" class="switch" />
+        </label>
+        <label class="toggle-row">
+          <span><b>Показывать окно в игре</b><small>Таймеры и статы появляются сами при старте матча</small></span>
+          <input type="checkbox" id="setAutoIngame" class="switch" />
+        </label>
+
+        <div class="set-section">Интерфейс</div>
         <label class="field">
           <span>Анимации интерфейса</span>
           <select id="setAnim">
@@ -170,6 +185,7 @@
           </select>
         </label>
 
+        <div class="set-section">Источники данных</div>
         <label class="field">
           <span>Riot API ключ <small id="riotKeyState" class="muted"></small></span>
           <input id="setRiotKey" placeholder="RGAPI-..." />
@@ -187,6 +203,8 @@
           <span>AI: модель</span>
           <input id="setAiModel" placeholder="например, gpt-4o-mini" />
         </label>
+
+        <div class="set-note">Оверлея поверх игры нет и не будет: он невозможен без инъекции в процесс, а это бан Vanguard. Всё, что у нас есть — отдельное окно поверх игры в режиме «Оконный без рамки».</div>
 
         <div class="modal-actions">
           <button id="settingsSave" class="primary">Сохранить</button>

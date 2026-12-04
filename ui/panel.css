@@ -438,3 +438,32 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after {
 .tier-badge.a { background: linear-gradient(180deg, #d7f5c0, #7fc463 55%, #3f7a33); }
 .tier-badge.b { background: linear-gradient(180deg, #cdeaf6, #6fb7d6 55%, #2f6f8c); }
 .tier-badge.c { background: linear-gradient(180deg, #e6d7f7, #b494d6 55%, #6a4b94); }
+
+.set-section {
+  margin: 18px 0 10px; font-size: 10px; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--gold);
+}
+.set-section:first-of-type { margin-top: 4px; }
+.toggle-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 10px 0; border-bottom: 1px solid rgba(58, 36, 80, 0.5);
+  font-size: 13px; color: var(--text);
+}
+.toggle-row small { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
+.switch {
+  appearance: none; width: 44px; height: 24px; border-radius: 12px; flex: none;
+  background: #241733; border: 1px solid var(--line); position: relative; cursor: pointer;
+  transition: background 0.15s;
+}
+.switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+  border-radius: 50%; background: #6b5b7a; transition: transform 0.15s, background 0.15s;
+}
+.switch:checked { background: rgba(92, 225, 230, 0.18); border-color: var(--teal); }
+.switch:checked::after { transform: translateX(20px); background: var(--teal); }
+.set-note {
+  margin-top: 14px; padding: 10px 12px; border-radius: 10px;
+  background: rgba(255, 123, 198, 0.07); border: 1px solid rgba(255, 123, 198, 0.25);
+  font-size: 11px; color: var(--muted); line-height: 1.5;
+}
+.modal-card { max-height: 86vh; overflow-y: auto; }

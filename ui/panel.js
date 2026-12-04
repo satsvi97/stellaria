@@ -991,6 +991,9 @@ async function openSettings() {
   $('setAiKey').placeholder = cfg.hasAiKey ? 'ключ сохранён, введи новый чтобы заменить' : 'ключ провайдера';
   $('setAiUrl').value = cfg.aiBaseUrl || '';
   $('setAiModel').value = cfg.aiModel || '';
+  $('setAutoRunes').checked = cfg.autoRunes;
+  $('setAutoItems').checked = cfg.autoItems;
+  $('setAutoIngame').checked = cfg.autoIngame;
   $('settingsHint').textContent = '';
   $('settingsModal').classList.remove('hidden');
 }
@@ -1008,6 +1011,9 @@ $('settingsModal').onclick = (e) => {
 $('settingsSave').onclick = async () => {
   const patch = {
     animations: $('setAnim').value === 'on',
+    autoRunes: $('setAutoRunes').checked,
+    autoItems: $('setAutoItems').checked,
+    autoIngame: $('setAutoIngame').checked,
     aiBaseUrl: $('setAiUrl').value,
     aiModel: $('setAiModel').value,
   };
