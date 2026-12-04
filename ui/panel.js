@@ -783,10 +783,10 @@ async function loadTft() {
   const rows = res.recent.map((g, i) => `
     <div class="match ${(g.placement && g.placement <= 4) ? 'win' : 'lose'}">
       <div class="match-champ"><div><div class="match-result">${g.placement ? 'Место ' + g.placement : 'Игра ' + (i + 1)}</div>
-      <div class="muted">${g.game_datetime ? new Date(g.game_datetime).toLocaleDateString('ru-RU') : ''}</div></div></div>
+      <div class="muted">${g.createdAt ? new Date(g.createdAt).toLocaleDateString('ru-RU') : ''}</div></div></div>
       <div class="match-kda"><b>${g.level || '—'}</b><div class="muted">уровень</div></div>
-      <div class="match-cs"><b>${g.last_round || '—'}</b><div class="muted">раунд</div></div>
-      <div class="match-vision"><b>${g.players_eliminated || '—'}</b><div class="muted">выбито</div></div>
+      <div class="match-cs"><b>${g.lastRound || '—'}</b><div class="muted">раунд</div></div>
+      <div class="match-vision"><b>${g.playersEliminated || '—'}</b><div class="muted">выбито</div></div>
     </div>`).join('');
   box.innerHTML = `<section class="card"><h2>TFT · последние игры</h2>${rows}</section>`;
 }

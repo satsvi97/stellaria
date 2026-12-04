@@ -1,4 +1,5 @@
 const path = require('node:path');
+const fs = require('node:fs');
 const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell } = require('electron');
 
 const { LcuClient } = require('./src/lcu');
@@ -16,6 +17,7 @@ const { sessionAdvice } = require('./src/session');
 const { poolByRole } = require('./src/pool');
 const { buildReview } = require('./src/review');
 const { aramStats } = require('./src/aram');
+const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -31,6 +33,78 @@ const LCU_LOCKFILE = 'H:\\Game\\Riot Games\\League of Legends\\lockfile';
 const lcu = new LcuClient(LCU_LOCKFILE);
 
 const cacheDir = path.join(app.getPath('userData'), 'cache');
+
+// Riot API подключается, если в конфиге лежит ключ. Без него приложение живёт на локальном клиенте.
+let riot = null;
+let riotPuuid = null;
+try {
+  const cfgPath = path.join(app.getPath('userData'), 'config.json');
+  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, ''));
+  console.log('[riot] config:', cfgPath, 'key:', cfg.riotApiKey ? cfg.riotApiKey.slice(0, 10) + '...' + cfg.riotApiKey.slice(-4) : 'нет');
+  if (cfg.riotApiKey) riot = new RiotApi({ apiKey: cfg.riotApiKey, platform: cfg.platform, region: cfg.region });
+} catch (e) {
+  console.log('[riot] config не прочитан:', e.message);
+  riot = null;
+}
+
+const matchCache = riot ? withCache(path.join(app.getPath('userData'), 'cache', 'riot-matches.json')) : null;
+
+async function ensureRiotPuuid() {
+  if (riotPuuid) return riotPuuid;
+  if (!riot || !state.summoner) throw new Error('Riot API или клиент недоступны');
+  console.log('[riot] ищу аккаунт по', JSON.stringify(state.summoner.gameName), JSON.stringify(state.summoner.tagLine));
+  const acc = await riot.accountByRiotId(state.summoner.gameName, state.summoner.tagLine);
+  riotPuuid = acc.puuid;
+  return riotPuuid;
+}
+
+let refreshing = false;
+let lastRefresh = 0;
+
+async function refreshMatches() {
+  if (refreshing || !riot) return;
+  refreshing = true;
+  try {
+    const puuid = await ensureRiotPuuid();
+    await loadMatches(riot, puuid, 300, matchCache);
+    lastRefresh = Date.now();
+  } catch (err) {
+    console.error('[riot] догрузка истории не удалась:', err.message);
+  } finally {
+    refreshing = false;
+  }
+}
+
+// Riot даёт глубокую историю, клиент — недавнюю ARAM/ивенты, которой в Riot может не быть.
+async function mergeWithClient(riotList) {
+  let clientList = [];
+  try {
+    clientList = await fetchMatches(lcu, 100);
+  } catch {
+    return riotList;
+  }
+  const seen = new Set(riotList.map((m) => m.createdAt + '-' + m.championId));
+  const extra = clientList.filter((m) => !seen.has(m.createdAt + '-' + m.championId));
+  return [...riotList, ...extra].sort((a, b) => b.createdAt - a.createdAt);
+}
+
+async function getMatches() {
+  if (!(riot && state.summoner)) return fetchMatches(lcu, 100);
+  const cached = matchCache.values().sort((a, b) => b.createdAt - a.createdAt);
+  if (cached.length) {
+    if (Date.now() - lastRefresh > 10 * 60 * 1000) refreshMatches(); // фоном, ответ не ждёт
+    return mergeWithClient(cached);
+  }
+  try {
+    const puuid = await ensureRiotPuuid();
+    const fresh = await loadMatches(riot, puuid, 300, matchCache);
+    lastRefresh = Date.now();
+    return mergeWithClient(fresh);
+  } catch (err) {
+    console.error('[riot] история не получена, откат на клиент:', err.message);
+    return fetchMatches(lcu, 100);
+  }
+}
 const state = {
   clientConnected: false,
   appVersion: null,
@@ -263,7 +337,7 @@ ipcMain.handle('jungle:get', (_e, championId) => jungleRoute(championId) || defa
 
 ipcMain.handle('matches:get', async () => {
   try {
-    const matches = await fetchMatches(lcu, 100);
+    const matches = await getMatches();
     return {
       ok: true,
       matches,
@@ -289,10 +363,21 @@ ipcMain.handle('pool:get', async () => {
 
 ipcMain.handle('ranks:get', async () => {
   try {
-    const [stats, matches] = await Promise.all([
-      lcu.get('/lol-ranked/v1/current-ranked-stats'),
-      fetchMatches(lcu, 100),
-    ]);
+    let stats = null;
+    if (riot && state.summoner) {
+      try {
+        const puuid = await ensureRiotPuuid();
+        const entries = await riot.leagueEntries(puuid);
+        stats = {
+          queues: (entries || []).map((e) => ({
+            queueType: e.queueType, tier: e.tier, division: e.rank,
+            leaguePoints: e.leaguePoints, wins: e.wins, losses: e.losses,
+          })),
+        };
+      } catch { stats = null; }
+    }
+    if (!stats) stats = await lcu.get('/lol-ranked/v1/current-ranked-stats');
+    const matches = await getMatches();
     const ranked = matches.filter((m) => m.queueId === 420 || m.queueId === 440);
     return { ok: true, stats, ranked };
   } catch (err) {
@@ -302,7 +387,7 @@ ipcMain.handle('ranks:get', async () => {
 
 ipcMain.handle('review:get', async () => {
   try {
-    const matches = await fetchMatches(lcu, 100);
+    const matches = await getMatches();
     return { ok: true, review: buildReview(matches) };
   } catch (err) {
     return { ok: false, error: err.message };
@@ -311,7 +396,7 @@ ipcMain.handle('review:get', async () => {
 
 ipcMain.handle('aram:get', async () => {
   try {
-    const matches = await fetchMatches(lcu, 100);
+    const matches = await getMatches();
     return { ok: true, stats: aramStats(matches) };
   } catch (err) {
     return { ok: false, error: err.message, stats: null };
@@ -320,10 +405,19 @@ ipcMain.handle('aram:get', async () => {
 
 ipcMain.handle('tft:get', async () => {
   try {
+    if (riot && state.summoner) {
+      const puuid = await ensureRiotPuuid();
+      const ids = await riot.tftMatchIds(puuid, 10);
+      const recent = [];
+      for (const id of ids) {
+        try { recent.push(mapTftMatch(await riot.tftMatchById(id), puuid)); } catch {}
+      }
+      return { ok: true, games: recent.filter(Boolean).length, recent: recent.filter(Boolean), source: 'riot' };
+    }
     const summoner = await lcu.get('/lol-summoner/v1/current-summoner');
     const res = await lcu.get(`/lol-match-history/v1/products/tft/${summoner.puuid}/matches?count=20`);
     const games = (res && res.games) || [];
-    return { ok: true, games: games.length, recent: games.slice(0, 10) };
+    return { ok: true, games: games.length, recent: games.slice(0, 10), source: 'client' };
   } catch (err) {
     return { ok: false, error: err.message, games: 0, recent: [] };
   }
