@@ -4,6 +4,9 @@ header {
   justify-content: space-between;
   padding: 18px 24px 6px;
   gap: 18px;
+  max-width: 1240px;
+  margin: 0 auto;
+  box-sizing: border-box;
 }
 
 .brand { display: flex; align-items: center; gap: 10px; }
@@ -25,7 +28,13 @@ h1 {
 
 .star { color: var(--pink); font-size: 30px; text-shadow: 0 0 22px rgba(255, 123, 198, 0.75); }
 
-main { padding: 12px 24px 28px; max-width: none; width: 100%; box-sizing: border-box; }
+main {
+  padding: 12px 24px 28px;
+  max-width: 1240px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
 
 .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
 .tabs button {
