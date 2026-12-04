@@ -290,3 +290,8 @@ h2::before {
 .finding.good { border-left-color: var(--teal); }
 .finding.good .finding-title { color: var(--teal); }
 .finding.neutral { border-left-color: var(--gold); }
+
+.mybuilds-row { display: flex; gap: 14px; flex-wrap: wrap; }
+.mybuild { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 10px 12px; }
+.good { color: var(--teal); }
+.bad { color: var(--pink); }

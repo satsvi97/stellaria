@@ -84,7 +84,7 @@ document.addEventListener('click', (e) => {
   if (btn.dataset.src === 'pro') {
     $('buildNote').textContent = 'Про-билды отдельным источником не отдаются: нужен Riot API или партнёрский сайт. Статистика соло-очереди — честная и полная.';
   } else {
-    $('buildNote').textContent = 'Сборка усреднённая по статистике: старт → ядро (предметы 1–3) → 4–6-й.';
+    $('buildNote').textContent = 'Сборка по статистике: старт → ядро → дальше.';
   }
 });
 
@@ -206,16 +206,20 @@ async function renderBuild(build) {
 
   const items = $('items');
   items.innerHTML = '';
-  const ordered = (build.groups || [])
-    .slice()
-    .sort((a, b) => GROUP_ORDER.indexOf(a.label) - GROUP_ORDER.indexOf(b.label));
-  for (const group of ordered) {
+  const it = build.items || {};
+  const blocks = [
+    ['Старт', it.start],
+    ['Ядро (1–' + ((it.core || []).length || 3) + ')', it.core],
+    ['Дальше', it.later],
+    ['Альтернативы', it.alternatives],
+  ].filter(([, ids]) => ids && ids.length);
+  for (const [title, ids] of blocks) {
     const div = document.createElement('div');
     div.className = 'item-group';
-    div.innerHTML = `<div class="label">${GROUP_LABELS[group.label] || group.label}</div>`;
+    div.innerHTML = `<div class="label">${title}</div>`;
     const row = document.createElement('div');
     row.className = 'row';
-    for (const id of group.ids) {
+    for (const id of ids) {
       const img = document.createElement('img');
       img.className = 'icon small';
       img.src = itemIcon(id);
@@ -224,6 +228,22 @@ async function renderBuild(build) {
     }
     div.appendChild(row);
     items.appendChild(div);
+  }
+
+  // сборки по собственным матчам: какие первые предметы реально работают у неё
+  const myBox = $('myBuilds');
+  myBox.innerHTML = '';
+  const champForBuild = state.catalog.champions.find((c) => c.alias === build.championKey);
+  if (champForBuild) {
+    const mb = await ipcRenderer.invoke('mybuilds:get', champForBuild.id).catch(() => null);
+    if (mb && mb.ok && mb.builds.length) {
+      const rows = mb.builds.map((b) => `
+        <div class="mybuild">
+          <div class="row">${b.items.map((id) => `<img class="icon small" src="${itemIcon(id)}" alt="">`).join('')}</div>
+          <div class="muted small">${b.games} игр · <span class="${b.winrate >= 55 ? 'good' : b.winrate < 45 ? 'bad' : ''}">${b.winrate} %</span></div>
+        </div>`).join('');
+      myBox.innerHTML = `<h2 style="margin-top:18px">Твои сборки на этом чемпионе</h2><div class="mybuilds-row">${rows}</div>`;
+    }
   }
 
   const skills = $('skills');
@@ -241,7 +261,7 @@ async function renderBuild(build) {
     skills.appendChild(s);
   });
 
-  $('buildNote').textContent = 'Сборка усреднённая по статистике: старт → ядро (предметы 1–3) → 4–6-й. Альтернативные слоты отмечены отдельно.';
+  $('buildNote').textContent = 'Сборка по статистике: старт → ядро → дальше. «Альтернативы» — предметы, которые ставят вместо этих слотов.';
   $('notice').textContent = '';
 
   const jungleBox = $('jungle');

@@ -17,6 +17,7 @@ const { sessionAdvice } = require('./src/session');
 const { poolByRole } = require('./src/pool');
 const { buildReview } = require('./src/review');
 const { aramStats } = require('./src/aram');
+const { myBuilds } = require('./src/mybuilds');
 const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 
 let jungleRoute = () => null;
@@ -391,6 +392,15 @@ ipcMain.handle('review:get', async () => {
     return { ok: true, review: buildReview(matches) };
   } catch (err) {
     return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('mybuilds:get', async (_e, championId) => {
+  try {
+    const matches = await getMatches();
+    return { ok: true, builds: myBuilds(matches, championId) };
+  } catch (err) {
+    return { ok: false, error: err.message, builds: [] };
   }
 });
 

@@ -51,12 +51,21 @@ function parseBuild(html) {
     return { label, ids };
   }).filter(Boolean);
 
+  // все подписи, после которых идут предметы — оттуда берём альтернативы
+  const extraGroups = [];
+  for (const l of labels) {
+    const next = labels.filter((x) => x.at > l.at)[0];
+    const seg = html.slice(l.at, next ? next.at : l.at + 3000);
+    const ids = [...new Set([...seg.matchAll(/item64\/(\d+)\.webp/g)].map((m) => m[1]))];
+    if (ids.length && !extraGroups.some((g) => g.label === l.label)) extraGroups.push({ label: l.label, ids });
+  }
+
   const skills = [];
   for (const m of html.matchAll(/skill68\/[a-z0-9]+_([a-z])\.webp/g)) {
     if (m[1] !== 'p' && m[1] !== 'r' && !skills.includes(m[1])) skills.push(m[1]);
   }
 
-  return { perkIds, statMods, groups, skills };
+  return { perkIds, statMods, groups, extraGroups, skills };
 }
 
 // perkId -> styleId, из Data Dragon runesReforged.json
@@ -117,6 +126,10 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
   const runes = resolveRunes(parsed.perkIds, parsed.statMods, trees);
 
   const groupOf = (re) => (parsed.groups.find((g) => re.test(g.label)) || { ids: [] }).ids;
+  const laterGroups = parsed.groups.filter((g) => /Item [4-6]/.test(g.label));
+  const later = [...new Set(laterGroups.flatMap((g) => g.ids))];
+  const altGroup = (parsed.extraGroups || []).find((g) => /counter/i.test(g.label) && g.ids.length > 3);
+  const alternatives = altGroup ? altGroup.ids.filter((id) => !later.includes(id)).slice(0, 8) : [];
   const build = {
     championKey,
     role,
@@ -124,8 +137,9 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
     runes,
     items: {
       start: groupOf(/Starting Items/),
-      core: [...groupOf(/Core Build/), ...groupOf(/Item 4/)],
-      situational: [...groupOf(/Item 5/), ...groupOf(/Item 6/)],
+      core: groupOf(/Core Build/).slice(0, 4),
+      later,
+      alternatives,
     },
     groups: parsed.groups,
     skills: parsed.skills,
@@ -141,7 +155,10 @@ function cachedBuild(cacheDir, patch, championKey, role) {
   const file = path.join(cacheDir, patch, `${championKey}-${role}.json`);
   if (!fs.existsSync(file)) return null;
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    const build = JSON.parse(fs.readFileSync(file, 'utf8'));
+    // кэш старого формата (до «Дальше / Альтернативы») считаем устаревшим
+    if (!build.items || build.items.later === undefined) return null;
+    return build;
   } catch {
     return null;
   }
