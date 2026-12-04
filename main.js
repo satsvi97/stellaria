@@ -10,6 +10,9 @@ const { parseSession } = require('./src/champselect');
 const { counterTip } = require('./src/counters');
 const { liveGet } = require('./src/live');
 const ddragon = require('./src/ddragon');
+const { fetchMatches } = require('./src/matches');
+const { summarize } = require('./src/stats');
+const { sessionAdvice } = require('./src/session');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -243,6 +246,20 @@ ipcMain.handle('apply:items', async (_e, { championId, name, blocks }) => {
 ipcMain.handle('counter:tip', (_e, championName) => counterTip(championName));
 
 ipcMain.handle('jungle:get', (_e, championId) => jungleRoute(championId) || defaultRoute());
+
+ipcMain.handle('matches:get', async () => {
+  try {
+    const matches = await fetchMatches(lcu, 100);
+    return {
+      ok: true,
+      matches,
+      stats: summarize(matches),
+      session: sessionAdvice(matches),
+    };
+  } catch (err) {
+    return { ok: false, error: err.message, matches: [], stats: summarize([]), session: sessionAdvice([]) };
+  }
+});
 
 ipcMain.handle('window:ingame', () => {
   toggleIngame();

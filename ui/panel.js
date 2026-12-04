@@ -287,3 +287,138 @@ ipcRenderer.on('state', (_e, s) => {
   renderCatalog();
   renderStatus(s);
 })();
+
+// ——— вкладки
+const viewBuild = $('viewBuild');
+const viewMatches = $('viewMatches');
+
+function showTab(which) {
+  const build = which === 'build';
+  viewBuild.classList.toggle('hidden', !build);
+  viewMatches.classList.toggle('hidden', build);
+  $('tabBuild').classList.toggle('active', build);
+  $('tabMatches').classList.toggle('active', !build);
+  if (!build) loadMatches();
+}
+
+$('tabBuild').onclick = () => showTab('build');
+$('tabMatches').onclick = () => showTab('matches');
+
+// ——— мои матчи
+function timeAgo(ts) {
+  const diff = Date.now() - ts;
+  const h = Math.round(diff / 3600e3);
+  if (h < 1) return 'только что';
+  if (h < 24) return `${h} ч назад`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'вчера' : `${d} дн назад`;
+}
+
+function mmss(sec) {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function championName(id) {
+  const c = champById(id);
+  return c ? c.name : `#${id}`;
+}
+
+function championAlias(id) {
+  const c = champById(id);
+  return c ? c.alias : null;
+}
+
+function renderSession(session, ok, error) {
+  const box = $('session');
+  if (!ok) {
+    box.innerHTML = `<div class="muted">Клиент не отдал историю: ${error || 'нет данных'}. Открой Лигу и обнови вкладку.</div>`;
+    return;
+  }
+  const parts = [
+    `<b>${session.gamesToday}</b> матчей сегодня`,
+    `<b>${session.hoursToday}</b> ч в клиенте`,
+    session.lossStreak >= 2 ? `серия поражений: <b>${session.lossStreak}</b>` : 'серия поражений: нет',
+  ];
+  box.innerHTML =
+    `<div class="row session-stats">${parts.map((p) => `<span>${p}</span>`).join('')}</div>` +
+    (session.advice ? `<div class="tip"><b>Хватит</b> — ${session.advice}</div>` : '');
+}
+
+function renderSummary(stats) {
+  const box = $('summary');
+  if (!stats.games) {
+    box.innerHTML = '<div class="muted">Матчей пока нет — клиент хранит историю с момента установки.</div>';
+    return;
+  }
+  const cells = [
+    ['Матчей', stats.games],
+    ['Винрейт', stats.winrate + ' %'],
+    ['KDA', stats.kda],
+    ['CS/мин', stats.csPerMin],
+  ];
+  box.innerHTML = cells.map(([k, v]) => `<div class="stat"><div class="stat-value">${v}</div><div class="muted">${k}</div></div>`).join('');
+}
+
+function renderMatchList(matches) {
+  const box = $('matchList');
+  if (!matches.length) {
+    box.innerHTML = '<div class="muted">Пусто. Сыграй матч — и он появится здесь.</div>';
+    return;
+  }
+  box.innerHTML = '';
+  for (const m of matches.slice(0, 12)) {
+    const row = document.createElement('div');
+    row.className = 'match ' + (m.win ? 'win' : 'lose');
+    const alias = championAlias(m.championId);
+    row.innerHTML = `
+      <div class="match-champ">
+        ${alias ? `<img class="icon small" src="${champIcon(alias)}" alt="">` : ''}
+        <div>
+          <div class="match-result">${m.win ? 'Победа' : 'Поражение'}</div>
+          <div class="muted">${championName(m.championId)} · ${mmss(m.durationSec)} · ${timeAgo(m.createdAt)}</div>
+        </div>
+      </div>
+      <div class="match-kda"><b>${m.kills}/${m.deaths}/${m.assists}</b><div class="muted">KDA</div></div>
+      <div class="match-cs"><b>${m.cs}</b><div class="muted">CS · ${m.csPerMin}/мин</div></div>
+      <div class="match-vision"><b>${m.vision}</b><div class="muted">обзор</div></div>
+    `;
+    box.appendChild(row);
+  }
+}
+
+function renderPool(stats) {
+  const box = $('pool');
+  if (!stats.byChampion.length) {
+    box.innerHTML = '<div class="muted">Пул соберётся сам, когда наберётся история.</div>';
+    return;
+  }
+  box.innerHTML = '';
+  for (const c of stats.byChampion.slice(0, 10)) {
+    const alias = championAlias(c.championId);
+    const card = document.createElement('div');
+    card.className = 'pool-card';
+    card.innerHTML = `
+      ${alias ? `<img class="icon small" src="${champIcon(alias)}" alt="">` : ''}
+      <div class="pool-name">${championName(c.championId)}</div>
+      <div class="pool-wr">${c.winrate} % · ${c.wins}П–${c.games - c.wins}П</div>
+      <div class="muted">${c.kda} KDA</div>
+    `;
+    box.appendChild(card);
+  }
+}
+
+let matchesLoading = false;
+async function loadMatches() {
+  if (matchesLoading) return;
+  matchesLoading = true;
+  try {
+    const res = await ipcRenderer.invoke('matches:get');
+    renderSession(res.session, res.ok, res.error);
+    renderSummary(res.stats);
+    renderMatchList(res.matches || []);
+    renderPool(res.stats);
+  } finally {
+    matchesLoading = false;
+  }
+}
