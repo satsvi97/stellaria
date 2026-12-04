@@ -1,0 +1,13 @@
+{
+  "name": "stellaria",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "electron": "^39.0.0"
+  }
+}
