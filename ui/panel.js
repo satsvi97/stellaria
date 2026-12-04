@@ -1080,3 +1080,59 @@ ipcRenderer.invoke('config:get').then(async (cfg) => {
     applyTheme(cfg.theme, map);
   }
 });
+
+// ——— чат-ассистент
+const chatHistory = [];
+
+function chatBubble(text, kind) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + kind;
+  div.textContent = text;
+  $('chatLog').appendChild(div);
+  $('chatLog').scrollTop = $('chatLog').scrollHeight;
+  return div;
+}
+
+function openChat() {
+  $('chatPanel').classList.add('open');
+  if (!chatHistory.length) {
+    chatBubble('Привет. Я смотрю твои матчи и статистику. Спроси: «на чём мне играть?», «почему я проигрываю?», «что качать на Люкс?»', 'sys');
+  }
+  $('chatInput').focus();
+}
+
+$('chatFab').onclick = () => $('chatPanel').classList.contains('open') ? $('chatPanel').classList.remove('open') : openChat();
+$('chatClose').onclick = () => $('chatPanel').classList.remove('open');
+
+async function sendChat() {
+  const input = $('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  chatHistory.push({ role: 'user', content: text });
+  chatBubble(text, 'user');
+
+  const wait = chatBubble('думаю…', 'sys');
+  $('chatSend').disabled = true;
+  const res = await ipcRenderer.invoke('ai:chat', chatHistory).catch((e) => ({ ok: false, error: e.message }));
+  $('chatSend').disabled = false;
+  wait.remove();
+
+  if (!res.ok) {
+    chatBubble(res.error || 'Не получилось получить ответ.', 'sys');
+    if (/ключ|настройк/i.test(res.error || '')) {
+      $('chatSub').textContent = 'ключ AI не задан — открой настройки';
+    }
+    return;
+  }
+  chatHistory.push({ role: 'assistant', content: res.text });
+  chatBubble(res.text, 'ai');
+}
+
+$('chatSend').onclick = sendChat;
+$('chatInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendChat();
+  }
+});

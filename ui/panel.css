@@ -526,3 +526,43 @@ body::after { animation: dust 42s linear infinite, twinkle 8s ease-in-out infini
 .card { transition: border-color 0.2s, transform 0.2s; }
 .card:hover { border-color: rgba(255, 123, 198, 0.35); }
 .star { animation: logoGlow 5s ease-in-out infinite; }
+
+/* чат-ассистент */
+.chat-fab {
+  position: fixed; right: 22px; bottom: 22px; z-index: 40;
+  width: 52px; height: 52px; border-radius: 50%;
+  background: linear-gradient(180deg, #ff8fd0, #e0509f);
+  border: 1px solid #ff9ad6; color: #2a0b1e; font-size: 22px;
+  box-shadow: 0 10px 26px rgba(255, 123, 198, 0.35);
+  display: grid; place-items: center;
+}
+.chat-fab:hover { transform: translateY(-1px); }
+
+.chat-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 45;
+  width: min(400px, 92vw);
+  background: linear-gradient(180deg, rgba(22, 16, 34, 0.98), rgba(12, 8, 20, 0.99));
+  border-left: 1px solid var(--line);
+  box-shadow: -20px 0 50px rgba(0, 0, 0, 0.55);
+  display: flex; flex-direction: column;
+  transform: translateX(105%);
+  transition: transform 0.25s ease;
+}
+.chat-panel.open { transform: translateX(0); }
+body.no-motion .chat-panel { transition: none; }
+
+.chat-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line);
+}
+.chat-title { font-family: Cinzel, serif; font-size: 16px; color: var(--gold); letter-spacing: 0.06em; }
+
+.chat-log { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.msg { max-width: 88%; padding: 10px 13px; border-radius: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
+.msg.user { align-self: flex-end; background: rgba(255, 123, 198, 0.16); border: 1px solid rgba(255, 123, 198, 0.35); }
+.msg.ai { align-self: flex-start; background: var(--panel-2); border: 1px solid var(--line); }
+.msg.sys { align-self: center; background: transparent; border: 1px dashed var(--line); color: var(--muted); font-size: 12px; }
+
+.chat-input-row { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--line); }
+.chat-input-row input { flex: 1; }
+.chat-input-row button { padding: 0 16px; }
