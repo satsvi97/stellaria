@@ -3,7 +3,15 @@ header {
   align-items: center;
   justify-content: space-between;
   padding: 18px 24px 6px;
+  gap: 18px;
 }
+
+.profile { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.avatar {
+  width: 40px; height: 40px; border-radius: 50%;
+  border: 2px solid var(--pink); background: #2a1a42;
+}
+.nick { color: var(--gold); font-weight: 600; font-size: 14px; }
 
 .brand { display: flex; align-items: center; gap: 10px; }
 

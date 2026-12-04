@@ -76,6 +76,14 @@ function renderCatalog() {
 
 function renderStatus(s) {
   const connected = s.clientConnected;
+  if (s.summoner) {
+    $('profile').classList.remove('hidden');
+    $('avatar').src = `https://ddragon.leagueoflegends.com/cdn/${state.catalog.patch}/img/profileicon/${s.summoner.profileIconId}.png`;
+    $('nick').textContent = `${s.summoner.gameName}#${s.summoner.tagLine}`;
+    $('lvl').textContent = `уровень ${s.summoner.summonerLevel}`;
+  } else {
+    $('profile').classList.add('hidden');
+  }
   if (s.error) {
     $('status').textContent = s.error;
     $('status').className = 'muted';
