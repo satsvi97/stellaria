@@ -1,14 +1,28 @@
+function newUid() {
+  const hex = () => Math.floor(Math.random() * 16).toString(16);
+  const part = (n) => Array.from({ length: n }, hex).join('');
+  return part(8) + '-' + part(4) + '-' + part(4) + '-' + part(4) + '-' + part(12);
+}
+
+// Клиент ждёт полный объект набора: без uid и полей блоков он открывает набор,
+// но рисует его странно — плоским списком без заголовков групп.
 function buildItemSet(championId, name, blocks) {
   return {
     title: name,
     type: 'custom',
     map: 'any',
     mode: 'any',
+    uid: newUid(),
+    sortrank: 1000,
+    startedFrom: 'blank',
+    preferredItemSlots: [],
     associatedChampions: [championId],
     associatedMaps: [11],
     blocks: blocks.map((b) => ({
       type: b.type,
       items: b.items.map((it) => ({ id: String(it.id), count: it.count || 1 })),
+      showIfSummonerSpell: '',
+      hideIfSummonerSpell: '',
     })),
   };
 }
