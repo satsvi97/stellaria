@@ -133,6 +133,15 @@ let tray = null;
 let lastGameAt = 0;
 let ingameManual = null; // null — показом управляет опрос, true/false — выбор игрока
 
+function slimState() {
+  const { catalog, ...rest } = state;
+  return rest;
+}
+
+function sendCatalog() {
+  if (panel && !panel.isDestroyed()) panel.webContents.send('catalog', state.catalog);
+}
+
 function send(channel, payload) {
   if (panel && !panel.isDestroyed()) panel.webContents.send(channel, payload);
   if (ingameWin && !ingameWin.isDestroyed()) ingameWin.webContents.send(channel, payload);
@@ -174,6 +183,7 @@ async function loadCatalog() {
       ddragon.itemData(patch, cacheDir),
     ]);
     state.catalog = { patch, champions, runeTrees, items };
+    sendCatalog();
   } catch (err) {
     state.error = 'Нет связи с Data Dragon — списки чемпионов и иконки недоступны: ' + err.message;
   }
@@ -237,7 +247,7 @@ async function poll() {
 
     await autoImportForChampSelect();
     state.overlay = { timers: appConfig.overlayTimers !== false, stats: appConfig.overlayStats !== false };
-    send('state', state);
+    send('state', slimState());
   } finally {
     polling = false;
   }
@@ -559,11 +569,17 @@ async function buildCoachContext() {
   const summary = summarize(matches);
   const review = buildReview(matches);
   const pool = poolByRole(matches, []).slice(0, 3);
-  const recent = matches.slice(0, 10).map((m) => `${m.win ? 'победа' : 'поражение'} на ${m.championId}, KDA ${m.kills}/${m.deaths}/${m.assists}, CS ${m.cs}, ${Math.round(m.durationSec / 60)} мин`);
+  const champName = (id) => {
+    const c = (state.catalog.champions || []).find((x) => x.id === Number(id));
+    return c ? c.name : 'чемпион ' + id;
+  };
+  const recent = matches.slice(0, 10).map((m) =>
+    `${m.win ? 'победа' : 'поражение'} на ${champName(m.championId)}, KDA ${m.kills}/${m.deaths}/${m.assists}, CS ${m.cs}, ${Math.round(m.durationSec / 60)} мин`
+  );
   return {
     summary,
     findings: review.findings.map((f) => f.title + ': ' + f.text),
-    pool: pool.map((r) => r.role + ': ' + r.champions.slice(0, 5).map((c) => c.championId + ' (' + c.games + ' игр, ' + c.winrate + '%)').join(', ')),
+    pool: pool.map((r) => r.role + ': ' + r.champions.slice(0, 5).map((c) => champName(c.championId) + ' (' + c.games + ' игр, ' + c.winrate + '%)').join(', ')),
     recent,
     lastGame: await getPostGame().then((r) => (r.ok ? r.post : null)).catch(() => null),
   };
@@ -625,6 +641,7 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
       'Ты — персональный тренер по League of Legends. Отвечай кратко, по делу, на русском.',
       'Опирайся только на приведённые данные игрока, не выдумывай цифры.',
       'Если данных не хватает — скажи прямо.',
+      'Если в данных lastGame.isAram = true, игра была в ARAM: не применяй нормы Ущелья — фарм, линии, ранние смерти как «провал линии». Для ARAM важны участие в драках, урон, выживаемость.',
       'Данные игрока:',
       JSON.stringify(ctx).slice(0, 6000),
     ].join('\n');

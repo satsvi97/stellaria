@@ -388,11 +388,13 @@ function syncFromClient(s) {
   }
 }
 
+ipcRenderer.on('catalog', (_e, catalog) => {
+  if (!catalog || !catalog.champions) return;
+  state.catalog = catalog;
+  renderCatalog();
+});
+
 ipcRenderer.on('state', (_e, s) => {
-  if (s.catalog && s.catalog.champions && s.catalog.champions.length && !state.catalog.champions.length) {
-    state.catalog = s.catalog;
-    renderCatalog();
-  }
   renderStatus(s);
   renderChampSelect(s);
   syncFromClient(s);
