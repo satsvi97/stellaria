@@ -5,9 +5,13 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test"
+    "test": "node --test",
+    "dist": "electron-packager . Stellaria --platform=win32 --arch=x64 --out=dist --overwrite --icon=assets/icon.ico --ignore=\"^/(dist|docs|design|test|\\.git|\\.superpowers|img/bg\\.jpg)\""
   },
   "dependencies": {
     "electron": "^39.8.10"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1"
   }
 }
