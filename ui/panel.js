@@ -1487,3 +1487,27 @@ let catalogRetryStarted = false;
   };
   tick();
 })();
+
+
+// ——— уведомление о авто-импорте
+let lastNotice = null;
+function showToast(text, tone) {
+  let box = document.getElementById('toast');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'toast';
+    document.body.appendChild(box);
+  }
+  box.textContent = text;
+  box.className = 'toast ' + (tone || '');
+  box.classList.add('show');
+  clearTimeout(box._t);
+  box._t = setTimeout(() => box.classList.remove('show'), 6000);
+}
+
+ipcRenderer.on('state', (_e, s) => {
+  if (s.importNotice && s.importNotice !== lastNotice) {
+    lastNotice = s.importNotice;
+    showToast(s.importNotice, /не сработал|Не смогла/.test(s.importNotice) ? 'bad' : 'good');
+  }
+});

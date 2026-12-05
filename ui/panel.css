@@ -674,3 +674,15 @@ body.ctrl-hint .item-row, body.ctrl-hint .istat { cursor: pointer; box-shadow: 0
 body.ctrl-hint .champ-card, body.ctrl-hint .tier-champ, body.ctrl-hint .tier-badge,
 body.ctrl-hint .rank-card, body.ctrl-hint .wstat, body.ctrl-hint .metric,
 body.ctrl-hint .item-row, body.ctrl-hint .istat { cursor: pointer; box-shadow: 0 0 0 1px rgba(92,225,230,0.4); }
+
+.toast {
+  position: fixed; left: 50%; bottom: 54px; transform: translateX(-50%) translateY(20px);
+  background: rgba(22, 16, 34, 0.96); border: 1px solid var(--line);
+  color: var(--text); font-size: 12px; padding: 10px 16px; border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.5); opacity: 0; pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s; z-index: 70; max-width: 70vw;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.good { border-color: rgba(92,225,230,0.5); }
+.toast.bad { border-color: rgba(255,123,198,0.6); color: #ffc2e4; }
+body.no-motion .toast { transition: none; }

@@ -263,6 +263,19 @@ function logRendererErrors(win, tag) {
   win.webContents.on('did-fail-load', (_e, code, desc) => console.error(`[${tag}] не загрузилось: ${code} ${desc}`));
 }
 
+function findCachedBuildForChampion(patch, alias) {
+  try {
+    const dir = path.join(cacheDir, patch);
+    const file = fs.readdirSync(dir).find((f) => f.startsWith(alias + '-') && f.endsWith('.json'));
+    if (!file) return null;
+    const build = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+    if (!build || !build.items || build.items.later === undefined) return null;
+    return build;
+  } catch {
+    return null;
+  }
+}
+
 async function autoImportForChampSelect() {
   const cs = state.champSelect || {};
   if (!cs.active || !cs.myChampionId || !state.clientConnected) return;
@@ -273,22 +286,62 @@ async function autoImportForChampSelect() {
   const patch = state.catalog.patch;
   if (!champ || !patch) return;
   const role = cs.myRole || 'middle';
+
+  let build = null;
   try {
-    const build = await cachedBuild(cacheDir, patch, champ.alias, role) || await fetchBuild(champ.alias, role, patch, cacheDir);
-    if (appConfig.autoRunes !== false && build.runes) {
-      await applyRunes(lcu, champ.name, build.runes).catch((e) => console.error('[auto-runes]', e.message));
-    }
-    if (appConfig.autoItems !== false && state.summoner && build.items) {
-      const blocks = [
-        { type: 'Старт', items: (build.items.start || []).map((id) => ({ id, count: 1 })) },
-        { type: 'Ядро', items: (build.items.core || []).map((id) => ({ id, count: 1 })) },
-        { type: 'Дальше', items: (build.items.later || []).map((id) => ({ id, count: 1 })) },
-      ].filter((b) => b.items.length);
-      if (blocks.length) await applyItemSet(lcu, state.summoner.summonerId, cs.myChampionId, 'stellaria: ' + champ.name, blocks).catch((e) => console.error('[auto-items]', e.message));
-    }
-  } catch (err) {
-    console.error('[auto-import]', err.message);
+    build = cachedBuild(cacheDir, patch, champ.alias, role);
+  } catch {}
+  if (!build) {
+    // на эту роль ещё нет кэша: пробуем любую сохранённую сборку чемпиона, потом грузим с сайта
+    build = findCachedBuildForChampion(patch, champ.alias);
   }
+  if (!build) {
+    try {
+      build = await fetchBuild(champ.alias, role, patch, cacheDir);
+    } catch (err) {
+      state.importNotice = 'Не смогла получить сборку для ' + champ.name + ': ' + err.message;
+      console.error('[auto-import]', err.message);
+      return;
+    }
+  }
+
+  const problems = [];
+  if (appConfig.autoRunes !== false && build.runes) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await applyRunes(lcu, champ.name, build.runes);
+        break;
+      } catch (err) {
+        console.error('[auto-runes] попытка ' + attempt + ':', err.message);
+        if (attempt === 2) problems.push('руны: ' + err.message);
+        else await new Promise((r) => setTimeout(r, 1200));
+      }
+    }
+  }
+
+  if (appConfig.autoItems !== false && state.summoner && build.items) {
+    const blocks = [
+      { type: 'Старт', items: (build.items.start || []).map((id) => ({ id, count: 1 })) },
+      { type: 'Ядро', items: (build.items.core || []).map((id) => ({ id, count: 1 })) },
+      { type: 'Дальше', items: (build.items.later || []).map((id) => ({ id, count: 1 })) },
+    ].filter((b) => b.items.length);
+    if (blocks.length) {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          await applyItemSet(lcu, state.summoner.summonerId, cs.myChampionId, 'stellaria: ' + champ.name, blocks);
+          break;
+        } catch (err) {
+          console.error('[auto-items] попытка ' + attempt + ':', err.message);
+          if (attempt === 2) problems.push('предметы: ' + err.message);
+          else await new Promise((r) => setTimeout(r, 1200));
+        }
+      }
+    }
+  }
+
+  state.importNotice = problems.length
+    ? 'Авто-импорт не сработал — ' + problems.join('; ')
+    : 'Авто-импорт: ' + champ.name + ' (' + role + ')';
 }
 
 function createPanel() {
