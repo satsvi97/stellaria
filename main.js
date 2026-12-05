@@ -487,15 +487,25 @@ ipcMain.handle('matches:get', async () => {
 });
 
 ipcMain.handle('pool:get', async () => {
+  let matches = [];
+  let mastery = [];
+  let warning = null;
+
   try {
-    const [matches, mastery] = await Promise.all([
-      fetchMatches(lcu, 100),
-      lcu.get('/lol-champion-mastery/v1/local-player/champion-mastery'),
-    ]);
-    return { ok: true, roles: poolByRole(matches, mastery) };
+    matches = await getMatches();
   } catch (err) {
-    return { ok: false, error: err.message, roles: [] };
+    warning = 'история недоступна: ' + err.message;
   }
+
+  try {
+    mastery = await lcu.get('/lol-champion-mastery/v1/local-player/champion-mastery');
+  } catch (err) {
+    // без мастерства пул всё равно можно собрать по матчам
+    warning = warning || 'мастерство недоступно (клиент закрыт?)';
+  }
+
+  const roles = poolByRole(matches, mastery);
+  return { ok: true, roles, warning: roles.length ? warning : (warning || 'нет данных') };
 });
 
 ipcMain.handle('ranks:get', async () => {

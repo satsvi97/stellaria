@@ -640,11 +640,14 @@ async function loadPool() {
   const res = await ipcRenderer.invoke('pool:get');
   const box = $('viewPool');
   if (!res.ok) {
-    box.innerHTML = `<section class="card"><div class="muted">Клиент не отдал мастерство: ${res.error}</div></section>`;
+    box.innerHTML = `<section class="card"><div class="muted">Не получилось собрать пул: ${res.error}</div></section>`;
+    poolLoaded = false;
     return;
   }
   if (!res.roles.length) {
-    box.innerHTML = '<section class="card"><div class="muted">Пул соберётся, когда появятся матчи с ролями.</div></section>';
+    box.innerHTML = '<section class="card"><div class="muted">Пул соберётся, когда появятся матчи с ролями.' +
+      (res.warning ? ' (' + res.warning + ')' : '') + '</div></section>';
+    poolLoaded = false;
     return;
   }
   box.innerHTML = '';
