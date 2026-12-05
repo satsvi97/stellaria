@@ -1113,7 +1113,7 @@ function chatBubble(text, kind) {
 function openChat() {
   $('chatPanel').classList.add('open');
   if (!chatHistory.length) {
-    chatBubble('Привет. Я смотрю твои матчи и статистику. Спроси: «на чём мне играть?», «почему я проигрываю?», «что качать на Люкс?»', 'sys');
+    chatBubble('Привет, я Селена. Смотрю твои матчи и статистику. Спроси: «на чём мне играть?», «почему я проигрываю?», «что качать на Люкс?»', 'sys');
   }
   $('chatInput').focus();
 }

@@ -587,3 +587,23 @@ body.no-motion .chat-panel { transition: none; }
   border: 1px solid var(--pink); flex: none;
 }
 .chat-head > div { flex: 1; }
+
+/* маскот стоит в углу, а не сидит в кружке */
+.chat-fab {
+  width: 190px; height: auto; padding: 0;
+  border: none; border-radius: 0; overflow: visible;
+  background: transparent; box-shadow: none; animation: none;
+  right: 14px; bottom: -8px;
+  display: block; line-height: 0;
+}
+.chat-fab img {
+  width: 100%; height: auto; object-fit: contain;
+  transform: scaleX(-1);
+  filter: drop-shadow(0 12px 26px rgba(255, 123, 198, 0.35));
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+.chat-fab:hover img {
+  transform: scaleX(-1) translateY(-6px) scale(1.03);
+  filter: drop-shadow(0 16px 32px rgba(255, 123, 198, 0.55));
+}
+body.no-motion .chat-fab img { transition: none; }
