@@ -354,10 +354,13 @@ $('btnRunes').onclick = async () => {
 $('btnItems').onclick = async () => {
   if (!currentBuild) return;
   const champ = state.catalog.champions.find((c) => c.alias === currentBuild.championKey);
-  const blocks = (currentBuild.groups || []).map((g) => ({
-    type: g.label,
-    items: g.ids.map((id) => ({ id, count: 1 })),
-  }));
+  const bi = currentBuild.items || {};
+  const blocks = [
+    { type: 'Старт', items: (bi.start || []).map((id) => ({ id, count: 1 })) },
+    { type: 'Ядро', items: (bi.core || []).map((id) => ({ id, count: 1 })) },
+    { type: 'Дальше', items: (bi.later || []).map((id) => ({ id, count: 1 })) },
+    { type: 'Альтернативы', items: (bi.alternatives || []).map((id) => ({ id, count: 1 })) },
+  ].filter((b) => b.items.length);
   const res = await ipcRenderer.invoke('apply:items', {
     championId: champ ? champ.id : 0,
     name: 'stellaria: ' + (champ ? champ.name : currentBuild.championKey),

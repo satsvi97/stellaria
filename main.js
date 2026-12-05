@@ -333,6 +333,7 @@ async function autoImportForChampSelect() {
       { type: 'Старт', items: (build.items.start || []).map((id) => ({ id, count: 1 })) },
       { type: 'Ядро', items: (build.items.core || []).map((id) => ({ id, count: 1 })) },
       { type: 'Дальше', items: (build.items.later || []).map((id) => ({ id, count: 1 })) },
+      { type: 'Альтернативы', items: (build.items.alternatives || []).map((id) => ({ id, count: 1 })) },
     ].filter((b) => b.items.length);
     if (blocks.length) {
       for (let attempt = 1; attempt <= 2; attempt++) {
