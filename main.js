@@ -772,6 +772,54 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
 
 ipcMain.handle('catalog:get', () => state.catalog);
 
+// ——— локальная вики по Data Dragon
+async function wikiChampion(alias) {
+  const patch = state.catalog.patch;
+  if (!patch || !alias) return null;
+  const file = path.join(cacheDir, 'wiki', patch, alias + '.json');
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {}
+  const url = `https://ddragon.leagueoflegends.com/cdn/${patch}/data/ru_RU/champion/${encodeURIComponent(alias)}.json`;
+  const body = await new Promise((resolve, reject) => {
+    require('node:https').get(url, { timeout: 15000 }, (res) => {
+      let d = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => (d += c));
+      res.on('end', () => {
+        if (res.statusCode >= 400) return reject(new Error('ddragon ' + res.statusCode));
+        try { resolve(JSON.parse(d)); } catch (e) { reject(e); }
+      });
+    }).on('error', reject);
+  });
+  const champ = body && body.data && body.data[alias];
+  if (!champ) return null;
+  const slim = {
+    id: champ.id,
+    key: champ.key,
+    name: champ.name,
+    title: champ.title,
+    lore: champ.lore,
+    tags: champ.tags,
+    stats: champ.stats,
+    passive: { name: champ.passive && champ.passive.name, description: champ.passive && champ.passive.description, image: champ.passive && champ.passive.image && champ.passive.image.full },
+    spells: (champ.spells || []).map((s) => ({ name: s.name, description: s.description, cooldown: s.cooldown, cost: s.cost, image: s.image && s.image.full })),
+    allytips: champ.allytips || [],
+    enemytips: champ.enemytips || [],
+  };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(slim), 'utf8');
+  return slim;
+}
+
+ipcMain.handle('wiki:champion', async (_e, alias) => {
+  try {
+    return { ok: true, champion: await wikiChampion(alias) };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
 ipcMain.handle('config:get', () => ({
   theme: appConfig.theme || '',
   overlayEnabled: appConfig.overlayEnabled === true,

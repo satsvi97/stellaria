@@ -686,3 +686,40 @@ body.ctrl-hint .item-row, body.ctrl-hint .istat { cursor: pointer; box-shadow: 0
 .toast.good { border-color: rgba(92,225,230,0.5); }
 .toast.bad { border-color: rgba(255,123,198,0.6); color: #ffc2e4; }
 body.no-motion .toast { transition: none; }
+
+/* вики */
+.wiki {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(6, 4, 10, 0.94);
+  display: flex; flex-direction: column;
+}
+.wiki-head {
+  display: flex; align-items: center; gap: 16px;
+  padding: 16px 24px; border-bottom: 1px solid var(--line);
+}
+.wiki-title { font-family: Cinzel, serif; font-size: 18px; color: var(--gold); letter-spacing: 0.06em; flex: none; }
+.wiki-head input { flex: 1; max-width: 420px; }
+.wiki-body { flex: 1; display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
+.wiki-list { overflow-y: auto; border-right: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.wiki-item {
+  display: flex; align-items: center; gap: 10px; padding: 6px 8px;
+  background: transparent; border: 1px solid transparent; border-radius: 10px;
+  color: var(--text); font-size: 13px; text-align: left;
+}
+.wiki-item:hover { background: var(--panel-2); border-color: var(--line); }
+.wiki-item img { width: 32px; height: 32px; border-radius: 6px; }
+.wiki-detail { overflow-y: auto; padding: 20px 26px 40px; max-width: 860px; }
+.wiki-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.wiki-hero img { width: 72px; height: 72px; border-radius: 14px; border: 1px solid var(--line); }
+.wiki-name { font-family: Cinzel, serif; font-size: 26px; color: var(--gold); }
+.wiki-stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 18px; }
+.wiki-stat {
+  display: flex; flex-direction: column; gap: 2px; min-width: 90px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 8px 12px;
+}
+.wiki-stat b { font-family: Cinzel, serif; font-size: 18px; color: var(--teal); }
+.wiki-stat span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.wiki-spell { display: flex; gap: 12px; margin: 10px 0; align-items: flex-start; }
+.wiki-spell img { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); flex: none; }
+.wiki-spell-name { color: var(--text); font-weight: 600; margin-bottom: 2px; }
+.wiki-detail h2 { margin-top: 22px; }

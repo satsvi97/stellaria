@@ -14,6 +14,7 @@
       </div>
       <div class="header-right">
         <span id="connDot" class="dot" title="…"></span>
+        <button id="btnWiki" class="icon-btn" title="Вики по League of Legends">📖</button>
         <button id="btnSettings" class="icon-btn" title="Настройки">⚙</button>
         <span id="statusText" class="sr-only">…</span>
       </div>
@@ -300,6 +301,20 @@
         <button id="chatSend" class="primary">→</button>
       </div>
     </aside>
+
+    <div id="wikiOverlay" class="wiki hidden">
+      <div class="wiki-head">
+        <div class="wiki-title">Вики League of Legends</div>
+        <input id="wikiSearch" placeholder="Чемпион, предмет или руна" />
+        <button id="wikiClose" class="icon-btn">✕</button>
+      </div>
+      <div class="wiki-body">
+        <div id="wikiList" class="wiki-list"></div>
+        <div id="wikiDetail" class="wiki-detail">
+          <div class="muted">Выбери чемпиона слева — покажу способности, советы и статы.</div>
+        </div>
+      </div>
+    </div>
 
     <script src="i18n.js"></script>
     <script src="markdown.js"></script>
