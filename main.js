@@ -35,6 +35,7 @@ try {
 const LCU_LOCKFILE = 'H:\\Game\\Riot Games\\League of Legends\\lockfile';
 const lcu = new LcuClient(LCU_LOCKFILE);
 
+const APP_ICON = path.join(__dirname, 'assets', 'icon.png');
 const cacheDir = path.join(app.getPath('userData'), 'cache');
 
 // Riot API подключается, если в конфиге лежит ключ. Без него приложение живёт на локальном клиенте.
@@ -278,6 +279,7 @@ function createPanel() {
     minWidth: 820,
     minHeight: 640,
     title: 'Stellaria',
+    icon: APP_ICON,
     backgroundColor: '#0d0914',
     autoHideMenuBar: true,
     webPreferences: { nodeIntegration: true, contextIsolation: false },
@@ -299,6 +301,7 @@ function createIngameWindow() {
     focusable: false,
     skipTaskbar: true,
     resizable: false,
+    icon: APP_ICON,
     show: false,
     webPreferences: { nodeIntegration: true, contextIsolation: false },
   });
@@ -733,6 +736,7 @@ ipcMain.handle('window:ingame', () => {
 });
 
 app.whenReady().then(async () => {
+  app.setAppUserModelId('com.stellaria.app');
   state.appVersion = app.getVersion();
   createPanel();
   createIngameWindow();
