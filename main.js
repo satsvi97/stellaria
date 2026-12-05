@@ -588,18 +588,34 @@ async function buildCoachContext() {
 async function getPostGame() {
   if (!riot || !state.summoner) return { ok: false, error: 'Нужен ключ Riot API — разбор строится по таймлайну матча.' };
   const puuid = await ensureRiotPuuid();
-  const ids = await riot.matchIds(puuid, 1);
-  if (!ids || !ids.length) return { ok: false, error: 'Матчей пока нет.' };
-  const id = ids[0];
-  const cached = postCache.get(id);
-  if (cached) return { ok: true, post: cached };
 
-  const [match, timeline] = await Promise.all([riot.matchById(id), riot.timelineById(id)]);
-  const post = analyzePostGame(match, timeline, puuid);
-  if (!post) return { ok: false, error: 'Не удалось разобрать матч.' };
-  postCache.set(id, post);
-  postCache.save();
-  return { ok: true, post };
+  // Самая свежая игра может быть ещё не проиндексирована Riot API, поэтому берём её
+  // из общего списка (там клиентские данные) и собираем matchId как <платформа>_<gameId>.
+  const matches = await getMatches().catch(() => []);
+  const newest = matches.find((m) => m && m.gameId);
+  const platform = (riot.platform || 'ru').toUpperCase();
+  const candidates = [];
+  if (newest) candidates.push(platform + '_' + newest.gameId);
+  try {
+    const ids = await riot.matchIds(puuid, 3);
+    for (const id of ids || []) if (!candidates.includes(id)) candidates.push(id);
+  } catch {}
+
+  for (const id of candidates.slice(0, 4)) {
+    const cached = postCache.get(id);
+    if (cached) return { ok: true, post: cached };
+    try {
+      const [match, timeline] = await Promise.all([riot.matchById(id), riot.timelineById(id)]);
+      const post = analyzePostGame(match, timeline, puuid);
+      if (!post) continue;
+      postCache.set(id, post);
+      postCache.save();
+      return { ok: true, post };
+    } catch {
+      // матч ещё не доступен — пробуем следующий
+    }
+  }
+  return { ok: false, error: 'Не удалось разобрать последний матч — Riot ещё не отдал таймлайн.' };
 }
 
 ipcMain.handle('postgame:get', async () => {
@@ -638,10 +654,10 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
   try {
     const ctx = await buildCoachContext();
     const system = [
-      'Ты — персональный тренер по League of Legends. Отвечай кратко, по делу, на русском.',
+      'Ты — Селена, персональный тренер по League of Legends. Отвечай кратко, по делу, на русском.',
       'Опирайся только на приведённые данные игрока, не выдумывай цифры.',
       'Если данных не хватает — скажи прямо.',
-      'Если в данных lastGame.isAram = true, игра была в ARAM: не применяй нормы Ущелья — фарм, линии, ранние смерти как «провал линии». Для ARAM важны участие в драках, урон, выживаемость.',
+      'Если в данных lastGame.isAram = true, игра была в ARAM: не применяй нормы Ущелья — фарм, линии, ранние смерти как «провал линии». Для ARAM важны участие в драках, урон и выживаемость.',
       'Данные игрока:',
       JSON.stringify(ctx).slice(0, 6000),
     ].join('\n');
@@ -653,31 +669,10 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
     const text = res && res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content;
     return text ? { ok: true, text } : { ok: false, error: 'Пустой ответ модели.' };
   } catch (err) {
-    return { ok: false, error: err.message };
-  }
-});
-
-function themesDir() {
-  return path.join(app.getPath('userData'), 'themes');
-}
-
-ipcMain.handle('themes:list', () => {
-  const dir = themesDir();
-  try {
-    fs.mkdirSync(dir, { recursive: true });
-    return fs.readdirSync(dir)
-      .filter((f) => f.endsWith('.json'))
-      .map((f) => {
-        try {
-          const t2 = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8').replace(/^\uFEFF/, ''));
-          return { file: f, name: t2.name || f.replace(/\.json$/, ''), colors: t2.colors || {} };
-        } catch {
-          return null;
-        }
-      })
-      .filter(Boolean);
-  } catch {
-    return [];
+    const msg = /503|overload|high demand/i.test(err.message)
+      ? 'Модель сейчас перегружена — попробуй ещё раз через минуту или выбери другую в настройках.'
+      : err.message;
+    return { ok: false, error: msg };
   }
 });
 
