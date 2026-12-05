@@ -664,3 +664,13 @@ body.no-motion .chat-fab img { transition: none; }
   color: var(--teal); cursor: pointer;
 }
 .quick-reply:hover { background: rgba(92, 225, 230, 0.16); }
+
+.champ-card, .tier-champ, .tier-badge, .rank-card, .wstat, .metric, .item-row, .istat { cursor: default; }
+body.ctrl-hint .champ-card, body.ctrl-hint .tier-champ, body.ctrl-hint .tier-badge,
+body.ctrl-hint .rank-card, body.ctrl-hint .wstat, body.ctrl-hint .metric,
+body.ctrl-hint .item-row, body.ctrl-hint .istat { cursor: pointer; box-shadow: 0 0 0 1px rgba(92,225,230,0.35); }
+
+.champ-card, .tier-champ, .tier-badge, .rank-card, .wstat, .metric, .item-row, .istat { cursor: default; }
+body.ctrl-hint .champ-card, body.ctrl-hint .tier-champ, body.ctrl-hint .tier-badge,
+body.ctrl-hint .rank-card, body.ctrl-hint .wstat, body.ctrl-hint .metric,
+body.ctrl-hint .item-row, body.ctrl-hint .istat { cursor: pointer; box-shadow: 0 0 0 1px rgba(92,225,230,0.4); }

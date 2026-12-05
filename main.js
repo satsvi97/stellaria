@@ -696,6 +696,8 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
   }
 });
 
+ipcMain.handle('catalog:get', () => state.catalog);
+
 ipcMain.handle('config:get', () => ({
   theme: appConfig.theme || '',
   overlayEnabled: appConfig.overlayEnabled === true,

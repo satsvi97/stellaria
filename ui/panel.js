@@ -1399,3 +1399,91 @@ function renderQuickReplies(answer) {
     sendChat(true);
   };
 }
+
+
+// ——— универсальный Ctrl+ЛКМ: любой информационный элемент → вопрос Селене
+function pickTarget(el) {
+  const pick = el.closest('[data-pick]');
+  if (pick) return null; // предметы и руны обрабатывает обработчик выше
+
+  const champ = el.closest('.champ-card, .tier-champ');
+  if (champ) {
+    const nameEl = champ.querySelector('.champ-card-name, span');
+    const name = ((nameEl && nameEl.textContent) || champ.title || '').split('·')[0].trim();
+    if (name) return { kind: 'champion', name };
+  }
+  const badge = el.closest('.tier-badge');
+  if (badge) return { kind: 'tier', name: badge.textContent.trim() };
+
+  const rank = el.closest('.rank-card');
+  if (rank) {
+    const q = rank.querySelector('.muted');
+    const v = rank.querySelector('.rank-tier');
+    const name = [(q && q.textContent || 'ранг').trim(), (v && v.textContent || '').trim()].filter(Boolean).join(': ');
+    return { kind: 'rank', name };
+  }
+  const stat = el.closest('.wstat, .metric');
+  if (stat) {
+    const label = (stat.querySelector('span, .muted') || stat).textContent.trim();
+    return { kind: 'stat', name: label };
+  }
+  const itemRow = el.closest('.item-row, .istat');
+  if (itemRow) {
+    const el2 = itemRow.querySelector('.item-row-name, .istat-name');
+    if (el2) return { kind: 'item', name: el2.textContent.trim() };
+  }
+  return null;
+}
+
+function questionFor(target) {
+  const n = target.name;
+  if (target.kind === 'champion') return 'Чемпион «' + n + '»: сильные стороны, слабые места и на что смотреть, когда я за него играю?';
+  if (target.kind === 'tier') return 'Что значит тир «' + n + '» в тир-листе: как он считается и как этим пользоваться?';
+  if (target.kind === 'rank') return 'Что означает «' + n + '» в рангах League of Legends?';
+  if (target.kind === 'stat') return 'Объясни простыми словами показатель «' + n + '» и как его читать в моей статистике.';
+  if (target.kind === 'item') return 'Предмет «' + n + '»: кому и когда он нужен, стоит ли мне его брать?';
+  return 'Расскажи про «' + n + '».';
+}
+
+document.addEventListener('click', (e) => {
+  const keyName = pickModifier === 'Control' ? 'ctrlKey' : pickModifier === 'Shift' ? 'shiftKey' : 'altKey';
+  if (!e[keyName]) return;
+  const target = pickTarget(e.target);
+  if (!target) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const question = questionFor(target);
+  openChat();
+  chatHistory.push({ role: 'user', content: question });
+  chatBubble(question, 'user');
+  sendChat(true);
+});
+
+// подсветка кликабельного, пока зажат модификатор
+document.addEventListener('keydown', (e) => {
+  if (e.key === pickModifier) document.body.classList.add('ctrl-hint');
+});
+document.addEventListener('keyup', (e) => {
+  if (e.key === pickModifier) document.body.classList.remove('ctrl-hint');
+});
+window.addEventListener('blur', () => document.body.classList.remove('ctrl-hint'));
+
+
+// ——— каталог чемпионов: догружаем, если старт был раньше, чем пришли данные
+let catalogRetryStarted = false;
+(function ensureCatalog() {
+  if (catalogRetryStarted) return;
+  catalogRetryStarted = true;
+  let tries = 0;
+  const tick = async () => {
+    if (state.catalog && state.catalog.champions && state.catalog.champions.length) return;
+    const catalog = await ipcRenderer.invoke('catalog:get').catch(() => null);
+    if (catalog && catalog.champions && catalog.champions.length) {
+      state.catalog = catalog;
+      renderCatalog();
+      return;
+    }
+    if (++tries < 30) setTimeout(tick, 500);
+  };
+  tick();
+})();
