@@ -44,6 +44,13 @@ function analyzePostGame(match, timeline, puuid) {
 
   const firstItem = purchases.find((p) => p.itemId && p.itemId > 2000) || null;
 
+  const teamKills = (info.participants || [])
+    .filter((p) => p.teamId === me.teamId)
+    .reduce((s, p) => s + (p.kills || 0), 0);
+  const kp = teamKills ? Math.round(((me.kills + me.assists) / teamKills) * 100) : null;
+  const goldPerMin = durationMin ? Math.round((me.goldEarned || 0) / durationMin) : 0;
+  const myObjectives = objectives.filter((o) => o.team === me.teamId);
+
   const isAram = [450, 2400].includes(info.queueId);
   const findings = [];
   const earlyDeaths = deaths.filter((d) => d.minute <= 10).length;
@@ -58,6 +65,13 @@ function analyzePostGame(match, timeline, puuid) {
   }
   if (deaths.length === 0) {
     findings.push({ tone: 'good', text: 'Ни одной смерти за игру — редкий и хороший результат.' });
+  }
+  const earlyItems = purchases.filter((p) => p.itemId > 2000);
+  if (earlyItems.length && firstItem && firstItem.minute > 10 && !isAram) {
+    findings.push({ tone: 'neutral', text: 'Первый крупный предмет позже 10-й минуты — теряется темп на линии.' });
+  }
+  if (kp !== null && kp < 40 && !isAram) {
+    findings.push({ tone: 'bad', text: 'Участие в убийствах команды всего ' + kp + ' % — много времени вне драк.' });
   }
   if (!findings.length) {
     findings.push({ tone: 'good', text: 'По таймлайну критичных провалов нет: смертей в ранней игре мало, фарм в норме.' });
@@ -76,6 +90,16 @@ function analyzePostGame(match, timeline, puuid) {
     deaths,
     objectives,
     firstItem,
+    kp,
+    goldPerMin,
+    damage: me.totalDamageDealtToChampions || 0,
+    damageShare: (() => {
+      const team = (info.participants || []).filter((p) => p.teamId === me.teamId);
+      const total = team.reduce((s, p) => s + (p.totalDamageDealtToChampions || 0), 0);
+      return total ? Math.round(((me.totalDamageDealtToChampions || 0) / total) * 100) : null;
+    })(),
+    objectivesTaken: myObjectives.length,
+    objectivesLost: objectives.filter((o) => o.team !== me.teamId).length,
     findings,
     hasTimeline: true,
   };

@@ -1187,6 +1187,7 @@ async function sendChat(fromPick) {
   }
   chatHistory.push({ role: 'assistant', content: res.text });
   chatBubble(res.text, 'ai');
+  renderQuickReplies(res.text);
 }
 
 $('chatEmoji').onclick = () => {
@@ -1279,6 +1280,12 @@ async function loadPostGame() {
       <div class="metric"><div class="metric-value">${cp(10)}</div><div class="muted small">к 10-й минуте</div></div>
       <div class="metric"><div class="metric-value">${cp(15)}</div><div class="muted small">к 15-й</div></div>
     </div>
+    <div class="row" style="gap:16px; margin:10px 0 4px">
+      <div class="muted small">золото/мин <b>${p.goldPerMin}</b></div>
+      <div class="muted small">урон по чемпионам <b>${(p.damage / 1000).toFixed(1)}k</b>${p.damageShare !== null ? ' (' + p.damageShare + ' % команды)' : ''}</div>
+      <div class="muted small">участие <b>${p.kp === null ? '—' : p.kp + ' %'}</b></div>
+      <div class="muted small">объективы <b>${p.objectivesTaken}</b> / у врага ${p.objectivesLost}</div>
+    </div>
     <div class="muted small" style="margin-bottom:10px">Смерти по минутам: ${deaths}</div>
     ${p.findings.map((f) => `<div class="finding ${f.tone}"><div class="small">${f.text}</div></div>`).join('')}
     <button id="askAboutGame" style="margin-top:10px">Спросить Селену про эту игру</button>
@@ -1363,3 +1370,32 @@ $('chatPanel').style.width = chatWidth + 'px';
     document.addEventListener('mouseup', onUp);
   });
 })();
+
+// ——— быстрые ответы под ответом ассистента
+function renderQuickReplies(answer) {
+  const box = $('chatQuick');
+  if (!box) return;
+  const text = String(answer || '').toLowerCase();
+  const picks = [];
+
+  if (/aram/.test(text)) picks.push('Как играть в ARAM лучше?');
+  if (/фарм|cs/.test(text)) picks.push('Как поднять CS?');
+  if (/смерт/.test(text)) picks.push('Как меньше умирать?');
+  if (/обзор|вард/.test(text)) picks.push('Куда ставить варды?');
+  if (/предмет|сборк/.test(text)) picks.push('Что покупать первым?');
+  if (/кда|kda/.test(text)) picks.push('Как улучшить KDA?');
+
+  picks.push('Разбери подробнее', 'Что исправить в первую очередь?', 'План на 3 игры');
+
+  const unique = [...new Set(picks)].slice(0, 4);
+  box.innerHTML = unique.map((q) => '<button type="button" class="quick-reply">' + q + '</button>').join('');
+  box.onclick = (e) => {
+    const b = e.target.closest('.quick-reply');
+    if (!b) return;
+    const q = b.textContent;
+    box.innerHTML = '';
+    chatHistory.push({ role: 'user', content: q });
+    chatBubble(q, 'user');
+    sendChat(true);
+  };
+}

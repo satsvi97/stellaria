@@ -656,3 +656,11 @@ body.no-motion .chat-fab img { transition: none; }
 
 /* иконка смайлика ровно по центру */
 #chatEmoji { display: grid; place-items: center; font-size: 17px; line-height: 1; padding: 0; }
+
+.chat-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; }
+.quick-reply {
+  font-size: 11px; padding: 5px 10px; border-radius: 999px;
+  background: rgba(92, 225, 230, 0.08); border: 1px solid rgba(92, 225, 230, 0.35);
+  color: var(--teal); cursor: pointer;
+}
+.quick-reply:hover { background: rgba(92, 225, 230, 0.16); }
