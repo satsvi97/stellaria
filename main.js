@@ -55,6 +55,7 @@ try {
 }
 
 const matchCache = riot ? withCache(path.join(app.getPath('userData'), 'cache', 'riot-matches.json')) : null;
+const postCache = riot ? withCache(path.join(app.getPath('userData'), 'cache', 'postgame.json')) : null;
 
 async function ensureRiotPuuid() {
   if (riotPuuid) return riotPuuid;
@@ -97,7 +98,10 @@ async function mergeWithClient(riotList) {
 
 async function getMatches() {
   if (!(riot && state.summoner)) return fetchMatches(lcu, 100);
-  const cached = matchCache.values().sort((a, b) => b.createdAt - a.createdAt);
+  const cached = matchCache
+    .values()
+    .filter((m) => m && typeof m.gameId === 'number' && typeof m.championId === 'number')
+    .sort((a, b) => b.createdAt - a.createdAt);
   if (cached.length) {
     if (Date.now() - lastRefresh > 10 * 60 * 1000) refreshMatches(); // фоном, ответ не ждёт
     return mergeWithClient(cached);
@@ -571,14 +575,14 @@ async function getPostGame() {
   const ids = await riot.matchIds(puuid, 1);
   if (!ids || !ids.length) return { ok: false, error: 'Матчей пока нет.' };
   const id = ids[0];
-  const cached = matchCache.get('post:' + id);
+  const cached = postCache.get(id);
   if (cached) return { ok: true, post: cached };
 
   const [match, timeline] = await Promise.all([riot.matchById(id), riot.timelineById(id)]);
   const post = analyzePostGame(match, timeline, puuid);
   if (!post) return { ok: false, error: 'Не удалось разобрать матч.' };
-  matchCache.set('post:' + id, post);
-  matchCache.save();
+  postCache.set(id, post);
+  postCache.save();
   return { ok: true, post };
 }
 
