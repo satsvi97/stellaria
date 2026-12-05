@@ -129,7 +129,8 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
   const laterGroups = parsed.groups.filter((g) => /Item [4-6]/.test(g.label));
   const later = [...new Set(laterGroups.flatMap((g) => g.ids))];
   const altGroup = (parsed.extraGroups || []).find((g) => /counter/i.test(g.label) && g.ids.length > 3);
-  const alternatives = altGroup ? altGroup.ids.filter((id) => !later.includes(id)).slice(0, 8) : [];
+  // Берём все предметы со страницы, а не только первые восемь: в магазине список не должен быть куцым.
+  const alternatives = altGroup ? altGroup.ids.filter((id) => !later.includes(id)).slice(0, 18) : [];
   const build = {
     championKey,
     role,
