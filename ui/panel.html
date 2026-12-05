@@ -304,8 +304,14 @@
 
     <div id="wikiOverlay" class="wiki hidden">
       <div class="wiki-head">
-        <div class="wiki-title">Вики League of Legends</div>
-        <input id="wikiSearch" placeholder="Чемпион, предмет или руна" />
+        <div class="wiki-brand"><span class="wiki-star">✦</span><span class="wiki-title">Вики</span></div>
+        <nav class="wiki-tabs">
+          <button data-tab="champions" class="active">Чемпионы</button>
+          <button data-tab="items">Предметы</button>
+          <button data-tab="runes">Руны</button>
+          <button data-tab="tactics">Тактика</button>
+        </nav>
+        <input id="wikiSearch" placeholder="Поиск" />
         <button id="wikiClose" class="icon-btn">✕</button>
       </div>
       <div class="wiki-body">
@@ -319,5 +325,6 @@
     <script src="i18n.js"></script>
     <script src="markdown.js"></script>
     <script src="panel.js"></script>
+    <script src="wiki.js"></script>
   </body>
 </html>

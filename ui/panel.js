@@ -1558,88 +1558,13 @@ ipcRenderer.on('state', (_e, s) => {
 })();
 
 
-// ——— вики
-function wikiDdragon(path) {
-  return 'https://ddragon.leagueoflegends.com/cdn/' + (state.catalog.patch || '16.23.1') + path;
-}
 
-function renderWikiList(query) {
-  const box = $('wikiList');
-  const q = (query || '').trim().toLowerCase();
-  const list = (state.catalog.champions || [])
-    .filter((c) => !q || c.name.toLowerCase().includes(q) || c.alias.toLowerCase().includes(q))
-    .slice(0, 200);
-  box.innerHTML = list.map((c) => `
-    <button class="wiki-item" data-alias="${c.alias}" data-name="${c.name}">
-      <img src="${wikiDdragon('/img/champion/' + c.alias + '.png')}" alt="">
-      <span>${c.name}</span>
-    </button>`).join('');
-  for (const b of box.querySelectorAll('.wiki-item')) {
-    b.onclick = () => loadWikiChampion(b.dataset.alias, b.dataset.name);
-  }
-}
 
-async function loadWikiChampion(alias, name) {
-  const box = $('wikiDetail');
-  box.innerHTML = '<div class="muted">Загружаю…</div>';
-  const res = await ipcRenderer.invoke('wiki:champion', alias);
-  if (!res.ok || !res.champion) {
-    box.innerHTML = '<div class="muted">Не удалось загрузить: ' + (res.error || 'нет данных') + '</div>';
-    return;
-  }
-  const c = res.champion;
-  const stat = (label, value) => '<div class="wiki-stat"><b>' + value + '</b><span>' + label + '</span></div>';
-  const spells = c.spells.map((s) => `
-    <div class="wiki-spell">
-      <img src="${wikiDdragon('/img/spell/' + s.image)}" alt="">
-      <div>
-        <div class="wiki-spell-name">${s.name}</div>
-        <div class="muted small">КД: ${(s.cooldown || []).join(' / ')} · стоимость: ${(s.cost || []).join(' / ')}</div>
-        <div class="small">${s.description}</div>
-      </div>
-    </div>`).join('');
-  const tips = (arr) => arr.length ? '<ul>' + arr.map((t) => '<li>' + t + '</li>').join('') + '</ul>' : '<div class="muted">—</div>';
-
-  box.innerHTML = `
-    <div class="wiki-hero">
-      <img src="${wikiDdragon('/img/champion/' + c.id + '.png')}" alt="">
-      <div>
-        <div class="wiki-name">${c.name}</div>
-        <div class="muted">${c.title} · ${(c.tags || []).join(', ')}</div>
-      </div>
-    </div>
-    <div class="wiki-stats">
-      ${stat('здоровье', c.stats.hp)}
-      ${stat('атака', c.stats.attackdamage)}
-      ${stat('броня', c.stats.armor)}
-      ${stat('скорость', c.stats.movespeed)}
-${c.stats.difficulty ? stat('сложность', c.stats.difficulty) : ''}
-    </div>
-    <h2>Пассивка</h2>
-    <div class="wiki-spell">
-      <img src="${wikiDdragon('/img/passive/' + c.passive.image)}" alt="">
-      <div><div class="wiki-spell-name">${c.passive.name}</div><div class="small">${c.passive.description}</div></div>
-    </div>
-    <h2>Способности</h2>
-    ${spells}
-    <h2>Советы за него</h2>
-    ${tips(c.allytips)}
-    <h2>Как играть против</h2>
-    ${tips(c.enemytips)}
-    <h2>Лор</h2>
-    <div class="muted small">${c.lore}</div>`;
-}
-
-(function initWiki() {
-  const openBtn = document.getElementById('btnWiki');
-  const overlay = document.getElementById('wikiOverlay');
-  if (!openBtn || !overlay) return;
-  openBtn.onclick = () => {
-    overlay.classList.remove('hidden');
-    renderWikiList('');
-    document.getElementById('wikiSearch').focus();
-  };
-  document.getElementById('wikiClose').onclick = () => overlay.classList.add('hidden');
-  document.getElementById('wikiSearch').oninput = (e) => renderWikiList(e.target.value);
-  overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add('hidden'); };
-})();
+// прокрутка страницы блокируется, пока открыто вики или настройки
+const lockObserver = new MutationObserver(() => {
+  const modalOpen = !$('settingsModal').classList.contains('hidden');
+  const wikiOpen = !$('wikiOverlay').classList.contains('hidden');
+  document.body.classList.toggle('locked', modalOpen || wikiOpen);
+});
+lockObserver.observe($('settingsModal'), { attributes: true, attributeFilter: ['class'] });
+lockObserver.observe($('wikiOverlay'), { attributes: true, attributeFilter: ['class'] });

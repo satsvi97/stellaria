@@ -812,6 +812,48 @@ async function wikiChampion(alias) {
   return slim;
 }
 
+// Руны с описаниями: Data Dragon их не отдаёт, берём из Community Dragon
+async function wikiRunes() {
+  const file = path.join(cacheDir, 'wiki', 'perks.json');
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {}
+  const url = 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/perks.json';
+  const body = await new Promise((resolve, reject) => {
+    require('node:https').get(url, { timeout: 20000 }, (res) => {
+      let d = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => (d += c));
+      res.on('end', () => {
+        if (res.statusCode >= 400) return reject(new Error('perks ' + res.statusCode));
+        try { resolve(JSON.parse(d)); } catch (e) { reject(e); }
+      });
+    }).on('error', reject);
+  });
+  const slim = (body || [])
+    .filter((p2) => p2 && p2.id && p2.name && p2.iconPath)
+    .map((p2) => ({ id: p2.id, name: p2.name, desc: p2.shortDesc || '', long: p2.longDesc || '', icon: p2.iconPath }));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(slim), 'utf8');
+  return slim;
+}
+
+ipcMain.handle('wiki:runes', async () => {
+  try {
+    return { ok: true, runes: await wikiRunes() };
+  } catch (err) {
+    return { ok: false, error: err.message, runes: [] };
+  }
+});
+
+ipcMain.handle('wiki:counters', () => {
+  try {
+    return { ok: true, counters: JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'counters.json'), 'utf8')) };
+  } catch (err) {
+    return { ok: false, error: err.message, counters: {} };
+  }
+});
+
 ipcMain.handle('wiki:champion', async (_e, alias) => {
   try {
     return { ok: true, champion: await wikiChampion(alias) };
