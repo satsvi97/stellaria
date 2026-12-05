@@ -846,6 +846,15 @@ ipcMain.handle('wiki:runes', async () => {
   }
 });
 
+ipcMain.handle('wiki:tactics', () => {
+  try {
+    const general = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'wiki-tactics.json'), 'utf8').replace(/^\uFEFF/, ''));
+    return { ok: true, general };
+  } catch (err) {
+    return { ok: false, error: err.message, general: {} };
+  }
+});
+
 ipcMain.handle('wiki:counters', () => {
   try {
     return { ok: true, counters: JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'counters.json'), 'utf8')) };

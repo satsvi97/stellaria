@@ -1,6 +1,21 @@
 // ——— вики: чемпионы, предметы, руны, тактика
 const wikiState = { tab: 'champions', data: {}, loaded: {} };
 
+function cdnIcon(iconPath) {
+  const clean = String(iconPath || '').toLowerCase().replace('/lol-game-data/assets', '');
+  return 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default' + clean;
+}
+
+// русские названия рун из Data Dragon по id
+function runeName(id) {
+  for (const tree of state.catalog.runeTrees || []) {
+    for (const slot of tree.slots || []) {
+      for (const perk of slot.runes || []) if (perk.id === Number(id)) return perk.name;
+    }
+  }
+  return null;
+}
+
 function dd(path) {
   return 'https://ddragon.leagueoflegends.com/cdn/' + (state.catalog.patch || '16.23.1') + path;
 }
@@ -40,14 +55,25 @@ function wikiListRunes(query) {
   const q = (query || '').toLowerCase();
   return (wikiState.data.runes || [])
     .filter((r) => !q || r.name.toLowerCase().includes(q))
-    .map((r) => ({ key: String(r.id), name: r.name, img: 'https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default' + String(r.icon).toLowerCase() }));
+    .map((r) => ({ key: String(r.id), name: runeName(r.id) || r.name, img: cdnIcon(r.icon) }));
 }
 
 function wikiListTactics(query) {
   const q = (query || '').toLowerCase();
-  return Object.keys(wikiState.data.counters || {})
-    .filter((n) => !q || n.toLowerCase().includes(q))
-    .map((n) => ({ key: n, name: n, img: state.catalog.champions.find((c) => c.name === n) ? dd('/img/champion/' + state.catalog.champions.find((c) => c.name === n).alias + '.png') : '' }));
+  const general = Object.keys(wikiState.data.general || {});
+  const champs = Object.keys(wikiState.data.counters || {});
+  const items = [];
+
+  for (const g of general) {
+    if (q && !g.toLowerCase().includes(q)) continue;
+    items.push({ key: 'general:' + g, name: g, img: '' });
+  }
+  for (const n of champs) {
+    if (q && !n.toLowerCase().includes(q)) continue;
+    const champ = state.catalog.champions.find((c) => c.name === n);
+    items.push({ key: 'champ:' + n, name: n, img: champ ? dd('/img/champion/' + champ.alias + '.png') : '' });
+  }
+  return items;
 }
 
 function renderWikiList(query) {
@@ -71,6 +97,7 @@ async function openWikiEntry(key, name) {
   if (wikiState.tab === 'champions') return wikiChampion(key);
   if (wikiState.tab === 'items') return wikiItem(key);
   if (wikiState.tab === 'runes') return wikiRune(key);
+  if (String(key).startsWith('general:')) return wikiGeneral(String(key).slice(8));
   return wikiTactic(name);
 }
 
@@ -158,8 +185,8 @@ function wikiRune(id) {
   if (!r) return;
   box.innerHTML = `
     <div class="wiki-item-hero">
-      <img src="https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default${String(r.icon).toLowerCase()}" alt="">
-      <div><div class="wiki-name">${r.name}</div><div class="wiki-sub">руна</div></div>
+      <img src="${cdnIcon(r.icon)}" alt="">
+      <div><div class="wiki-name">${runeName(r.id) || r.name}</div><div class="wiki-sub">руна</div></div>
     </div>
     <div class="wiki-section">Что делает</div>
     <div class="wiki-text">${cleanHtml(r.desc) || cleanHtml(r.long) || '—'}</div>`;
@@ -178,6 +205,17 @@ function wikiTactic(name) {
     <div class="wiki-text">${text || 'Пока нет совета по этому чемпиону.'}</div>`;
 }
 
+function wikiGeneral(title) {
+  const text = (wikiState.data.general || {})[title] || '';
+  $('wikiDetail').innerHTML = `
+    <div class="wiki-item-hero">
+      <div class="wiki-generic-icon">✦</div>
+      <div><div class="wiki-name">${title}</div><div class="wiki-sub">общие знания</div></div>
+    </div>
+    <div class="wiki-section">Коротко и по делу</div>
+    <div class="wiki-text">${text}</div>`;
+}
+
 async function ensureWikiData(tab) {
   if (tab === 'runes' && !wikiState.loaded.runes) {
     const res = await ipcRenderer.invoke('wiki:runes');
@@ -185,8 +223,12 @@ async function ensureWikiData(tab) {
     wikiState.loaded.runes = true;
   }
   if (tab === 'tactics' && !wikiState.loaded.tactics) {
-    const res = await ipcRenderer.invoke('wiki:counters');
-    wikiState.data.counters = res.ok ? res.counters : {};
+    const [gen, cnt] = await Promise.all([
+      ipcRenderer.invoke('wiki:tactics').catch(() => ({ ok: false })),
+      ipcRenderer.invoke('wiki:counters').catch(() => ({ ok: false })),
+    ]);
+    wikiState.data.general = gen.ok ? gen.general : {};
+    wikiState.data.counters = cnt.ok ? cnt.counters : {};
     wikiState.loaded.tactics = true;
   }
 }
@@ -209,4 +251,55 @@ async function ensureWikiData(tab) {
     };
   }
   overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add('hidden'); };
+})();
+
+
+// ——— чат внутри вики
+const wikiChatHistory = [];
+
+function wikiChatBubble(text, kind) {
+  const log = document.getElementById('wikiChatLog');
+  if (!log) return null;
+  const div = document.createElement('div');
+  div.className = 'msg ' + kind;
+  if (kind === 'ai' && typeof renderMarkdown === 'function') div.innerHTML = renderMarkdown(text);
+  else div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  return div;
+}
+
+async function wikiChatSend() {
+  const input = document.getElementById('wikiChatInput');
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  wikiChatHistory.push({ role: 'user', content: text });
+  wikiChatBubble(text, 'user');
+
+  const wait = wikiChatBubble('думаю…', 'sys');
+  const btn = document.getElementById('wikiChatSend');
+  btn.disabled = true;
+  const res = await ipcRenderer.invoke('ai:chat', wikiChatHistory).catch((e) => ({ ok: false, error: e.message }));
+  btn.disabled = false;
+  if (wait) wait.remove();
+
+  if (!res.ok) {
+    wikiChatBubble(res.error || 'Не получилось', 'sys');
+    return;
+  }
+  wikiChatHistory.push({ role: 'assistant', content: res.text });
+  wikiChatBubble(res.text, 'ai');
+}
+
+(function initWikiChat() {
+  const btn = document.getElementById('wikiChatSend');
+  const input = document.getElementById('wikiChatInput');
+  if (!btn || !input) return;
+  btn.onclick = wikiChatSend;
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); wikiChatSend(); }
+  });
+  wikiChatBubble('Я могу объяснить механику, билд или тактику. Спроси что угодно про игру.', 'sys');
 })();
