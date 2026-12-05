@@ -53,6 +53,10 @@ class RiotApi {
     return riotGet(this.url(this.region, `/lol/match/v5/matches/by-puuid/${puuid}/ids?start=${start}&count=${count}`));
   }
 
+  timelineById(matchId) {
+    return riotGet(this.url(this.region, `/lol/match/v5/matches/${matchId}/timeline`));
+  }
+
   matchById(matchId) {
     return riotGet(this.url(this.region, `/lol/match/v5/matches/${matchId}`));
   }

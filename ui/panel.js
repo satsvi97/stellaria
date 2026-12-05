@@ -579,6 +579,7 @@ async function loadMatches() {
     renderPool(res.stats);
     renderMiniSession(res.session, res.ok, res.stats);
     renderOverview(lastMatches);
+    loadPostGame();
   } finally {
     matchesLoading = false;
   }
@@ -1204,3 +1205,43 @@ document.addEventListener('click', (e) => {
   chatBubble(question, 'user');
   sendChat(true);
 });
+
+// ——— разбор последней игры
+async function loadPostGame() {
+  const box = $('postGame');
+  if (!box) return;
+  box.innerHTML = '<div class="muted">Собираю таймлайн…</div>';
+  const res = await ipcRenderer.invoke('postgame:get');
+  if (!res.ok) {
+    box.innerHTML = '<div class="muted">' + res.error + '</div>';
+    return;
+  }
+  const p = res.post;
+  const cp = (m) => p.checkpoints[m] ? `${p.checkpoints[m].cs} CS · ${(p.checkpoints[m].gold / 1000).toFixed(1)}k золота` : '—';
+  const deaths = p.deaths.length
+    ? p.deaths.map((d) => d.minute + '′').join(', ')
+    : 'ни одной';
+
+  box.innerHTML = `
+    <div class="row" style="gap:18px; margin-bottom:12px">
+      <div class="metric"><div class="metric-value">${p.win ? 'победа' : 'поражение'}</div><div class="muted small">${p.durationMin} мин</div></div>
+      <div class="metric"><div class="metric-value">${p.kda.kills}/${p.kda.deaths}/${p.kda.assists}</div><div class="muted small">KDA</div></div>
+      <div class="metric"><div class="metric-value">${cp(10)}</div><div class="muted small">к 10-й минуте</div></div>
+      <div class="metric"><div class="metric-value">${cp(15)}</div><div class="muted small">к 15-й</div></div>
+    </div>
+    <div class="muted small" style="margin-bottom:10px">Смерти по минутам: ${deaths}</div>
+    ${p.findings.map((f) => `<div class="finding ${f.tone}"><div class="small">${f.text}</div></div>`).join('')}
+    <button id="askAboutGame" style="margin-top:10px">Спросить Селену про эту игру</button>
+  `;
+
+  const btn = document.getElementById('askAboutGame');
+  if (btn) {
+    btn.onclick = () => {
+      openChat();
+      const q = 'Разбери мою последнюю игру подробнее: где я потеряла темп и что исправить в следующей.';
+      chatHistory.push({ role: 'user', content: q });
+      chatBubble(q, 'user');
+      sendChat(true);
+    };
+  }
+}

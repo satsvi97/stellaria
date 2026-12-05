@@ -20,6 +20,7 @@ const { aramStats } = require('./src/aram');
 const { myBuilds } = require('./src/mybuilds');
 const { itemStats } = require('./src/itemstats');
 const { groupByTier } = require('./src/tierlist');
+const { analyzePostGame } = require('./src/postgame');
 const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 
 let jungleRoute = () => null;
@@ -560,8 +561,34 @@ async function buildCoachContext() {
     findings: review.findings.map((f) => f.title + ': ' + f.text),
     pool: pool.map((r) => r.role + ': ' + r.champions.slice(0, 5).map((c) => c.championId + ' (' + c.games + ' игр, ' + c.winrate + '%)').join(', ')),
     recent,
+    lastGame: await getPostGame().then((r) => (r.ok ? r.post : null)).catch(() => null),
   };
 }
+
+async function getPostGame() {
+  if (!riot || !state.summoner) return { ok: false, error: 'Нужен ключ Riot API — разбор строится по таймлайну матча.' };
+  const puuid = await ensureRiotPuuid();
+  const ids = await riot.matchIds(puuid, 1);
+  if (!ids || !ids.length) return { ok: false, error: 'Матчей пока нет.' };
+  const id = ids[0];
+  const cached = matchCache.get('post:' + id);
+  if (cached) return { ok: true, post: cached };
+
+  const [match, timeline] = await Promise.all([riot.matchById(id), riot.timelineById(id)]);
+  const post = analyzePostGame(match, timeline, puuid);
+  if (!post) return { ok: false, error: 'Не удалось разобрать матч.' };
+  matchCache.set('post:' + id, post);
+  matchCache.save();
+  return { ok: true, post };
+}
+
+ipcMain.handle('postgame:get', async () => {
+  try {
+    return await getPostGame();
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
 
 ipcMain.handle('ai:models', async () => {
   if (!appConfig.aiBaseUrl) return { ok: false, error: 'Не указан адрес API.' };
