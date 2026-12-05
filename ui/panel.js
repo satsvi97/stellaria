@@ -514,6 +514,7 @@ function matchRow(m) {
     <div class="match-kda"><b>${m.kills}/${m.deaths}/${m.assists}</b><div class="muted">KDA</div></div>
     <div class="match-cs"><b>${m.cs}</b><div class="muted">CS · ${m.csPerMin}/мин</div></div>
     <div class="match-vision"><b>${m.vision}</b><div class="muted">обзор</div></div>
+    <button class="ask-game" title="Спросить про эту игру" data-game="${m.gameId}">✦</button>
   `;
   return row;
 }
@@ -1119,7 +1120,8 @@ const chatHistory = [];
 function chatBubble(text, kind) {
   const div = document.createElement('div');
   div.className = 'msg ' + kind;
-  div.textContent = text;
+  if (kind === 'ai' && typeof renderMarkdown === 'function') div.innerHTML = renderMarkdown(text);
+  else div.textContent = text;
   $('chatLog').appendChild(div);
   $('chatLog').scrollTop = $('chatLog').scrollHeight;
   return div;
@@ -1162,6 +1164,23 @@ async function sendChat(fromPick) {
   chatHistory.push({ role: 'assistant', content: res.text });
   chatBubble(res.text, 'ai');
 }
+
+$('chatEmoji').onclick = () => {
+  const emojis = ['✦', '🌸', '😊', '😅', '🔥', '💀', '👀', '🎯', '🩷', '🌙'];
+  const box = document.createElement('div');
+  box.className = 'emoji-pop';
+  box.innerHTML = emojis.map((e) => `<button type="button">${e}</button>`).join('');
+  box.onclick = (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    const input = $('chatInput');
+    input.value += b.textContent;
+    box.remove();
+    input.focus();
+  };
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 6000);
+};
 
 $('chatSend').onclick = sendChat;
 $('chatInput').addEventListener('keydown', (e) => {
@@ -1219,6 +1238,7 @@ async function loadPostGame() {
     return;
   }
   const p = res.post;
+  if (res.pending) setTimeout(() => loadPostGame(), 60000);
   const pendingNote = res.pending
     ? '<div class="muted small" style="margin-bottom:10px">Последняя игра ещё не проиндексирована Riot API — показываю предыдущий матч. Обнови через пару минут.</div>'
     : '';
@@ -1251,3 +1271,40 @@ async function loadPostGame() {
     };
   }
 }
+
+// ——— «спросить про эту игру» из списка матчей
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest && e.target.closest('.ask-game');
+  if (!btn) return;
+  e.stopPropagation();
+  const gameId = Number(btn.dataset.game);
+  const m = (lastMatches || []).find((x) => x.gameId === gameId);
+  if (!m) return;
+
+  const champ = championName(m.championId);
+  const base = [
+    'Разбери мою игру: ' + (m.win ? 'победа' : 'поражение') + ' на ' + champ + '.',
+    'Длительность ' + Math.round(m.durationSec / 60) + ' мин, KDA ' + m.kills + '/' + m.deaths + '/' + m.assists +
+      ', CS ' + m.cs + ' (' + m.csPerMin + '/мин), обзор ' + m.vision + '.',
+  ];
+
+  btn.disabled = true;
+  try {
+    const pg = await ipcRenderer.invoke('postgame:match', gameId).catch(() => null);
+    if (pg && pg.ok && pg.post) {
+      const p = pg.post;
+      const cp = (mm) => p.checkpoints[mm] ? (p.checkpoints[mm].cs + ' CS, ' + (p.checkpoints[mm].gold / 1000).toFixed(1) + 'k золота к ' + mm + '-й') : '';
+      base.push([cp(10), cp(15), cp(20)].filter(Boolean).join('; ') + '.');
+      if (p.deaths.length) base.push('Смерти по минутам: ' + p.deaths.map((d) => d.minute + '′').join(', ') + '.');
+      if (p.findings.length) base.push('Что видно: ' + p.findings.map((f) => f.text).join(' '));
+    }
+  } finally {
+    btn.disabled = false;
+  }
+
+  const question = base.filter(Boolean).join(' ');
+  openChat();
+  chatHistory.push({ role: 'user', content: question });
+  chatBubble(question, 'user');
+  sendChat(true);
+});

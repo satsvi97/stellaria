@@ -619,6 +619,24 @@ async function getPostGame() {
   return { ok: false, error: 'Не удалось разобрать последний матч — Riot ещё не отдал таймлайн.' };
 }
 
+ipcMain.handle('postgame:match', async (_e, gameId) => {
+  if (!riot || !state.summoner || !gameId) return { ok: false, error: 'нет данных' };
+  const puuid = await ensureRiotPuuid();
+  const id = (riot.platform || 'ru').toUpperCase() + '_' + gameId;
+  const cached = postCache.get(id);
+  if (cached) return { ok: true, post: cached };
+  try {
+    const [match, timeline] = await Promise.all([riot.matchById(id), riot.timelineById(id)]);
+    const post = analyzePostGame(match, timeline, puuid);
+    if (!post) return { ok: false, error: 'не разобрался' };
+    postCache.set(id, post);
+    postCache.save();
+    return { ok: true, post };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
 ipcMain.handle('postgame:get', async () => {
   try {
     return await getPostGame();
