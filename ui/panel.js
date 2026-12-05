@@ -10,6 +10,7 @@ const ROLES = [
 
 const state = { catalog: { patch: null, champions: [], runeTrees: [], items: {} }, pick: { alias: null, role: 'middle' } };
 let currentBuild = null;
+let lastState = null;
 
 const $ = (id) => document.getElementById(id);
 const perkBase = 'https://ddragon.leagueoflegends.com/cdn/img/';
@@ -367,6 +368,7 @@ $('btnItems').onclick = async () => {
 
 // Лобби говорит за игрока: позиция и выбранный чемпион подтягиваются из клиента сами.
 function syncFromClient(s) {
+  if (!s) return;
   const cs = s.champSelect || {};
   if (!cs.active) return;
   let changed = false;
@@ -380,6 +382,7 @@ function syncFromClient(s) {
       state.pick.alias = champ.alias;
       $('champSearch').value = champ.name;
       changed = true;
+      if (typeof showToast === 'function') showToast('Пик: ' + champ.name + ' — загружаю билд', 'good');
     }
   }
   if (changed) {
@@ -395,6 +398,7 @@ ipcRenderer.on('catalog', (_e, catalog) => {
 });
 
 ipcRenderer.on('state', (_e, s) => {
+  lastState = s;
   renderStatus(s);
   renderChampSelect(s);
   syncFromClient(s);
@@ -1514,3 +1518,18 @@ ipcRenderer.on('state', (_e, s) => {
     showToast(s.importNotice, /не сработал|Не смогла/.test(s.importNotice) ? 'bad' : 'good');
   }
 });
+
+
+// после догрузки каталога — синк пика, если он ждал именно каталога
+(function syncAfterCatalog() {
+  const original = renderCatalog;
+  let tries = 0;
+  const tick = () => {
+    if (state.catalog && state.catalog.champions && state.catalog.champions.length && lastState) {
+      syncFromClient(lastState);
+      return;
+    }
+    if (++tries < 40) setTimeout(tick, 500);
+  };
+  tick();
+})();

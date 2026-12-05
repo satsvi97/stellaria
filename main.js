@@ -213,13 +213,22 @@ async function poll() {
       state.summoner = null;
     }
 
-    if (state.clientConnected) {
-      try {
-        state.champSelect = parseSession(await lcu.get('/lol-champ-select/v1/session'));
-      } catch {
-        state.champSelect = { active: false, enemies: [], myRole: null, banned: [] };
+    try {
+      const session = await lcu.get('/lol-champ-select/v1/session');
+      state.champSelect = parseSession(session);
+      if (state.champSelect.active) {
+        const tag = state.champSelect.myChampionId + '|' + state.champSelect.myRole;
+        if (tag !== state.__lastPickTag) {
+          state.__lastPickTag = tag;
+          console.log('[champ-select] пик:', state.champSelect.myChampionId, 'роль:', state.champSelect.myRole);
+        }
       }
-    } else {
+      state.clientConnected = true;
+    } catch (err) {
+      // 404 «No active delegate» — просто нет пика, а не ошибка клиента
+      if (!/404|No active delegate/.test(err.message)) {
+        console.error('[champ-select]', err.message);
+      }
       state.champSelect = { active: false, enemies: [], myRole: null, banned: [] };
     }
 

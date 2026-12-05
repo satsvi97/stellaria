@@ -14,10 +14,16 @@ function parseSession(session) {
   const cell = Number.isInteger(s.localPlayerCellId) ? s.localPlayerCellId : -1;
   const me = myTeam[cell] || myTeam.find((t) => t && t.assignedPosition) || {};
 
+  // В слепом пике и ARAM чемпион сначала появляется как «намерение», а не как выбор.
+  const intents = (Array.isArray(s.actions) ? s.actions : [])
+    .flat()
+    .filter((a) => a && a.actorCellId === cell && a.championId)
+    .map((a) => a.championId);
+
   return {
     active: Boolean(session && (myTeam.length || theirTeam.length)),
     myRole: POSITIONS[me.assignedPosition] || null,
-    myChampionId: me.championId || 0,
+    myChampionId: me.championId || me.championPickIntent || intents[intents.length - 1] || 0,
     enemies: theirTeam.filter((t) => t && t.championId).map((t) => t.championId),
     banned: (Array.isArray(s.actions) ? s.actions : [])
       .flat()
