@@ -1533,3 +1533,23 @@ ipcRenderer.on('state', (_e, s) => {
   };
   tick();
 })();
+
+
+// ——— локализация
+(function initI18n() {
+  if (typeof applyI18n !== 'function') return;
+  applyI18n();
+  const sel = document.getElementById('setLang');
+  if (!sel) return;
+  sel.innerHTML = Object.entries(LANG_NAMES)
+    .map(([code, name]) => '<option value="' + code + '">' + name + '</option>')
+    .join('');
+  sel.value = currentLang();
+  sel.onchange = async () => {
+    localStorage.setItem('lang', sel.value);
+    await ipcRenderer.invoke('config:set', { lang: sel.value }).catch(() => null);
+    location.reload();
+  };
+  // сообщаем язык в main, чтобы ассистент отвечал на нём же
+  ipcRenderer.invoke('config:set', { lang: currentLang() }).catch(() => null);
+})();

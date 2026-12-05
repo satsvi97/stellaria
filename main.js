@@ -745,7 +745,8 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
   try {
     const ctx = await buildCoachContext();
     const system = [
-      'Ты — Селена, персональный тренер по League of Legends. Отвечай кратко, по делу, на русском.',
+      'Ты — Селена, персональный тренер по League of Legends. Отвечай кратко, по делу.',
+      'Язык ответа: ' + ({ ru: 'русский', en: 'English', uk: 'українська', sv: 'svenska' }[appConfig.lang] || 'русский') + '.',
       'Опирайся только на приведённые данные игрока, не выдумывай цифры.',
       'Если данных не хватает — скажи прямо.',
       'Если просят разобрать игру, отвечай строго по структуре: «Итог» (1–2 строки), «Где потеряла темп» (2–3 пункта с цифрами), «Ошибки» (2–3 пункта), «Что делать в следующей игре» (2–3 конкретных шага). Никаких общих фраз вроде «играй аккуратнее» — только то, что видно из данных.',
@@ -797,6 +798,7 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (typeof patch.aiModel === 'string') appConfig.aiModel = patch.aiModel.trim();
   if (typeof patch.animations === 'boolean') appConfig.animations = patch.animations;
   if (typeof patch.theme === 'string') appConfig.theme = patch.theme;
+  if (typeof patch.lang === 'string') appConfig.lang = patch.lang;
   if (typeof patch.overlayEnabled === 'boolean') {
     appConfig.overlayEnabled = patch.overlayEnabled;
     if (!patch.overlayEnabled && ingameWin) ingameWin.hide();

@@ -21,14 +21,14 @@
 
     <main>
       <nav class="tabs">
-        <button id="tabBuild" class="active">Билд</button>
-        <button id="tabMatches">Мои матчи</button>
-        <button id="tabPool">Пул</button>
-        <button id="tabRanks">Ранги</button>
-        <button id="tabReview">Ревью</button>
-        <button id="tabAram">ARAM</button>
-        <button id="tabTft">TFT</button>
-        <button id="tabTier">Тиры</button>
+        <button id="tabBuild" class="active" data-i18n="nav_build">Билд</button>
+        <button id="tabMatches" data-i18n="nav_matches">Мои матчи</button>
+        <button id="tabPool" data-i18n="nav_pool">Пул</button>
+        <button id="tabRanks" data-i18n="nav_ranks">Ранги</button>
+        <button id="tabReview" data-i18n="nav_review">Ревью</button>
+        <button id="tabAram" data-i18n="nav_aram">ARAM</button>
+        <button id="tabTft" data-i18n="nav_tft">TFT</button>
+        <button id="tabTier" data-i18n="nav_tiers">Тиры</button>
       </nav>
 
       <div id="viewBuild" class="layout">
@@ -49,8 +49,8 @@
           <div class="divider"><span>✦</span></div>
 
           <section class="card pick">
-            <h2>Кем играешь</h2>
-            <input id="champSearch" list="champions" placeholder="Начни вводить имя" />
+            <h2 data-i18n="title_who">Кем играешь</h2>
+            <input id="champSearch" list="champions" data-i18n-ph="placeholder_champ" placeholder="Начни вводить имя" />
             <datalist id="champions"></datalist>
             <div class="row roles" id="roles"></div>
             <div class="chip" id="chipInfo">Патч — · позиция не выбрана</div>
@@ -58,7 +58,7 @@
           </section>
 
           <section class="card hidden" id="miniSession">
-            <h2>Сессия</h2>
+            <h2 data-i18n="title_session">Сессия</h2>
             <div id="miniSessionBody" class="mini"></div>
           </section>
 
@@ -79,8 +79,8 @@
                 <div id="buildMeta" class="muted"></div>
               </div>
               <div class="build-actions">
-                <button id="btnRunes" class="primary">Вставить руны</button>
-                <button id="btnItems">Собрать в магазин</button>
+                <button id="btnRunes" class="primary" data-i18n="btn_runes">Вставить руны</button>
+                <button id="btnItems" data-i18n="btn_items">Собрать в магазин</button>
               </div>
             </div>
 
@@ -121,7 +121,7 @@
           </section>
 
           <section class="card" id="overview">
-            <h2>Последние матчи</h2>
+            <h2 data-i18n="title_last_matches">Последние матчи</h2>
             <div id="overviewList"></div>
             <div class="muted small" id="overviewHint">Выбери чемпиона слева — покажу билд. А пока вот твои последние игры.</div>
           </section>
@@ -130,7 +130,7 @@
 
       <div id="viewMatches" class="hidden">
         <section class="card" id="postGameCard">
-          <h2>Разбор последней игры</h2>
+          <h2 data-i18n="post_title">Разбор последней игры</h2>
           <div id="postGame"></div>
         </section>
 
@@ -202,7 +202,11 @@
 
         <div class="set-section">Интерфейс</div>
         <label class="field">
-          <span>Тема</span>
+          <span data-i18n="set_lang">Язык</span>
+          <select id="setLang"></select>
+        </label>
+        <label class="field">
+          <span data-i18n="set_theme">Тема</span>
           <select id="setTheme"><option value="">Stellaria (по умолчанию)</option></select>
         </label>
         <label class="field">
@@ -283,20 +287,21 @@
       <div class="chat-head">
         <img class="chat-avatar" src="../assets/mascot-256.png" alt="">
         <div>
-          <div class="chat-title">Селена</div>
-          <div class="muted small" id="chatSub">ассистент по твоей игре</div>
+          <div class="chat-title" data-i18n="chat_title">Селена</div>
+          <div class="muted small" id="chatSub" data-i18n="chat_sub">ассистент по твоей игре</div>
         </div>
         <button id="chatClose" class="icon-btn" title="Закрыть">✕</button>
       </div>
       <div id="chatLog" class="chat-log"></div>
       <div id="chatQuick" class="chat-quick"></div>
       <div class="chat-input-row">
-        <input id="chatInput" placeholder="Например: почему я проигрываю на миду?" />
+        <input id="chatInput" data-i18n-ph="placeholder_chat" placeholder="Например: почему я проигрываю на миду?" />
         <button id="chatEmoji" class="icon-btn" title="Эмодзи">☺</button>
         <button id="chatSend" class="primary">→</button>
       </div>
     </aside>
 
+    <script src="i18n.js"></script>
     <script src="markdown.js"></script>
     <script src="panel.js"></script>
   </body>
