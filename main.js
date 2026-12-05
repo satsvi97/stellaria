@@ -132,8 +132,15 @@ function send(channel, payload) {
   if (ingameWin && !ingameWin.isDestroyed()) ingameWin.webContents.send(channel, payload);
 }
 
+function holdOnTop() {
+  if (!ingameWin || ingameWin.isDestroyed()) return;
+  ingameWin.setAlwaysOnTop(true, 'screen-saver', 1);
+  ingameWin.setVisibleOnAllWorkspaces(true);
+}
+
 function syncIngameWindow(ingame) {
   if (!ingameWin) return;
+  holdOnTop();
   if (ingameManual !== null) {
     const want = ingameManual;
     if (want && !ingameWin.isVisible()) ingameWin.showInactive();
@@ -284,8 +291,8 @@ function createIngameWindow() {
   ingameWin = new BrowserWindow({
     width: 320,
     height: 420,
-    x: 20,
-    y: 120,
+    x: (appConfig.ingameBounds && appConfig.ingameBounds.x) || 20,
+    y: (appConfig.ingameBounds && appConfig.ingameBounds.y) || 120,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -300,6 +307,23 @@ function createIngameWindow() {
   ingameWin.loadFile(path.join(__dirname, 'ui', 'ingame.html'));
   logRendererErrors(ingameWin, 'ingame');
   ingameWin.on('closed', () => (ingameWin = null));
+}
+
+let movableTimer = null;
+function makeIngameMovable() {
+  if (!ingameWin) return;
+  ingameWin.setIgnoreMouseEvents(false);
+  ingameWin.setFocusable(true);
+  ingameWin.showInactive();
+  clearTimeout(movableTimer);
+  movableTimer = setTimeout(() => {
+    if (!ingameWin || ingameWin.isDestroyed()) return;
+    ingameWin.setIgnoreMouseEvents(true);
+    ingameWin.setFocusable(false);
+    const b = ingameWin.getBounds();
+    appConfig.ingameBounds = b;
+    saveConfig();
+  }, 15000);
 }
 
 function toggleIngame() {
@@ -320,6 +344,7 @@ function createTray() {
       Menu.buildFromTemplate([
         { label: 'Показать Stellaria', click: () => (panel ? panel.show() : createPanel()) },
         { label: 'Окно в игре', click: toggleIngame },
+        { label: 'Двигать окно в игре (15 сек)', click: makeIngameMovable },
         { type: 'separator' },
         {
           label: 'Запускать с Windows',
@@ -715,6 +740,9 @@ app.whenReady().then(async () => {
   await loadCatalog();
   poll();
   setInterval(poll, 1000);
+  setInterval(() => {
+    if (ingameWin && ingameWin.isVisible()) holdOnTop();
+  }, 3000);
 });
 
 app.on('window-all-closed', () => {

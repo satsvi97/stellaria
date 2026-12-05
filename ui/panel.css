@@ -498,9 +498,12 @@ body.no-motion #connDot::after { transition: none; }
 ::-webkit-scrollbar-corner { background: transparent; }
 
 .signature {
-  text-align: center; font-size: 11px; color: rgba(232, 195, 150, 0.5);
-  letter-spacing: 0.12em; padding: 2px 0 14px;
+  position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%);
+  z-index: 30; pointer-events: none;
+  font-size: 11px; color: rgba(232, 195, 150, 0.5);
+  letter-spacing: 0.12em;
 }
+main { padding-bottom: 42px; }
 .signature span { color: var(--pink); font-size: 9px; margin-left: 4px; }
 
 /* декоративные сияния */
