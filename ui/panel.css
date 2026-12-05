@@ -607,3 +607,12 @@ body.no-motion .chat-panel { transition: none; }
   filter: drop-shadow(0 16px 32px rgba(255, 123, 198, 0.55));
 }
 body.no-motion .chat-fab img { transition: none; }
+
+
+/* маскот: меньше и выше */
+.chat-fab { width: 132px; right: 18px; bottom: 26px; }
+.chat-fab:hover img { transform: scaleX(-1) translateY(-4px) scale(1.02); }
+
+/* кликабельные предметы и руны */
+[data-pick] { cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; }
+[data-pick]:hover { transform: translateY(-2px); box-shadow: 0 0 0 2px rgba(92, 225, 230, 0.55); }

@@ -219,6 +219,8 @@ async function renderBuild(build) {
     img.className = 'icon round' + (perk ? '' : ' shard');
     img.src = perkBase + (perk ? perk.icon : shard.icon);
     img.title = perk ? perk.name : shard.name;
+    img.dataset.pick = (perk ? 'rune:' : 'shard:') + id;
+    img.dataset.name = perk ? perk.name : shard.name;
     runes.appendChild(img);
   }
 
@@ -242,6 +244,8 @@ async function renderBuild(build) {
       img.className = 'icon small';
       img.src = itemIcon(id);
       img.title = (state.catalog.items[String(id)] || {}).name || id;
+      img.dataset.pick = 'item:' + id;
+      img.dataset.name = (state.catalog.items[String(id)] || {}).name || ('предмет ' + id);
       row.appendChild(img);
     }
     div.appendChild(row);
@@ -1006,6 +1010,7 @@ async function openSettings() {
   sel.value = cfg.theme || '';
   sel.dataset.colors = JSON.stringify(Object.fromEntries(themes.map((th) => [th.file, th.colors])));
   $('setAutoRunes').checked = cfg.autoRunes;
+  $('setPickMod').value = pickModifier;
   $('setAutoItems').checked = cfg.autoItems;
   $('setAutoIngame').checked = cfg.autoIngame;
   $('settingsHint').textContent = '';
@@ -1067,6 +1072,8 @@ $('settingsSave').onclick = async () => {
     aiBaseUrl: $('setAiUrl').value,
     aiModel: $('setAiModel').value,
   };
+  pickModifier = $('setPickMod').value;
+  localStorage.setItem('pickModifier', pickModifier);
   if ($('setRiotKey').value.trim()) patch.riotApiKey = $('setRiotKey').value.trim();
   if ($('setAiKey').value.trim()) patch.aiApiKey = $('setAiKey').value.trim();
 
@@ -1121,13 +1128,15 @@ function openChat() {
 $('chatFab').onclick = () => $('chatPanel').classList.contains('open') ? $('chatPanel').classList.remove('open') : openChat();
 $('chatClose').onclick = () => $('chatPanel').classList.remove('open');
 
-async function sendChat() {
-  const input = $('chatInput');
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = '';
-  chatHistory.push({ role: 'user', content: text });
-  chatBubble(text, 'user');
+async function sendChat(fromPick) {
+  if (!fromPick) {
+    const input = $('chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    chatHistory.push({ role: 'user', content: text });
+    chatBubble(text, 'user');
+  }
 
   const wait = chatBubble('думаю…', 'sys');
   $('chatSend').disabled = true;
@@ -1152,4 +1161,41 @@ $('chatInput').addEventListener('keydown', (e) => {
     e.preventDefault();
     sendChat();
   }
+});
+
+// ——— Ctrl+ЛКМ по предмету/руне → вопрос Селене
+let pickModifier = localStorage.getItem('pickModifier') || 'Control';
+
+function pickQuestion(kind, name, id) {
+  if (kind === 'item') {
+    const item = state.catalog.items[String(id)] || {};
+    const desc = String(item.description || item.plaintext || '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 400);
+    return 'Предмет «' + name + '».' + (desc ? ' Описание: ' + desc : '') +
+      ' Расскажи, кому и когда он нужен и стоит ли мне его брать.';
+  }
+  const map = {
+    rune: 'Руна «' + name + '»: когда её берут и почему.',
+    shard: 'Осколок «' + name + '»: когда его стоит ставить.',
+  };
+  return map[kind] || ('Расскажи про «' + name + '».');
+}
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest && e.target.closest('[data-pick]');
+  if (!el) return;
+  const keyName = pickModifier === 'Control' ? 'ctrlKey' : pickModifier === 'Shift' ? 'shiftKey' : 'altKey';
+  if (!e[keyName]) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const [kind, id] = el.dataset.pick.split(':');
+  const name = el.dataset.name || el.title || 'этот предмет';
+  const question = pickQuestion(kind, name, id);
+  openChat();
+  chatHistory.push({ role: 'user', content: question });
+  chatBubble(question, 'user');
+  sendChat(true);
 });
