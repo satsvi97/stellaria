@@ -1000,6 +1000,10 @@ async function openSettings() {
   $('setAiUrl').value = cfg.aiBaseUrl || '';
   $('setAiModel').value = cfg.aiModel || '';
   $('setStatsSource').value = 'lolalytics';
+  $('setOverlayEnabled').checked = cfg.overlayEnabled;
+  const ov = (on) => { $('setOverlayTimers').disabled = !on; $('setOverlayStats').disabled = !on; };
+  ov(cfg.overlayEnabled);
+  $('setOverlayEnabled').onchange = () => ov($('setOverlayEnabled').checked);
   $('setOverlayTimers').checked = cfg.overlayTimers;
   $('setOverlayStats').checked = cfg.overlayStats;
 
@@ -1066,6 +1070,7 @@ $('settingsSave').onclick = async () => {
     autoRunes: $('setAutoRunes').checked,
     autoItems: $('setAutoItems').checked,
     autoIngame: $('setAutoIngame').checked,
+    overlayEnabled: $('setOverlayEnabled').checked,
     overlayTimers: $('setOverlayTimers').checked,
     overlayStats: $('setOverlayStats').checked,
     theme: $('setTheme').value,

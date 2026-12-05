@@ -141,6 +141,10 @@ function holdOnTop() {
 
 function syncIngameWindow(ingame) {
   if (!ingameWin) return;
+  if (appConfig.overlayEnabled !== true) {
+    if (ingameWin.isVisible()) ingameWin.hide();
+    return;
+  }
   holdOnTop();
   if (ingameManual !== null) {
     const want = ingameManual;
@@ -330,7 +334,7 @@ function makeIngameMovable() {
 }
 
 function toggleIngame() {
-  if (!ingameWin) return;
+  if (!ingameWin || appConfig.overlayEnabled !== true) return;
   // Ручное переключение не должно перебиваться опросом — до конца текущего матча/паузы.
   ingameManual = !ingameWin.isVisible();
   if (ingameManual) ingameWin.showInactive();
@@ -631,6 +635,7 @@ ipcMain.handle('themes:list', () => {
 
 ipcMain.handle('config:get', () => ({
   theme: appConfig.theme || '',
+  overlayEnabled: appConfig.overlayEnabled === true,
   overlayTimers: appConfig.overlayTimers !== false,
   overlayStats: appConfig.overlayStats !== false,
   autoRunes: appConfig.autoRunes !== false,
@@ -655,6 +660,10 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (typeof patch.aiModel === 'string') appConfig.aiModel = patch.aiModel.trim();
   if (typeof patch.animations === 'boolean') appConfig.animations = patch.animations;
   if (typeof patch.theme === 'string') appConfig.theme = patch.theme;
+  if (typeof patch.overlayEnabled === 'boolean') {
+    appConfig.overlayEnabled = patch.overlayEnabled;
+    if (!patch.overlayEnabled && ingameWin) ingameWin.hide();
+  }
   if (typeof patch.overlayTimers === 'boolean') appConfig.overlayTimers = patch.overlayTimers;
   if (typeof patch.overlayStats === 'boolean') appConfig.overlayStats = patch.overlayStats;
   if (typeof patch.autoRunes === 'boolean') appConfig.autoRunes = patch.autoRunes;
