@@ -1219,12 +1219,16 @@ async function loadPostGame() {
     return;
   }
   const p = res.post;
+  const pendingNote = res.pending
+    ? '<div class="muted small" style="margin-bottom:10px">Последняя игра ещё не проиндексирована Riot API — показываю предыдущий матч. Обнови через пару минут.</div>'
+    : '';
   const cp = (m) => p.checkpoints[m] ? `${p.checkpoints[m].cs} CS · ${(p.checkpoints[m].gold / 1000).toFixed(1)}k золота` : '—';
   const deaths = p.deaths.length
     ? p.deaths.map((d) => d.minute + '′').join(', ')
     : 'ни одной';
 
   box.innerHTML = `
+    ${pendingNote}
     <div class="row" style="gap:18px; margin-bottom:12px">
       <div class="metric"><div class="metric-value">${p.win ? 'победа' : 'поражение'}</div><div class="muted small">${p.durationMin} мин</div></div>
       <div class="metric"><div class="metric-value">${p.kda.kills}/${p.kda.deaths}/${p.kda.assists}</div><div class="muted small">KDA</div></div>

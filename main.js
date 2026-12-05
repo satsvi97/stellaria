@@ -610,7 +610,8 @@ async function getPostGame() {
       if (!post) continue;
       postCache.set(id, post);
       postCache.save();
-      return { ok: true, post };
+      const newestId = candidates[0];
+      return { ok: true, post, pending: id !== newestId, newestId, shownId: id };
     } catch {
       // матч ещё не доступен — пробуем следующий
     }
