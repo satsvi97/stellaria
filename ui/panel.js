@@ -444,6 +444,30 @@ $('tabTier').onclick = () => showTab('tier');
 $('profileLink').onclick = () => ipcRenderer.invoke('open:profile');
 
 // ——— мои матчи
+const QUEUE_NAME = {
+  400: 'Обычная',
+  420: 'Ранкед соло',
+  430: 'Обычная (слепой)',
+  440: 'Ранкед гибкая',
+  450: 'ARAM',
+  700: 'Clash',
+  720: 'ARAM Clash',
+  900: 'URF',
+  1020: 'Один на один',
+  1090: 'TFT',
+  1100: 'TFT ранкед',
+  1700: 'Арена',
+  1750: 'Арена',
+  1900: 'URF',
+  2400: 'ARAM Mayhem',
+  3140: 'Своя игра',
+  4310: 'Своя игра',
+};
+
+function queueName(id) {
+  return QUEUE_NAME[id] || (id ? 'режим ' + id : 'режим');
+}
+
 function timeAgo(ts) {
   const diff = Date.now() - ts;
   const h = Math.round(diff / 3600e3);
@@ -508,7 +532,7 @@ function matchRow(m) {
       ${alias ? `<img class="icon small" src="${champIcon(alias)}" alt="">` : ''}
       <div>
         <div class="match-result">${m.win ? 'Победа' : 'Поражение'}</div>
-        <div class="muted">${championName(m.championId)} · ${mmss(m.durationSec)} · ${timeAgo(m.createdAt)}</div>
+        <div class="muted">${championName(m.championId)} · ${queueName(m.queueId)} · ${mmss(m.durationSec)} · ${timeAgo(m.createdAt)}</div>
       </div>
     </div>
     <div class="match-kda"><b>${m.kills}/${m.deaths}/${m.assists}</b><div class="muted">KDA</div></div>
@@ -1250,7 +1274,7 @@ async function loadPostGame() {
   box.innerHTML = `
     ${pendingNote}
     <div class="row" style="gap:18px; margin-bottom:12px">
-      <div class="metric"><div class="metric-value">${p.win ? 'победа' : 'поражение'}</div><div class="muted small">${p.durationMin} мин</div></div>
+      <div class="metric"><div class="metric-value">${p.win ? 'победа' : 'поражение'}</div><div class="muted small">${queueName(p.queueId)} · ${p.durationMin} мин</div></div>
       <div class="metric"><div class="metric-value">${p.kda.kills}/${p.kda.deaths}/${p.kda.assists}</div><div class="muted small">KDA</div></div>
       <div class="metric"><div class="metric-value">${cp(10)}</div><div class="muted small">к 10-й минуте</div></div>
       <div class="metric"><div class="metric-value">${cp(15)}</div><div class="muted small">к 15-й</div></div>
@@ -1283,7 +1307,7 @@ document.addEventListener('click', async (e) => {
 
   const champ = championName(m.championId);
   const base = [
-    'Разбери мою игру: ' + (m.win ? 'победа' : 'поражение') + ' на ' + champ + '.',
+    'Разбери мою игру: ' + (m.win ? 'победа' : 'поражение') + ' на ' + champ + ', режим — ' + queueName(m.queueId) + '.',
     'Длительность ' + Math.round(m.durationSec / 60) + ' мин, KDA ' + m.kills + '/' + m.deaths + '/' + m.assists +
       ', CS ' + m.cs + ' (' + m.csPerMin + '/мин), обзор ' + m.vision + '.',
   ];
@@ -1308,3 +1332,34 @@ document.addEventListener('click', async (e) => {
   chatBubble(question, 'user');
   sendChat(true);
 });
+
+// ——— ширина окна чата
+const CHAT_MIN = 320;
+const CHAT_MAX = 720;
+let chatWidth = Number(localStorage.getItem('chatWidth')) || 400;
+$('chatPanel').style.width = chatWidth + 'px';
+
+(function makeChatResizable() {
+  const handle = $('chatResize');
+  if (!handle) return;
+  let startX = 0;
+  let startWidth = 0;
+
+  const onMove = (e) => {
+    const next = Math.min(CHAT_MAX, Math.max(CHAT_MIN, startWidth + (startX - e.clientX)));
+    chatWidth = next;
+    $('chatPanel').style.width = next + 'px';
+  };
+  const onUp = () => {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    localStorage.setItem('chatWidth', String(chatWidth));
+  };
+  handle.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    startX = e.clientX;
+    startWidth = chatWidth;
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+})();
