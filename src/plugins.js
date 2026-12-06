@@ -178,16 +178,12 @@ function resolvePluginRoot(files, subdir) {
 
 // Файлы папки плагина относительно её корня, в POSIX-виде.
 // Симлинки не разыменовываем и не пускаем в список: манифест должен ссылаться только на своё.
+// Ошибку чтения пробрасываем: «не читается» — не то же самое, что «пусто».
 function listFiles(root, prefix = '', depth = 0) {
   const files = [];
   // shortcut: глубже 8 уровней плагинов не бывает, при нужде поднять лимит.
   if (depth > 8) return files;
-  let entries;
-  try {
-    entries = fs.readdirSync(prefix ? path.join(root, prefix) : root, { withFileTypes: true });
-  } catch {
-    return files;
-  }
+  const entries = fs.readdirSync(prefix ? path.join(root, prefix) : root, { withFileTypes: true });
   for (const entry of entries) {
     const rel = prefix ? prefix + '/' + entry.name : entry.name;
     if (entry.isDirectory()) files.push(...listFiles(root, rel, depth + 1));
@@ -197,22 +193,31 @@ function listFiles(root, prefix = '', depth = 0) {
 }
 
 // Обход dir/*/plugin.json. Папка без манифеста — не плагин и в список не попадает.
+// null — «список неизвестен» (папка есть, но не читается); вызывающий не должен трогать конфиг.
 function scanPlugins(dir) {
   let entries;
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return [];
+  } catch (err) {
+    // папки ещё нет — плагинов нет; права, EBUSY, отвалившийся диск — конфиг трогать нельзя
+    return err.code === 'ENOENT' ? [] : null;
   }
 
   const list = [];
   const names = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   for (const name of names) {
     const root = path.join(dir, name);
-    const files = listFiles(root);
+    const item = { id: name, manifest: null, dir: root };
+    let files;
+    try {
+      files = listFiles(root);
+    } catch (err) {
+      item.broken = 'папка не читается: ' + err.message;
+      list.push(item);
+      continue;
+    }
     if (!files.includes('plugin.json')) continue;
 
-    const item = { id: name, manifest: null, dir: root };
     let raw;
     try {
       raw = JSON.parse(fs.readFileSync(path.join(root, 'plugin.json'), 'utf8').replace(/^\uFEFF/, ''));
@@ -232,19 +237,47 @@ function scanPlugins(dir) {
     item.manifest = result.manifest;
     list.push(item);
   }
+  return dedupeIds(list);
+}
+
+// Две папки с одним manifest.id: id остаётся за папкой, названной так же (туда ставит Task 14),
+// иначе — за первой по имени; проигравшая видна как битая под именем своей папки.
+function dedupeIds(list) {
+  const owners = new Map();
+  for (const item of list) {
+    if (item.broken) continue;
+    const prev = owners.get(item.id);
+    if (!prev) {
+      owners.set(item.id, item);
+      continue;
+    }
+    const exact = (x) => path.basename(x.dir) === x.id;
+    const winner = exact(item) && !exact(prev) ? item : prev;
+    const loser = winner === item ? prev : item;
+    loser.broken = `id «${loser.id}» уже занят папкой «${path.basename(winner.dir)}»`;
+    loser.id = path.basename(loser.dir);
+    owners.set(item.id, winner);
+  }
   return list;
 }
 
 function mergePluginConfig(scanned, cfg) {
   const prev = cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : {};
+  // null — список неизвестен (папка не читается): конфиг возвращаем как есть, ничего не теряем
+  if (scanned === null) return { ...prev };
   const merged = {};
   for (const item of Array.isArray(scanned) ? scanned : []) {
     if (!item || typeof item.id !== 'string' || !item.id) continue;
     const old = prev[item.id] && typeof prev[item.id] === 'object' && !Array.isArray(prev[item.id]) ? prev[item.id] : {};
     // Новые включаются, выключенные остаются выключенными; удалённые в scanned нет — они выпадают.
     const entry = { ...old, enabled: old.enabled !== false };
-    if (item.broken) entry.broken = String(item.broken);
-    else delete entry.broken;
+    if (item.broken) {
+      // битая копия не должна затирать живую запись с тем же id
+      if (merged[item.id] && !merged[item.id].broken) continue;
+      entry.broken = String(item.broken);
+    } else {
+      delete entry.broken;
+    }
     merged[item.id] = entry;
   }
   return merged;

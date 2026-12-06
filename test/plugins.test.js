@@ -249,6 +249,59 @@ test('scanPlugins на отсутствующей папке возвращае�
   assert.deepStrictEqual(scanPlugins(path.join(os.tmpdir(), 'stellaria-no-such-plugins-' + Date.now())), []);
 });
 
+test('scanPlugins возвращает null, когда папка есть, но не читается', () => {
+  const dir = tempDir();
+  const file = path.join(dir, 'не-папка');
+  fs.writeFileSync(file, 'x', 'utf8');
+  // файл вместо папки — readdirSync падает не с ENOENT, а с ENOTDIR
+  assert.strictEqual(scanPlugins(file), null);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('scanPlugins помечает нечитаемую папку плагина битой, а не теряет её', () => {
+  const dir = tempDir();
+  put(dir, 'nord/plugin.json', manifest());
+  const real = fs.readdirSync;
+  fs.readdirSync = (target, opts) => {
+    if (path.basename(target) === 'nord') {
+      const err = new Error('EACCES: permission denied');
+      err.code = 'EACCES';
+      throw err;
+    }
+    return real(target, opts);
+  };
+  try {
+    const list = scan(dir);
+    assert.deepStrictEqual(Object.keys(list), ['nord']);
+    assert.match(list.nord.broken, /не читается/);
+    assert.strictEqual(list.nord.manifest, null);
+    assert.strictEqual(list.nord.dir, path.join(dir, 'nord'));
+  } finally {
+    fs.readdirSync = real;
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('scanPlugins отдаёт id папке-тёзке, а копию с тем же id помечает битой', () => {
+  const dir = tempDir();
+  for (const name of ['copy', 'nord']) {
+    put(dir, name + '/plugin.json', manifest());
+    put(dir, name + '/rail/notes.html', '');
+    put(dir, name + '/overlay/camps.html', '');
+  }
+  const list = scan(dir);
+  assert.deepStrictEqual(Object.keys(list).sort(), ['copy', 'nord']);
+  assert.strictEqual(list.nord.broken, undefined);
+  assert.strictEqual(list.nord.manifest.id, 'nord');
+  assert.strictEqual(list.copy.manifest.id, 'nord');
+  assert.match(list.copy.broken, /занят/);
+
+  // и битая копия не затирает живую запись в конфиге
+  const merged = mergePluginConfig([list.copy, list.nord], { nord: { enabled: false, source: 'nord/notes' } });
+  assert.deepStrictEqual(merged.nord, { enabled: false, source: 'nord/notes' });
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('mergePluginConfig добавляет новые, хранит выключенные и выбрасывает удалённые', () => {
   const scanned = [
     { id: 'nord', manifest: { id: 'nord' }, dir: 'C:/p/nord' },
@@ -281,5 +334,5 @@ test('mergePluginConfig мирится с пустым конфигом и му�
   const scanned = [{ id: 'nord', manifest: { id: 'nord' }, dir: 'C:/p/nord' }];
   assert.deepStrictEqual(mergePluginConfig(scanned, null), { nord: { enabled: true } });
   assert.deepStrictEqual(mergePluginConfig(scanned, 'nope'), { nord: { enabled: true } });
-  assert.deepStrictEqual(mergePluginConfig(null, { gone: { enabled: true } }), {});
+  assert.deepStrictEqual(mergePluginConfig(null, { gone: { enabled: true } }), { gone: { enabled: true } });
 });

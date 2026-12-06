@@ -1175,7 +1175,13 @@ app.whenReady().then(async () => {
   // миграция старой раскладки оверлея — один раз, чтобы результат не терялся
   appConfig.overlayLayout = migrateLayout(appConfig);
   // папка плагинов — источник правды о том, что установлено; конфиг лишь хранит enabled
-  appConfig.plugins = mergePluginConfig(scanPlugins(pluginsDir), appConfig.plugins);
+  try {
+    fs.mkdirSync(pluginsDir, { recursive: true });
+  } catch {}
+  const scanned = scanPlugins(pluginsDir);
+  if (scanned) appConfig.plugins = mergePluginConfig(scanned, appConfig.plugins);
+  // scanned === null — папка не читается: config.plugins не трогаем, иначе потеряем enabled/source
+  else console.log('[plugins] папка не читается, конфиг плагинов оставляю как есть');
   saveConfig();
   state.overlayLayout = appConfig.overlayLayout;
   createPanel();
