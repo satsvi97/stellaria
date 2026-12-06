@@ -71,6 +71,8 @@ function setPluginWidgets(scanned) {
       version: item.manifest.version,
       rail: item.manifest.rail,
       overlay: item.manifest.overlay,
+      dashboard: item.manifest.dashboard,
+      floating: item.manifest.floating,
     }));
   pluginRailAllIds = scanned
     .filter((item) => item.manifest && Array.isArray(item.manifest.rail))
