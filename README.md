@@ -124,7 +124,7 @@ src/
 ui/                интерфейс без фреймворков
 examples/          plugin-hello — минимальный плагин-пример
 docs/              PLUGINS.md и скриншоты
-test/              node:test, 180 тестов
+test/              node:test, 188 тестов
 ```
 
 Никаких зависимостей, кроме Electron. Тесты:
