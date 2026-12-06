@@ -431,27 +431,47 @@ function createIngameWindow() {
     clearTimeout(editModeTimer);
     editModeTimer = null;
     editModePrev = null;
+    clearTimeout(movableTimer);
+    movableTimer = null;
+    movableUntil = 0;
     ingameWin = null;
   });
 }
 
 let movableTimer = null;
+let movableUntil = 0; // когда закончится ручное перетаскивание окна
+
+// Восстановление после ручного перетаскивания окна. Если в этот момент идёт
+// режим раскладки — не трогаем клики, восстановление доиграет после выхода из режима.
+function finishIngameMovable() {
+  clearTimeout(movableTimer);
+  movableTimer = null;
+  if (!ingameWin || ingameWin.isDestroyed()) {
+    movableUntil = 0;
+    return;
+  }
+  if (editModePrev) return;
+  movableUntil = 0;
+  setIngameIgnoreMouse(true);
+  ingameWin.setFocusable(false);
+  const b = ingameWin.getBounds();
+  appConfig.ingameBounds = b;
+  saveConfig();
+}
+
+function scheduleIngameMovable(ms) {
+  clearTimeout(movableTimer);
+  movableTimer = setTimeout(finishIngameMovable, Math.max(0, ms));
+}
+
 function makeIngameMovable() {
-  if (!ingameWin) return;
+  if (!ingameWin || ingameWin.isDestroyed()) return;
   if (editModePrev) return; // раскладка и перетаскивание окна друг друга не перебивают
   setIngameIgnoreMouse(false);
   ingameWin.setFocusable(true);
   ingameWin.showInactive();
-  clearTimeout(movableTimer);
-  movableTimer = setTimeout(() => {
-    if (!ingameWin || ingameWin.isDestroyed()) return;
-    if (editModePrev) return; // не перебиваем режим раскладки
-    setIngameIgnoreMouse(true);
-    ingameWin.setFocusable(false);
-    const b = ingameWin.getBounds();
-    appConfig.ingameBounds = b;
-    saveConfig();
-  }, 15000);
+  movableUntil = Date.now() + 15000;
+  scheduleIngameMovable(15000);
 }
 
 // Режим раскладки: окно на 30 секунд даже вне матча, клики проходят,
@@ -471,10 +491,12 @@ function exitOverlayEdit() {
   } else if (ingameWin.isVisible()) {
     ingameWin.hide();
   }
+  // ручное перетаскивание окна, пережившее режим раскладки, всё равно должно завершиться
+  if (movableUntil) scheduleIngameMovable(movableUntil - Date.now());
 }
 
 function enterOverlayEdit() {
-  if (!ingameWin || ingameWin.isDestroyed()) return { ok: false, error: 'Окно оверлея не создано' };
+  if (!ingameWin || ingameWin.isDestroyed()) return { ok: false, error: 'no_window' };
   if (!editModePrev) {
     editModePrev = { visible: ingameWin.isVisible(), ignoreMouse: ingameIgnoreMouse };
   }
@@ -482,10 +504,13 @@ function enterOverlayEdit() {
   setIngameIgnoreMouse(false);
   ingameWin.setFocusable(true);
   ingameWin.showInactive();
-  if (!ingameWin.webContents.isDestroyed()) ingameWin.webContents.send('overlayEdit', true);
-  // окно могли показать раньше первого опроса — досылаем раскладку и данные
-  ingameWin.webContents.send('overlayLayout', appConfig.overlayLayout);
-  ingameWin.webContents.send('state', slimState());
+  ingameWin.focus(); // Esc в окне ловит только сфокусированное окно
+  if (!ingameWin.webContents.isDestroyed()) {
+    ingameWin.webContents.send('overlayEdit', true);
+    // окно могли показать раньше первого опроса — досылаем раскладку и данные
+    ingameWin.webContents.send('overlayLayout', appConfig.overlayLayout);
+    ingameWin.webContents.send('state', slimState());
+  }
   clearTimeout(editModeTimer);
   const until = Date.now() + EDIT_MODE_MS;
   editModePrev.until = until;
@@ -501,6 +526,7 @@ function setOverlayEditMode(on) {
 
 function toggleIngame() {
   if (!ingameWin || appConfig.overlayEnabled !== true) return;
+  if (editModePrev) return; // режим раскладки держит окно на экране
   // Ручное переключение не должно перебиваться опросом — до конца текущего матча/паузы.
   ingameManual = !ingameWin.isVisible();
   if (ingameManual) showIngame();
@@ -1120,14 +1146,20 @@ ipcMain.handle('window:ingame', () => {
 
 ipcMain.handle('overlay:editMode', (_e, on) => setOverlayEditMode(on === true));
 
-// Раскладку присылает окно оверлея: принимаем только известные виджеты и не даём менять размер холста.
+// Раскладку присылает окно оверлея: холст не меняем, известные виджеты мержим
+// (пропавший в запросе виджет остаётся на месте), чужие id и лишние поля отбрасываем.
 ipcMain.handle('overlay:layoutSave', (_e, raw) => {
   const base = appConfig.overlayLayout || migrateLayout(appConfig);
-  if (!raw || !Array.isArray(raw.widgets)) return { ok: false };
-  const widgets = raw.widgets
-    .filter((w) => w && typeof w.id === 'string')
-    .map((w) => clampWidget(w, base));
-  if (!widgets.length && base.widgets.length) return { ok: false };
+  if (!raw || !Array.isArray(raw.widgets)) return { ok: false, error: 'bad_layout' };
+  const sent = new Map();
+  for (const w of raw.widgets) {
+    if (w && typeof w.id === 'string' && !sent.has(w.id)) sent.set(w.id, w);
+  }
+  const widgets = base.widgets.map((b) => {
+    const w = sent.get(b.id);
+    if (!w) return b;
+    return clampWidget({ id: b.id, x: w.x, y: w.y, w: w.w, h: w.h }, base);
+  });
   appConfig.overlayLayout = { w: base.w, h: base.h, widgets };
   state.overlayLayout = appConfig.overlayLayout;
   saveConfig();

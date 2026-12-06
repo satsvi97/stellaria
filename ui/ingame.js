@@ -98,10 +98,7 @@ function setEditMode(on) {
   window.overlayEdit = Boolean(on);
   document.body.classList.toggle('edit-mode', window.overlayEdit);
   if (!window.overlayEdit) {
-    if (drag) {
-      drag.el.classList.remove('dragging');
-      drag = null;
-    }
+    endDrag(false);
     renderWidgets(layout, lastState);
     return;
   }
@@ -115,6 +112,19 @@ function saveLayout() {
   });
 }
 
+// Один выход из перетаскивания: мышь отпустили (save), отменили или окно потеряло фокус.
+function endDrag(save) {
+  if (!drag) return;
+  const { el, id, x, y } = drag;
+  drag = null;
+  el.classList.remove('dragging');
+  if (!save || x === undefined) return; // не сдвинули или отменили — сохранять нечего
+  layout = { ...layout, widgets: (layout.widgets || []).map((w) => (w && w.id === id ? { ...w, x, y } : w)) };
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  saveLayout();
+}
+
 document.addEventListener('pointerdown', (e) => {
   if (!window.overlayEdit) return;
   const el = e.target && e.target.closest ? e.target.closest('.widget') : null;
@@ -122,6 +132,7 @@ document.addEventListener('pointerdown', (e) => {
   const record = widgetRecord(el.id);
   if (!record) return;
   e.preventDefault();
+  endDrag(false); // класс с прошлого блока не остаётся
   drag = {
     el,
     id: el.id,
@@ -148,17 +159,9 @@ document.addEventListener('pointermove', (e) => {
   drag.y = next.y;
 });
 
-document.addEventListener('pointerup', () => {
-  if (!drag) return;
-  const { el, id, x, y } = drag;
-  el.classList.remove('dragging');
-  drag = null;
-  if (x === undefined) return; // не сдвинули — сохранять нечего
-  layout = { ...layout, widgets: (layout.widgets || []).map((w) => (w && w.id === id ? { ...w, x, y } : w)) };
-  el.style.left = `${x}px`;
-  el.style.top = `${y}px`;
-  saveLayout();
-});
+document.addEventListener('pointerup', () => endDrag(true));
+document.addEventListener('pointercancel', () => endDrag(false));
+window.addEventListener('blur', () => endDrag(false));
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && window.overlayEdit) ipcRenderer.invoke('overlay:editMode', false);
