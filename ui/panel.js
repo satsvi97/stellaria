@@ -8,12 +8,80 @@ const ROLES = [
   ['support', 'Саппорт'],
 ];
 
-const state = { catalog: { patch: null, champions: [], runeTrees: [], items: {} }, pick: { alias: null, role: 'middle' } };
+const state = { catalog: { patch: null, champions: [], runeTrees: [], items: {} }, pick: { alias: null, role: 'middle' }, cfg: { rail: [] } };
 let currentBuild = null;
 let lastState = null;
 
 const $ = (id) => document.getElementById(id);
 const perkBase = 'https://ddragon.leagueoflegends.com/cdn/img/';
+
+// ——— рельс: общая левая колонка. Карточки строятся один раз, renderRail только
+// переставляет и скрывает их — так слушатели на #champSearch и прочих id остаются живыми.
+const { mergeRail } = require('../src/rail');
+const RAIL_VIEWS = ['build', 'matches', 'pool', 'ranks', 'review'];
+let railIds = [];
+let currentTab = 'build';
+
+function railCardProfile() {
+  return `<section class="card rail-card profile-card" data-widget="profile">
+    <button id="profileLink" class="profile-link" title="Открыть профиль в op.gg">
+      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+        <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
+          d="M6.5 9.5 L9.5 6.5 M7 4.5 L8.6 2.9 a2.3 2.3 0 0 1 3.2 3.2 L10.2 7.7 M9 11.5 L7.4 13.1 a2.3 2.3 0 0 1 -3.2 -3.2 L5.8 8.3" />
+      </svg>
+    </button>
+    <img id="avatar" class="avatar" alt="" />
+    <div id="nick" class="nick">—</div>
+    <div id="lvl" class="lvl">уровень —</div>
+    <div id="title" class="title hidden">—</div>
+  </section>`;
+}
+
+function railCardPick() {
+  return `<section class="card rail-card pick" data-widget="pick">
+    <h2 data-i18n="title_who">Кем играешь</h2>
+    <div class="champ-search-wrap">
+      <input id="champSearch" autocomplete="off" data-i18n-ph="placeholder_champ" placeholder="Начни вводить имя" />
+      <div id="champSuggest" class="champ-suggest hidden"></div>
+    </div>
+    <div class="row roles" id="roles"></div>
+    <div class="chip" id="chipInfo">Патч — · позиция не выбрана</div>
+    <div class="muted small" id="source"></div>
+  </section>`;
+}
+
+function railCardSession() {
+  return `<section class="card rail-card hidden" id="miniSession" data-widget="session">
+    <h2 data-i18n="title_session">Сессия</h2>
+    <div id="miniSessionBody" class="mini"></div>
+  </section>`;
+}
+
+function renderRail(view) {
+  const available = view === 'build' ? ['profile', 'pick', 'session'] : ['profile'];
+  railIds = mergeRail(state.cfg.rail, available);
+  const rail = $('rail');
+  // порядок из настроек: appendChild двигает готовую карточку, не пересоздавая её
+  const order = [...rail.children].map((n) => n.dataset.widget).filter((id) => railIds.includes(id)).join();
+  if (order !== railIds.join()) {
+    for (const id of railIds) {
+      const card = rail.querySelector('.rail-card[data-widget="' + id + '"]');
+      if (card) rail.appendChild(card);
+    }
+  }
+  rail.classList.toggle('hidden', !RAIL_VIEWS.includes(view));
+  syncRail();
+}
+
+function syncRail() {
+  for (const card of $('rail').querySelectorAll('.rail-card')) {
+    const ready = card.dataset.widget !== 'session' || card.dataset.ready === '1';
+    card.classList.toggle('hidden', !railIds.includes(card.dataset.widget) || !ready);
+  }
+}
+
+$('rail').innerHTML = railCardProfile() + railCardPick() + railCardSession();
+renderRail(currentTab);
 
 // Осколки характеристик не входят в runesReforged, их иконки и подписи заданы жёстко.
 const STAT_MODS = {
@@ -586,10 +654,12 @@ const TABS = {
 };
 
 function showTab(which) {
+  currentTab = which;
   for (const [key, [view, tab]] of Object.entries(TABS)) {
     $(view).classList.toggle('hidden', key !== which);
     $(tab).classList.toggle('active', key === which);
   }
+  renderRail(which);
   if (which === 'matches') loadMatches();
   if (which === 'pool') loadPool();
   if (which === 'ranks') loadRanks();
@@ -785,16 +855,17 @@ async function loadMatches() {
 function renderMiniSession(session, ok, stats) {
   const box = $('miniSessionBody');
   const card = $('miniSession');
+  card.dataset.ready = ok ? '1' : '';
   if (!ok) {
-    card.classList.add('hidden');
+    syncRail();
     return;
   }
-  card.classList.remove('hidden');
   box.innerHTML = `
     <div>сегодня: <b>${session.gamesToday}</b> матчей · <b>${session.hoursToday}</b> ч</div>
     <div class="muted">винрейт <b>${stats.winrate === null ? '—' : stats.winrate + ' %'}</b> · KDA <b>${stats.kda === null ? '—' : stats.kda}</b></div>
     ${session.advice ? `<div class="tip" style="margin-top:10px"><b>Хватит</b> — ${session.advice}</div>` : ''}
   `;
+  syncRail();
 }
 
 loadMatches();
@@ -1498,6 +1569,8 @@ $('settingsSave').onclick = async () => {
 // применяем сохранённые настройки при старте
 ipcRenderer.invoke('config:get').then(async (cfg) => {
   applyAnimations(cfg.animations);
+  state.cfg = cfg;
+  renderRail(currentTab);
   if (!cfg.theme) return;
   const themes = (await ipcRenderer.invoke('themes:list')) || [];
   themesCache = themes;

@@ -936,6 +936,7 @@ ipcMain.handle('config:get', () => ({
   aiModel: appConfig.aiModel || '',
   hasAiKey: Boolean(appConfig.aiApiKey),
   animations: appConfig.animations !== false,
+  rail: appConfig.rail || [],
 }));
 
 ipcMain.handle('config:set', (_e, patch) => {

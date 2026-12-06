@@ -33,48 +33,17 @@
         <button id="tabTier" data-i18n="nav_tiers">Тиры</button>
       </nav>
 
-      <div id="viewBuild" class="layout">
-        <div class="col">
-          <section class="card profile-card">
-            <button id="profileLink" class="profile-link" title="Открыть профиль в op.gg">
-              <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-                <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
-                  d="M6.5 9.5 L9.5 6.5 M7 4.5 L8.6 2.9 a2.3 2.3 0 0 1 3.2 3.2 L10.2 7.7 M9 11.5 L7.4 13.1 a2.3 2.3 0 0 1 -3.2 -3.2 L5.8 8.3" />
-              </svg>
-            </button>
-            <img id="avatar" class="avatar" alt="" />
-            <div id="nick" class="nick">—</div>
-            <div id="lvl" class="lvl">уровень —</div>
-            <div id="title" class="title hidden">—</div>
-          </section>
+      <div id="workspace" class="workspace">
+        <aside id="rail" class="rail hidden"></aside>
 
-          <div class="divider"><span>✦</span></div>
-
-          <section class="card pick">
-            <h2 data-i18n="title_who">Кем играешь</h2>
-            <div class="champ-search-wrap">
-              <input id="champSearch" autocomplete="off" data-i18n-ph="placeholder_champ" placeholder="Начни вводить имя" />
-              <div id="champSuggest" class="champ-suggest hidden"></div>
-            </div>
-            <div class="row roles" id="roles"></div>
-            <div class="chip" id="chipInfo">Патч — · позиция не выбрана</div>
-            <div class="muted small" id="source"></div>
-          </section>
-
-          <section class="card hidden" id="miniSession">
-            <h2 data-i18n="title_session">Сессия</h2>
-            <div id="miniSessionBody" class="mini"></div>
-          </section>
-
+        <div id="viewBuild" class="col">
           <section class="card hidden" id="champSelect">
             <h2>Пик</h2>
             <div id="enemyList" class="row enemies"></div>
             <div id="pickHint" class="muted small"></div>
             <div id="pickTips"></div>
           </section>
-        </div>
 
-        <div class="col">
           <section class="card hidden" id="build">
             <div class="row build-head">
               <img id="champIcon" class="champ-icon" alt="" />
@@ -135,7 +104,6 @@
             <div class="muted small" id="overviewHint">Выбери чемпиона слева — покажу билд. А пока вот твои последние игры.</div>
           </section>
         </div>
-      </div>
 
       <div id="viewMatches" class="hidden">
         <section class="card" id="postGameCard">
@@ -169,6 +137,7 @@
       <div id="viewAram" class="hidden"></div>
       <div id="viewTft" class="hidden"></div>
       <div id="viewTier" class="hidden"></div>
+      </div>
 
       <div class="ornament">✦</div>
       <div class="signature">сделано с любовью · Selena <span>✦</span></div>
