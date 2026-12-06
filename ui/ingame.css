@@ -76,6 +76,22 @@ body {
 .timer.dead .value { color: var(--pink); }
 .timer.alive .value { color: var(--gold); }
 
+/* режим раскладки: блоки тянутся мышью, полоска для перетаскивания окна мешает — убираем */
+.edit-mode .drag-strip {
+  display: none;
+}
+
+.edit-mode .widget {
+  cursor: move;
+  outline: 1px dashed var(--pink);
+  outline-offset: 2px;
+}
+
+.edit-mode .widget.dragging {
+  z-index: 5;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+
 /* полоска для перетаскивания окна (двигается, когда включён режим перемещения) */
 .drag-strip {
   position: absolute;

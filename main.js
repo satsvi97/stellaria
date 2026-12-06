@@ -24,7 +24,7 @@ const { analyzePostGame } = require('./src/postgame');
 const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 const { validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = require('./src/themes');
 const { BUILTIN_RAIL, mergeRail } = require('./src/rail');
-const { migrateLayout } = require('./src/overlay-layout');
+const { migrateLayout, clampWidget } = require('./src/overlay-layout');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -137,6 +137,10 @@ let ingameWin = null;
 let tray = null;
 let lastGameAt = 0;
 let ingameManual = null; // null — показом управляет опрос, true/false — выбор игрока
+let ingameIgnoreMouse = true; // текущая клики-сквозность окна оверлея
+let editModePrev = null; // режим раскладки: { visible, ignoreMouse, until }
+let editModeTimer = null;
+const EDIT_MODE_MS = 30000;
 
 function slimState() {
   const { catalog, ...rest } = state;
@@ -158,6 +162,12 @@ function holdOnTop() {
   ingameWin.setVisibleOnAllWorkspaces(true);
 }
 
+function setIngameIgnoreMouse(ignore) {
+  ingameIgnoreMouse = Boolean(ignore);
+  if (!ingameWin || ingameWin.isDestroyed()) return;
+  ingameWin.setIgnoreMouseEvents(ingameIgnoreMouse);
+}
+
 function showIngame() {
   if (!ingameWin || ingameWin.isDestroyed()) return;
   ingameWin.showInactive();
@@ -168,6 +178,7 @@ function showIngame() {
 
 function syncIngameWindow(ingame) {
   if (!ingameWin) return;
+  if (editModePrev) return; // режим раскладки сам держит окно на экране
   if (appConfig.overlayEnabled !== true) {
     if (ingameWin.isVisible()) ingameWin.hide();
     return;
@@ -413,27 +424,79 @@ function createIngameWindow() {
     webPreferences: { nodeIntegration: true, contextIsolation: false },
   });
   ingameWin.setAlwaysOnTop(true, 'screen-saver');
-  ingameWin.setIgnoreMouseEvents(true);
+  setIngameIgnoreMouse(true);
   ingameWin.loadFile(path.join(__dirname, 'ui', 'ingame.html'));
   logRendererErrors(ingameWin, 'ingame');
-  ingameWin.on('closed', () => (ingameWin = null));
+  ingameWin.on('closed', () => {
+    clearTimeout(editModeTimer);
+    editModeTimer = null;
+    editModePrev = null;
+    ingameWin = null;
+  });
 }
 
 let movableTimer = null;
 function makeIngameMovable() {
   if (!ingameWin) return;
-  ingameWin.setIgnoreMouseEvents(false);
+  if (editModePrev) return; // раскладка и перетаскивание окна друг друга не перебивают
+  setIngameIgnoreMouse(false);
   ingameWin.setFocusable(true);
   ingameWin.showInactive();
   clearTimeout(movableTimer);
   movableTimer = setTimeout(() => {
     if (!ingameWin || ingameWin.isDestroyed()) return;
-    ingameWin.setIgnoreMouseEvents(true);
+    if (editModePrev) return; // не перебиваем режим раскладки
+    setIngameIgnoreMouse(true);
     ingameWin.setFocusable(false);
     const b = ingameWin.getBounds();
     appConfig.ingameBounds = b;
     saveConfig();
   }, 15000);
+}
+
+// Режим раскладки: окно на 30 секунд даже вне матча, клики проходят,
+// по Esc/повторному вызову с false/таймеру — всё как было.
+function exitOverlayEdit() {
+  clearTimeout(editModeTimer);
+  editModeTimer = null;
+  const prev = editModePrev;
+  editModePrev = null;
+  if (!ingameWin || ingameWin.isDestroyed()) return;
+  if (!ingameWin.webContents.isDestroyed()) ingameWin.webContents.send('overlayEdit', false);
+  setIngameIgnoreMouse(prev ? prev.ignoreMouse : true);
+  ingameWin.setFocusable(false);
+  const visible = prev && prev.visible;
+  if (visible) {
+    if (!ingameWin.isVisible()) showIngame();
+  } else if (ingameWin.isVisible()) {
+    ingameWin.hide();
+  }
+}
+
+function enterOverlayEdit() {
+  if (!ingameWin || ingameWin.isDestroyed()) return { ok: false, error: 'Окно оверлея не создано' };
+  if (!editModePrev) {
+    editModePrev = { visible: ingameWin.isVisible(), ignoreMouse: ingameIgnoreMouse };
+  }
+  holdOnTop();
+  setIngameIgnoreMouse(false);
+  ingameWin.setFocusable(true);
+  ingameWin.showInactive();
+  if (!ingameWin.webContents.isDestroyed()) ingameWin.webContents.send('overlayEdit', true);
+  // окно могли показать раньше первого опроса — досылаем раскладку и данные
+  ingameWin.webContents.send('overlayLayout', appConfig.overlayLayout);
+  ingameWin.webContents.send('state', slimState());
+  clearTimeout(editModeTimer);
+  const until = Date.now() + EDIT_MODE_MS;
+  editModePrev.until = until;
+  editModeTimer = setTimeout(exitOverlayEdit, EDIT_MODE_MS);
+  return { ok: true, until };
+}
+
+function setOverlayEditMode(on) {
+  if (on) return enterOverlayEdit();
+  if (editModePrev) exitOverlayEdit();
+  return { ok: true, until: 0 };
 }
 
 function toggleIngame() {
@@ -965,7 +1028,7 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (typeof patch.lang === 'string') appConfig.lang = patch.lang;
   if (typeof patch.overlayEnabled === 'boolean') {
     appConfig.overlayEnabled = patch.overlayEnabled;
-    if (!patch.overlayEnabled && ingameWin) ingameWin.hide();
+    if (!patch.overlayEnabled && ingameWin && !editModePrev) ingameWin.hide();
   }
   if (typeof patch.overlayTimers === 'boolean') appConfig.overlayTimers = patch.overlayTimers;
   if (typeof patch.overlayStats === 'boolean') appConfig.overlayStats = patch.overlayStats;
@@ -1053,6 +1116,23 @@ ipcMain.handle('open:profile', () => {
 ipcMain.handle('window:ingame', () => {
   toggleIngame();
   return true;
+});
+
+ipcMain.handle('overlay:editMode', (_e, on) => setOverlayEditMode(on === true));
+
+// Раскладку присылает окно оверлея: принимаем только известные виджеты и не даём менять размер холста.
+ipcMain.handle('overlay:layoutSave', (_e, raw) => {
+  const base = appConfig.overlayLayout || migrateLayout(appConfig);
+  if (!raw || !Array.isArray(raw.widgets)) return { ok: false };
+  const widgets = raw.widgets
+    .filter((w) => w && typeof w.id === 'string')
+    .map((w) => clampWidget(w, base));
+  if (!widgets.length && base.widgets.length) return { ok: false };
+  appConfig.overlayLayout = { w: base.w, h: base.h, widgets };
+  state.overlayLayout = appConfig.overlayLayout;
+  saveConfig();
+  send('overlayLayout', appConfig.overlayLayout);
+  return { ok: true, layout: appConfig.overlayLayout };
 });
 
 app.whenReady().then(async () => {

@@ -17,8 +17,9 @@ function renderContent(ingame) {
   const canvas = $('canvas');
   const idle = $('idle');
   if (!ingame) {
-    canvas.classList.add('hidden');
-    idle.classList.remove('hidden');
+    // в режиме раскладки двигать надо даже вне матча — показываем пустые блоки
+    canvas.classList.toggle('hidden', !window.overlayEdit);
+    idle.classList.toggle('hidden', Boolean(window.overlayEdit));
     return;
   }
   canvas.classList.remove('hidden');
@@ -57,6 +58,7 @@ function renderContent(ingame) {
 function renderWidgets(nextLayout, s) {
   layout = nextLayout || layout;
   lastState = s || lastState;
+  if (drag) return; // блок под курсором не дёргаем, пока его тащат
   const byId = new Map();
   for (const raw of layout.widgets || []) {
     if (!raw || raw.id === undefined) continue;
@@ -81,3 +83,85 @@ function renderWidgets(nextLayout, s) {
 ipcRenderer.on('state', (_e, s) => renderWidgets(s.overlayLayout, s));
 ipcRenderer.on('overlayLayout', (_e, l) => renderWidgets(l, lastState));
 ipcRenderer.invoke('state:get').then((s) => renderWidgets(s.overlayLayout, s));
+
+// ——— режим раскладки: перетаскивание виджетов мышью
+
+window.overlayEdit = false;
+let drag = null;
+
+function widgetRecord(id) {
+  const list = layout.widgets || [];
+  return list.find((w) => w && w.id === id) || null;
+}
+
+function setEditMode(on) {
+  window.overlayEdit = Boolean(on);
+  document.body.classList.toggle('edit-mode', window.overlayEdit);
+  if (!window.overlayEdit) {
+    if (drag) {
+      drag.el.classList.remove('dragging');
+      drag = null;
+    }
+    renderWidgets(layout, lastState);
+    return;
+  }
+  renderContent(lastState.ingame);
+}
+
+function saveLayout() {
+  if (!Number.isFinite(layout.w) || !Number.isFinite(layout.h)) return;
+  ipcRenderer.invoke('overlay:layoutSave', { w: layout.w, h: layout.h, widgets: layout.widgets }).then((res) => {
+    if (res && res.ok && res.layout) layout = res.layout;
+  });
+}
+
+document.addEventListener('pointerdown', (e) => {
+  if (!window.overlayEdit) return;
+  const el = e.target && e.target.closest ? e.target.closest('.widget') : null;
+  if (!el || WIDGET_IDS.indexOf(el.id) === -1) return;
+  const record = widgetRecord(el.id);
+  if (!record) return;
+  e.preventDefault();
+  drag = {
+    el,
+    id: el.id,
+    startX: e.clientX,
+    startY: e.clientY,
+    baseX: Number(record.x) || 0,
+    baseY: Number(record.y) || 0,
+  };
+  el.classList.add('dragging');
+  if (el.setPointerCapture) el.setPointerCapture(e.pointerId);
+});
+
+document.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const record = widgetRecord(drag.id);
+  if (!record) return;
+  const next = clampWidget(
+    { ...record, x: drag.baseX + (e.clientX - drag.startX), y: drag.baseY + (e.clientY - drag.startY) },
+    layout
+  );
+  drag.el.style.left = `${next.x}px`;
+  drag.el.style.top = `${next.y}px`;
+  drag.x = next.x;
+  drag.y = next.y;
+});
+
+document.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const { el, id, x, y } = drag;
+  el.classList.remove('dragging');
+  drag = null;
+  if (x === undefined) return; // не сдвинули — сохранять нечего
+  layout = { ...layout, widgets: (layout.widgets || []).map((w) => (w && w.id === id ? { ...w, x, y } : w)) };
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  saveLayout();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && window.overlayEdit) ipcRenderer.invoke('overlay:editMode', false);
+});
+
+ipcRenderer.on('overlayEdit', (_e, on) => setEditMode(on));

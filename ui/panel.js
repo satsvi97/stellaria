@@ -1530,6 +1530,7 @@ async function openSettings() {
   $('setAutoItems').checked = cfg.autoItems;
   $('setAutoIngame').checked = cfg.autoIngame;
   $('settingsHint').textContent = '';
+  $('setOverlayEditHint').textContent = '';
   showSettingsTab(settingsTab);
   $('settingsModal').classList.remove('hidden');
 }
@@ -1549,6 +1550,10 @@ const AI_PRESETS = {
 };
 
 $('btnSettings').onclick = openSettings;
+$('setOverlayEdit').onclick = async () => {
+  const res = await ipcRenderer.invoke('overlay:editMode', true);
+  $('setOverlayEditHint').textContent = res && res.ok ? t('set_overlay_edit_hint') : t('set_overlay_edit_fail');
+};
 $('loadModels').onclick = async () => {
   const status = $('modelState');
   status.textContent = 'загружаю…';
