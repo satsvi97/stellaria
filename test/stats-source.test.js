@@ -33,6 +33,20 @@ test('extracts skill order without passive and ultimate', () => {
   assert.deepStrictEqual(b.skills, ['q', 'w', 'e']);
 });
 
+test('extracts skill order rows with level numbers', () => {
+  const b = parseBuild(html);
+  assert.ok(b.skillRows.length >= 4);
+  const bySkill = Object.fromEntries(b.skillRows.map((r) => [r.skill, r.points]));
+  assert.deepStrictEqual(bySkill.Q, [3, 8, 10, 11, 13]);
+  assert.deepStrictEqual(bySkill.R, [6, 12]);
+});
+
+test('extracts summoner spells', () => {
+  const b = parseBuild(html);
+  assert.deepStrictEqual(b.summoners.map((s) => s.id), [4, 14]);
+  assert.deepStrictEqual(b.summoners.map((s) => s.name), ['Flash', 'Ignite']);
+});
+
 test('resolveRunes picks primary tree by frequency and appends stat mods', () => {
   const trees = { 8005: 8000, 9111: 8000, 9103: 8000, 8017: 8000, 8321: 8300, 8313: 8300 };
   const r = resolveRunes([8005, 9111, 9103, 8017, 8321, 8313], [5005, 5008, 5001], trees);

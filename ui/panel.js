@@ -51,6 +51,23 @@ function champIcon(alias) {
   return `https://ddragon.leagueoflegends.com/cdn/${state.catalog.patch}/img/champion/${alias}.png`;
 }
 
+// финальный предмет -> его компоненты перед ним (для магазина и вики)
+function expandItemComponents(ids) {
+  const out = [];
+  const seen = new Set();
+  const add = (id) => {
+    const item = state.catalog.items[String(id)];
+    if (!item) return;
+    for (const from of item.from || []) add(from);
+    if (!seen.has(String(id))) {
+      seen.add(String(id));
+      out.push(Number(id));
+    }
+  };
+  for (const id of ids || []) add(id);
+  return out;
+}
+
 function renderCatalog() {
   const dl = $('champions');
   dl.innerHTML = '';
@@ -306,6 +323,22 @@ async function renderBuild(build) {
     skills.appendChild(s);
   });
 
+  // порядок прокачки по уровням, как в справочниках: строки Q/W/E/R и клетки уровней
+  const orderBox = $('skillOrder');
+  orderBox.innerHTML = '';
+  const rows = build.skillRows || [];
+  if (rows.length) {
+    const cols = 15; // lolalytics меряет порядок до 15-го уровня
+    orderBox.innerHTML = rows.map((row) => `
+      <div class="skill-row">
+        <span class="skill-name ${row.skill}">${row.skill}</span>
+        ${Array.from({ length: cols }, (_, i) => {
+          const on = row.points.includes(i + 1);
+          return `<div class="skill-cell ${row.skill} ${on ? 'on' : ''}">${on ? i + 1 : ''}</div>`;
+        }).join('')}
+      </div>`).join('');
+  }
+
   $('buildNote').textContent = 'Сборка по статистике: старт → ядро → дальше. «Альтернативы» — предметы, которые ставят вместо этих слотов.';
   $('notice').textContent = '';
 
@@ -355,11 +388,20 @@ $('btnItems').onclick = async () => {
   if (!currentBuild) return;
   const champ = state.catalog.champions.find((c) => c.alias === currentBuild.championKey);
   const bi = currentBuild.items || {};
+  const core = expandItemComponents(bi.core);
+  const later = expandItemComponents(bi.later).filter((id) => !core.includes(id));
+  const chunk = (type, ids) => {
+    const out = [];
+    for (let i = 0; i < ids.length; i += 6) {
+      out.push({ type: i ? type + ' ' + (i / 6 + 1) : type, items: ids.slice(i, i + 6).map((id) => ({ id, count: 1 })) });
+    }
+    return out;
+  };
   const blocks = [
-    { type: 'Старт', items: (bi.start || []).map((id) => ({ id, count: 1 })) },
-    { type: 'Ядро', items: (bi.core || []).map((id) => ({ id, count: 1 })) },
-    { type: 'Дальше', items: (bi.later || []).map((id) => ({ id, count: 1 })) },
-    { type: 'Альтернативы', items: (bi.alternatives || []).map((id) => ({ id, count: 1 })) },
+    ...chunk('Старт', bi.start || []),
+    ...chunk('Ядро', core),
+    ...chunk('Дальше', later),
+    ...chunk('Альтернативы', bi.alternatives || []),
   ].filter((b) => b.items.length);
   const res = await ipcRenderer.invoke('apply:items', {
     championId: champ ? champ.id : 0,
@@ -386,6 +428,8 @@ function syncFromClient(s) {
       $('champSearch').value = champ.name;
       changed = true;
       if (typeof showToast === 'function') showToast('Пик: ' + champ.name + ' — загружаю билд', 'good');
+      // пик должен открыть билд, даже если сейчас открыта другая вкладка
+      if ($('viewBuild').classList.contains('hidden')) showTab('build');
     }
   }
   if (changed) {
@@ -405,6 +449,7 @@ ipcRenderer.on('state', (_e, s) => {
   renderStatus(s);
   renderChampSelect(s);
   syncFromClient(s);
+  if (typeof wikiSelectPicked === 'function' && !$('wikiOverlay').classList.contains('hidden')) wikiSelectPicked();
 });
 
 (async () => {
@@ -412,6 +457,7 @@ ipcRenderer.on('state', (_e, s) => {
   state.catalog = s.catalog;
   renderCatalog();
   renderStatus(s);
+  syncFromClient(s); // если приложение запустили прямо во время пика
 })();
 
 // ——— вкладки
@@ -547,6 +593,10 @@ function matchRow(m) {
     <div class="match-vision"><b>${m.vision}</b><div class="muted">обзор</div></div>
     <button class="ask-game" title="Спросить про эту игру" data-game="${m.gameId}">✦</button>
   `;
+  row.onclick = (e) => {
+    if (e.target.closest('.ask-game')) return;
+    openMatchDetail(m.gameId);
+  };
   return row;
 }
 
@@ -1313,6 +1363,113 @@ async function loadPostGame() {
   }
 }
 
+// ——— подробный разбор выбранной игры
+
+const MONSTER_NAMES = {
+  DRAGON: 'дракон',
+  ELDER_DRAGON: 'старейший дракон',
+  BARON_NASHOR: 'барон',
+  RIFTHERALD: 'глашатай',
+  HORDE: 'грифы',
+  ATAKHAN: 'Атакан',
+};
+
+function postChart(series, key, color, label) {
+  const pts = (series || []).filter((p) => Number.isFinite(p[key]));
+  if (pts.length < 2) return '<div class="chart"><div class="muted small">Нет данных для графика</div></div>';
+  const maxX = Math.max(pts[pts.length - 1].minute, 1);
+  const maxY = Math.max(...pts.map((p) => p[key]), 1);
+  const x = (m) => 8 + (m / maxX) * 304;
+  const y = (v) => 78 - (v / maxY) * 66;
+  const line = pts.map((p) => `${x(p.minute).toFixed(1)},${y(p[key]).toFixed(1)}`).join(' ');
+  const area = `${x(pts[0].minute).toFixed(1)},84 ${line} ${x(pts[pts.length - 1].minute).toFixed(1)},84`;
+  return `<div class="chart">
+    <div class="chart-head"><span>${label}</span><b>${pts[pts.length - 1][key]}</b></div>
+    <svg viewBox="0 0 320 90" preserveAspectRatio="none">
+      <polygon points="${area}" fill="${color}22"></polygon>
+      <polyline points="${line}" fill="none" stroke="${color}" stroke-width="2"></polyline>
+    </svg>
+    <div class="chart-axis"><span>0 мин</span><span>${maxX} мин</span></div>
+  </div>`;
+}
+
+function renderMatchDetail(p) {
+  const champ = championName(p.championId);
+  const alias = championAlias(p.championId);
+  $('matchSheetTitle').textContent = 'Разбор · ' + champ;
+  const deaths = p.deaths || [];
+  const purchases = (p.purchases || []).filter((x) => x.itemId);
+  const cp = (m) => p.checkpoints[m] ? `${p.checkpoints[m].cs} CS · ${(p.checkpoints[m].gold / 1000).toFixed(1)}k` : '—';
+
+  const timeline = [
+    ...deaths.map((d) => ({ minute: d.minute, html: `<div class="tl-row"><span class="tl-min">${d.minute}′</span><span class="tl-bad">смерть</span><span class="muted small">от ${d.by ? championName(d.by) : 'неизвестно'}</span></div>` })),
+    ...(p.objectives || []).map((o) => ({
+      minute: o.minute,
+      html: `<div class="tl-row"><span class="tl-min">${o.minute}′</span><span class="${o.team === p.teamId ? 'tl-good' : 'tl-bad'}">${MONSTER_NAMES[o.monster] || o.monster}</span><span class="muted small">${o.team === p.teamId ? 'наш' : 'врага'}</span></div>`,
+    })),
+  ].sort((a, b) => a.minute - b.minute).map((x) => x.html);
+
+  $('matchSheetBody').innerHTML = `
+    <div class="match-detail-hero">
+      ${alias ? `<img class="champ-icon" src="${champIcon(alias)}" alt="">` : ''}
+      <div>
+        <div class="wiki-name">${champ}</div>
+        <div class="muted small">${p.win ? 'победа' : 'поражение'} · ${queueName(p.queueId)} · ${p.durationMin} мин · ${p.kda.kills}/${p.kda.deaths}/${p.kda.assists}</div>
+      </div>
+    </div>
+
+    <div class="match-detail-stats">
+      <div class="stat"><div class="stat-value">${p.kda.kills}/${p.kda.deaths}/${p.kda.assists}</div><div class="muted">KDA</div></div>
+      <div class="stat"><div class="stat-value">${p.goldPerMin}</div><div class="muted">золото/мин</div></div>
+      <div class="stat"><div class="stat-value">${p.kp === null ? '—' : p.kp + ' %'}</div><div class="muted">участие</div></div>
+      <div class="stat"><div class="stat-value">${p.damageShare === null ? '—' : p.damageShare + ' %'}</div><div class="muted">урон команды</div></div>
+      <div class="stat"><div class="stat-value">${p.objectivesTaken} / ${p.objectivesLost}</div><div class="muted">объективы</div></div>
+    </div>
+
+    <div class="match-charts">
+      ${postChart(p.series, 'gold', '#e8c396', 'Золото')}
+      ${postChart(p.series, 'cs', '#5ce1e6', 'CS')}
+    </div>
+
+    <div class="wiki-section">Контрольные точки</div>
+    <div class="row" style="gap:14px;flex-wrap:wrap">
+      ${[10, 15, 20].map((m) => `<div class="metric"><div class="metric-value">${cp(m)}</div><div class="muted small">${m}-я минута</div></div>`).join('')}
+    </div>
+
+    <div class="wiki-section">Хронология</div>
+    <div class="match-timeline">${timeline.join('') || '<div class="muted small">Событий по таймлайну нет.</div>'}</div>
+
+    <div class="wiki-section">Закупки</div>
+    <div class="match-purchases">
+      ${purchases.map((x) => `<div class="purchase"><span class="muted small">${x.minute}′</span><img class="icon small" src="${itemIcon(x.itemId)}" title="${(state.catalog.items[String(x.itemId)] || {}).name || x.itemId}"></div>`).join('') || '<div class="muted small">Нет данных о покупках.</div>'}
+    </div>
+
+    <div class="wiki-section">Что видно</div>
+    ${(p.findings || []).map((f) => `<div class="finding ${f.tone}"><div class="small">${f.text}</div></div>`).join('')}
+  `;
+}
+
+let matchDetailId = null;
+async function openMatchDetail(gameId) {
+  if (!gameId) return;
+  matchDetailId = gameId;
+  $('matchOverlay').classList.remove('hidden');
+  const body = $('matchSheetBody');
+  body.innerHTML = '<div class="muted">Собираю таймлайн — несколько секунд.</div>';
+  const res = await ipcRenderer.invoke('postgame:match', gameId).catch((e) => ({ ok: false, error: e.message }));
+  if (matchDetailId !== gameId) return;
+  if (!res.ok) {
+    body.innerHTML = '<div class="muted">' + (res.error || 'Не удалось разобрать игру') + '</div>';
+    return;
+  }
+  renderMatchDetail(res.post);
+}
+
+$('matchSheetClose').onclick = () => $('matchOverlay').classList.add('hidden');
+$('matchOverlay').onclick = (e) => {
+  if (e.target === $('matchOverlay')) $('matchOverlay').classList.add('hidden');
+};
+
 // ——— «спросить про эту игру» из списка матчей
 document.addEventListener('click', async (e) => {
   const btn = e.target.closest && e.target.closest('.ask-game');
@@ -1564,7 +1721,9 @@ ipcRenderer.on('state', (_e, s) => {
 const lockObserver = new MutationObserver(() => {
   const modalOpen = !$('settingsModal').classList.contains('hidden');
   const wikiOpen = !$('wikiOverlay').classList.contains('hidden');
-  document.body.classList.toggle('locked', modalOpen || wikiOpen);
+  const matchOpen = !$('matchOverlay').classList.contains('hidden');
+  document.body.classList.toggle('locked', modalOpen || wikiOpen || matchOpen);
 });
 lockObserver.observe($('settingsModal'), { attributes: true, attributeFilter: ['class'] });
 lockObserver.observe($('wikiOverlay'), { attributes: true, attributeFilter: ['class'] });
+lockObserver.observe($('matchOverlay'), { attributes: true, attributeFilter: ['class'] });

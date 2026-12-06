@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { buildItemSet, applyItemSet } = require('../src/item-set');
+const { buildItemSet, applyItemSet, expandComponents } = require('../src/item-set');
 
 test('builds item set for summoners rift', () => {
   const s = buildItemSet(18, 'stellaria: Тристана', [{ type: 'Старт', items: [{ id: '1055', count: 1 }] }]);
@@ -8,6 +8,17 @@ test('builds item set for summoners rift', () => {
   assert.deepStrictEqual(s.associatedMaps, [11]);
   assert.strictEqual(s.blocks[0].items[0].id, '1055');
   assert.strictEqual(s.title, 'stellaria: Тристана');
+});
+
+test('expands a final item into its purchase path', () => {
+  const items = {
+    3031: { name: 'Infinity Edge', from: ['1038', '1018'] },
+    1038: { name: 'B.F. Sword', from: [] },
+    1018: { name: 'Cloak', from: [] },
+    6672: { name: 'Kraken', from: ['1038', '1042'] },
+    1042: { name: 'Dagger', from: [] },
+  };
+  assert.deepStrictEqual(expandComponents([3031, 6672], items), [1038, 1018, 3031, 1042, 6672]);
 });
 
 test('applyItemSet replaces set with the same title instead of duplicating', async () => {

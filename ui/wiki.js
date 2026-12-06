@@ -24,6 +24,94 @@ function cleanHtml(text) {
   return String(text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+const WIKI_ROLES = [
+  ['top', 'Топ'],
+  ['jungle', 'Лес'],
+  ['middle', 'Мид'],
+  ['bottom', 'Бот'],
+  ['support', 'Саппорт'],
+];
+
+// Data Dragon не отдаёт имена заклинаний призывателя отдельным списком в нашем каталоге,
+// поэтому для карточки билда держим маленькую таблицу.
+const SUMMONERS = {
+  1: ['SummonerBoost', 'Очищение'],
+  3: ['SummonerExhaust', 'Истощение'],
+  4: ['SummonerFlash', 'Прыжок'],
+  6: ['SummonerHaste', 'Призрак'],
+  7: ['SummonerHeal', 'Исцеление'],
+  11: ['SummonerSmite', 'Кара'],
+  12: ['SummonerTeleport', 'Телепорт'],
+  14: ['SummonerDot', 'Поджог'],
+  21: ['SummonerBarrier', 'Барьер'],
+  32: ['SummonerSnowball', 'Снежок'],
+};
+
+function wikiBuildItem(id) {
+  const it = (state.catalog.items || {})[String(id)] || {};
+  return `<img class="wiki-build-item" src="${itemIcon(id)}" title="${it.name || id}" alt="">`;
+}
+
+function wikiBuildPath(ids) {
+  return (ids || []).map(wikiBuildItem).join('<span class="wiki-arrow">›</span>');
+}
+
+function wikiBuildSection(build, role, error) {
+  const roleButtons = WIKI_ROLES
+    .map(([key, label]) => `<button class="wiki-role ${key === role ? 'active' : ''}" data-role="${key}">${label}</button>`)
+    .join('');
+
+  if (!build) {
+    return `
+      <div class="wiki-section">Билд</div>
+      <div class="wiki-roles">${roleButtons}</div>
+      <div class="wiki-empty">${error || 'Билд не загрузился'}</div>`;
+  }
+
+  const b = build;
+  const runes = (b.runes && b.runes.selectedPerkIds || []).map((id) => {
+    const perk = perkById(id);
+    const shard = STAT_MODS[id];
+    if (!perk && !shard) return '';
+    return `<img class="icon small round" src="${perkBase}${perk ? perk.icon : shard.icon}" title="${perk ? perk.name : shard.name}" alt="">`;
+  }).join('');
+
+  const summoners = (b.summoners || []).map((s) => {
+    const info = SUMMONERS[s.id] || ['SummonerFlash', s.name || ('#' + s.id)];
+    return `<span class="wiki-summoner"><img src="${dd('/img/spell/' + info[0] + '.png')}" title="${info[1]}" alt=""><b>${info[1]}</b></span>`;
+  }).join('');
+
+  const core = expandItemComponents(b.items && b.items.core);
+  const later = expandItemComponents(b.items && b.items.later).filter((id) => !core.includes(id));
+  const st = b.stats || {};
+  const meta = [
+    st.tier && st.tier !== '?' ? 'тир ' + st.tier : '',
+    st.winrate !== null && st.winrate !== undefined ? 'винрейт ' + st.winrate + ' %' : '',
+    st.pickrate !== null && st.pickrate !== undefined ? 'пикрейт ' + st.pickrate + ' %' : '',
+  ].filter(Boolean).join(' · ');
+
+  const skillRows = (b.skillRows || []).map((row) => `
+    <div class="skill-row">
+      <span class="skill-name ${row.skill}">${row.skill}</span>
+      ${Array.from({ length: 15 }, (_, i) => {
+        const on = row.points.includes(i + 1);
+        return `<div class="skill-cell ${row.skill} ${on ? 'on' : ''}">${on ? i + 1 : ''}</div>`;
+      }).join('')}
+    </div>`).join('');
+
+  return `
+    <div class="wiki-section">Билд <span class="wiki-build-meta">${meta}</span></div>
+    <div class="wiki-roles">${roleButtons}</div>
+    <div class="wiki-build">
+      <div class="wiki-build-row"><span>Руны</span><div class="row runes">${runes || '<span class="muted small">—</span>'}</div></div>
+      <div class="wiki-build-row"><span>Заклинания</span><div class="row">${summoners || '<span class="muted small">—</span>'}</div></div>
+      <div class="wiki-build-row"><span>Старт</span><div class="row">${wikiBuildPath(b.items && b.items.start) || '<span class="muted small">—</span>'}</div></div>
+      <div class="wiki-build-row"><span>Ядро</span><div class="row">${wikiBuildPath(core) || '<span class="muted small">—</span>'}</div></div>
+      <div class="wiki-build-row"><span>Дальше</span><div class="row">${wikiBuildPath(later) || '<span class="muted small">—</span>'}</div></div>
+      ${skillRows ? `<div class="wiki-build-row"><span>Прокачка</span><div class="skill-order wiki-skill-order">${skillRows}</div></div>` : ''}
+    </div>`;
+}
+
 function wikiSetTab(tab) {
   wikiState.tab = tab;
   for (const b of document.querySelectorAll('.wiki-tabs button')) {
@@ -32,6 +120,7 @@ function wikiSetTab(tab) {
   $('wikiSearch').value = '';
   $('wikiDetail').innerHTML = '<div class="wiki-empty">Выбери слева</div>';
   renderWikiList('');
+  wikiSelectPicked();
 }
 
 function wikiListChampions(query) {
@@ -93,8 +182,27 @@ function renderWikiList(query) {
   }
 }
 
+// если открыть вики во время пика — сразу показываем чемпиона, которого выбрали
+function wikiSelectPicked() {
+  if (wikiState.tab !== 'champions') return;
+  const cs = (lastState && lastState.champSelect) || {};
+  if (!cs.myChampionId) return;
+  if (cs.myChampionId === wikiState.lastAutoPick) return; // уже показывали этот пик
+  const champ = champById(cs.myChampionId);
+  if (!champ) return;
+  wikiState.lastAutoPick = cs.myChampionId;
+  const btn = document.querySelector('#wikiList .wiki-item[data-key="' + champ.alias + '"]');
+  if (!btn) return;
+  for (const o of document.querySelectorAll('#wikiList .wiki-item')) o.classList.toggle('active', o === btn);
+  openWikiEntry(champ.alias, champ.name);
+  btn.scrollIntoView({ block: 'center' });
+}
+
 async function openWikiEntry(key, name) {
-  if (wikiState.tab === 'champions') return wikiChampion(key);
+  if (wikiState.tab === 'champions') {
+    wikiState.pickedKey = key;
+    return wikiChampion(key);
+  }
   if (wikiState.tab === 'items') return wikiItem(key);
   if (wikiState.tab === 'runes') return wikiRune(key);
   if (String(key).startsWith('general:')) return wikiGeneral(String(key).slice(8));
@@ -106,14 +214,29 @@ function wikiStat(label, value) {
   return `<div class="wiki-stat"><b>${value}</b><span>${label}</span></div>`;
 }
 
-async function wikiChampion(alias) {
+async function wikiChampion(alias, role) {
   const box = $('wikiDetail');
   box.innerHTML = '<div class="wiki-empty">Загружаю…</div>';
-  const res = await ipcRenderer.invoke('wiki:champion', alias);
+
+  // роль: из пика, если открыт этот же чемпион, иначе мид
+  if (!role) {
+    const pick = (lastState && lastState.champSelect) || {};
+    const picked = pick.myChampionId ? champById(pick.myChampionId) : null;
+    if (picked && picked.alias === alias && pick.myRole) role = pick.myRole;
+    else if (state.pick.alias === alias && state.pick.role) role = state.pick.role;
+    else role = 'middle';
+  }
+
+  const [res, buildRes] = await Promise.all([
+    ipcRenderer.invoke('wiki:champion', alias),
+    ipcRenderer.invoke('build:get', { alias, role }).catch((e) => ({ build: null, error: e.message })),
+  ]);
   if (!res.ok || !res.champion) {
     box.innerHTML = '<div class="wiki-empty">Не удалось загрузить</div>';
     return;
   }
+  const build = buildRes && buildRes.build;
+  const buildError = buildRes && buildRes.error;
   const c = res.champion;
   const splash = 'https://ddragon.leagueoflegends.com/cdn/img/champion/splash/' + c.id + '_0.jpg';
   const spells = c.spells.map((s, i) => `
@@ -143,6 +266,7 @@ async function wikiChampion(alias) {
       ${wikiStat('броня', c.stats.armor)}
       ${wikiStat('скорость', c.stats.movespeed)}
     </div>
+    ${wikiBuildSection(build, role, buildError)}
     <div class="wiki-section">Пассивка</div>
     <div class="wiki-card spell">
       <img src="${dd('/img/passive/' + c.passive.image)}" alt="">
@@ -159,6 +283,10 @@ async function wikiChampion(alias) {
     ${tips(c.enemytips)}
     <div class="wiki-section">Лор</div>
     <div class="wiki-text">${c.lore}</div>`;
+
+  for (const b of box.querySelectorAll('.wiki-role')) {
+    b.onclick = () => wikiChampion(alias, b.dataset.role);
+  }
 }
 
 function wikiItem(id) {

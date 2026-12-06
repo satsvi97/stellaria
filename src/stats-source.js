@@ -65,7 +65,67 @@ function parseBuild(html) {
     if (m[1] !== 'p' && m[1] !== 'r' && !skills.includes(m[1])) skills.push(m[1]);
   }
 
-  return { perkIds, statMods, groups, extraGroups, skills };
+  return {
+    perkIds,
+    statMods,
+    groups,
+    extraGroups,
+    skills,
+    // порядок прокачки по уровням и заклинания призывателя
+    skillRows: parseSkillOrder(html),
+    summoners: parseSummoners(html),
+  };
+}
+
+// На странице несколько подписей «Skill Order» (подсказка, графики, копия в данных).
+// Нужна та, после которой сразу идёт таблица вида «? Q 1 4 5 7 9 …».
+function parseSkillOrder(html) {
+  // таблица порядка прокачки лежит сразу после подписи «Skill Order» и обёртки rx_2
+  let tableAt = -1;
+  const re = /Skill Order/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const at = html.indexOf('q:key="rx_2"', m.index);
+    if (at > 0 && at - m.index < 5000) {
+      tableAt = at;
+      break;
+    }
+  }
+  if (tableAt < 0) return [];
+
+  const seg = html.slice(tableAt, tableAt + 13000);
+  const icons = [...seg.matchAll(/skill68\/[a-z0-9]+_([qwer])\.webp/g)].map((x) => ({
+    at: x.index,
+    skill: x[1].toUpperCase(),
+  }));
+  const rows = [];
+  for (const icon of icons) {
+    if (rows.length && rows[rows.length - 1].skill === icon.skill) continue; // srcset + src
+    rows.push(icon);
+  }
+
+  return rows
+    .map((row, index) => {
+      const next = rows[index + 1];
+      const chunk = seg.slice(row.at, next ? next.at : row.at + 3500);
+      const points = [...chunk.matchAll(/>(\d{1,2})<\/div>/g)]
+        .map((x) => Number(x[1]))
+        .filter((n) => n >= 1 && n <= 18);
+      return { skill: row.skill, points };
+    })
+    .filter((row) => row.points.length);
+}
+
+function parseSummoners(html) {
+  const at = html.indexOf('Summoner Spells');
+  if (at < 0) return [];
+  const seg = html.slice(at, at + 4000);
+  const ids = [...new Set([...seg.matchAll(/spell64\/(\d+)\.webp/g)].map((m) => Number(m[1])))].slice(0, 2);
+  const names = [...seg.matchAll(/alt="([^"]+)"/g)]
+    .map((m) => m[1])
+    .filter((n) => !/skill/i.test(n))
+    .slice(0, 2);
+  return ids.map((id, i) => ({ id, name: names[i] || '' }));
 }
 
 // perkId -> styleId, из Data Dragon runesReforged.json
@@ -145,6 +205,8 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
     stats: parseChampionStats(html),
     groups: parsed.groups,
     skills: parsed.skills,
+    skillRows: parsed.skillRows,
+    summoners: parsed.summoners,
     sourceDate: new Date().toISOString(),
   };
 
@@ -158,8 +220,9 @@ function cachedBuild(cacheDir, patch, championKey, role) {
   if (!fs.existsSync(file)) return null;
   try {
     const build = JSON.parse(fs.readFileSync(file, 'utf8'));
-    // кэш старого формата (до «Дальше / Альтернативы») считаем устаревшим
+    // кэш старого формата (до «Дальше / Альтернативы» и порядка прокачки) считаем устаревшим
     if (!build.items || build.items.later === undefined || !build.stats) return null;
+    if (!build.skillRows || !build.skillRows.length) return null;
     return build;
   } catch {
     return null;

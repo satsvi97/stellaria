@@ -824,6 +824,36 @@ body.locked { overflow: hidden; }
   border: 1px solid var(--line);
 }
 
+/* билд в карточке чемпиона */
+.wiki-build-meta { font-size: 10px; letter-spacing: 0.08em; color: var(--muted); margin-left: 8px; }
+.wiki-roles { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 26px 10px; }
+.wiki-role {
+  padding: 4px 10px; border-radius: 999px; font-size: 11px;
+  background: transparent; border: 1px solid var(--line); color: var(--muted);
+}
+.wiki-role.active { color: var(--text); border-color: var(--pink); background: #2a1440; }
+.wiki-role:hover { color: var(--gold); }
+.wiki-build {
+  display: flex; flex-direction: column; gap: 8px;
+  margin: 0 26px 8px; padding: 14px 16px;
+  border-radius: 16px; background: rgba(22,16,34,0.75); border: 1px solid var(--line);
+}
+.wiki-build-row { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.wiki-build-row > span {
+  width: 86px; flex: none; font-size: 10px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--muted);
+}
+.wiki-build-item {
+  width: 34px; height: 34px; border-radius: 8px;
+  border: 1px solid var(--line); background: #0b0714;
+}
+.wiki-arrow { color: var(--muted); font-size: 12px; }
+.wiki-summoner { display: flex; align-items: center; gap: 5px; }
+.wiki-summoner img { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); }
+.wiki-summoner b { font-size: 12px; font-weight: 500; color: var(--text); }
+.wiki-skill-order { flex: 1; margin-top: 0; gap: 3px; }
+.wiki-skill-order .skill-cell { aspect-ratio: auto; height: 34px; font-size: 12px; }
+
 /* чат в вики */
 .wiki-body { grid-template-columns: 260px minmax(0, 1fr) 330px; }
 .wiki-chat {
@@ -840,4 +870,71 @@ body.locked { overflow: hidden; }
 @media (max-width: 1100px) {
   .wiki-body { grid-template-columns: 220px minmax(0, 1fr); }
   .wiki-chat { display: none; }
+}
+
+/* порядок прокачки: строки умений и клетки уровней */
+.skill-order { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
+.skill-row { display: grid; grid-template-columns: 22px repeat(15, minmax(0, 1fr)); gap: 3px; align-items: center; }
+.skill-name {
+  font-family: Cinzel, serif; font-size: 12px; text-align: center; color: var(--muted);
+}
+.skill-name.Q { color: #9cc4ff; }
+.skill-name.W { color: #ffd0a1; }
+.skill-name.E { color: #a8f0c0; }
+.skill-name.R { color: #ff9ad6; }
+.skill-cell {
+  height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  background: rgba(15,10,24,0.6); border: 1px solid var(--line);
+  font-size: 10px; color: var(--muted);
+}
+.skill-cell.on.Q { border-color: #6aa9ff; color: #9cc4ff; background: #16233a; }
+.skill-cell.on.W { border-color: #ffb86b; color: #ffd0a1; background: #33240f; }
+.skill-cell.on.E { border-color: #7ee0a1; color: #a8f0c0; background: #10291c; }
+.skill-cell.on.R { border-color: var(--pink); color: #ff9ad6; background: #2a1440; }
+
+/* подробный разбор игры */
+.match { cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.match:hover { background: #241634; border-color: #4a2d6b; }
+.match-overlay {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+  padding: 4vh 4vw; background: rgba(6, 4, 10, 0.72); backdrop-filter: blur(4px);
+}
+.match-sheet {
+  width: min(920px, 100%); max-height: 92vh; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #1d1430, #0f0a18);
+  border: 1px solid var(--line); border-radius: 20px; overflow: hidden;
+  box-shadow: 0 24px 80px rgba(0,0,0,0.6);
+}
+.match-sheet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: 1px solid var(--line);
+  background: rgba(29,20,48,0.9);
+}
+.match-sheet-body { padding: 18px 24px 34px; overflow-y: auto; }
+.match-detail-hero { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.match-detail-hero .champ-icon { width: 64px; height: 64px; }
+.match-detail-stats { display: flex; flex-wrap: wrap; gap: 10px; }
+.match-detail-stats .stat {
+  min-width: 104px; padding: 10px 14px; border-radius: 14px;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
+.match-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.chart {
+  padding: 10px 12px 8px; border-radius: 14px;
+  background: rgba(22,16,34,0.8); border: 1px solid var(--line);
+}
+.chart-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.chart-head b { color: var(--gold); font-family: Cinzel, serif; font-size: 16px; }
+.chart svg { width: 100%; height: 90px; display: block; }
+.chart-axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+.match-timeline { display: flex; flex-direction: column; gap: 4px; }
+.tl-row { display: grid; grid-template-columns: 44px 130px 1fr; align-items: center; font-size: 13px; }
+.tl-min { color: var(--muted); }
+.tl-bad { color: var(--pink); }
+.tl-good { color: var(--teal); }
+.match-purchases { display: flex; flex-wrap: wrap; gap: 8px; }
+.purchase { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+@media (max-width: 760px) {
+  .match-charts { grid-template-columns: 1fr; }
+  .skill-row { grid-template-columns: 18px repeat(15, minmax(0, 1fr)); }
 }

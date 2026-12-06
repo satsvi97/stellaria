@@ -4,7 +4,7 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell } = require(
 
 const { LcuClient } = require('./src/lcu');
 const { applyRunes } = require('./src/apply');
-const { applyItemSet } = require('./src/item-set');
+const { applyItemSet, expandComponents } = require('./src/item-set');
 const { fetchBuild, cachedBuild } = require('./src/stats-source');
 const { shouldShowIngame, normalizeIngame } = require('./src/ingame');
 const { parseSession } = require('./src/champselect');
@@ -289,11 +289,11 @@ async function autoImportForChampSelect() {
   const cs = state.champSelect || {};
   if (!cs.active || !cs.myChampionId || !state.clientConnected) return;
   if (cs.myChampionId === lastAutoChampion) return;
-  lastAutoChampion = cs.myChampionId;
 
   const champ = (state.catalog.champions || []).find((c) => c.id === cs.myChampionId);
   const patch = state.catalog.patch;
-  if (!champ || !patch) return;
+  if (!champ || !patch) return; // каталог ещё не загрузился — попробуем на следующем тике
+  lastAutoChampion = cs.myChampionId;
   const role = cs.myRole || 'middle';
 
   let build = null;
@@ -329,11 +329,22 @@ async function autoImportForChampSelect() {
   }
 
   if (appConfig.autoItems !== false && state.summoner && build.items) {
+    const allItems = state.catalog.items || {};
+    const core = expandComponents(build.items.core, allItems);
+    const later = expandComponents(build.items.later, allItems).filter((id) => !core.includes(id));
+    // клиент ужимает иконки, если в блоке больше шести предметов — режем на части
+    const chunk = (type, ids) => {
+      const out = [];
+      for (let i = 0; i < ids.length; i += 6) {
+        out.push({ type: i ? type + ' ' + (i / 6 + 1) : type, items: ids.slice(i, i + 6).map((id) => ({ id, count: 1 })) });
+      }
+      return out;
+    };
     const blocks = [
-      { type: 'Старт', items: (build.items.start || []).map((id) => ({ id, count: 1 })) },
-      { type: 'Ядро', items: (build.items.core || []).map((id) => ({ id, count: 1 })) },
-      { type: 'Дальше', items: (build.items.later || []).map((id) => ({ id, count: 1 })) },
-      { type: 'Альтернативы', items: (build.items.alternatives || []).map((id) => ({ id, count: 1 })) },
+      ...chunk('Старт', build.items.start || []),
+      ...chunk('Ядро', core),
+      ...chunk('Дальше', later),
+      ...chunk('Альтернативы', build.items.alternatives || []),
     ].filter((b) => b.items.length);
     if (blocks.length) {
       for (let attempt = 1; attempt <= 2; attempt++) {
@@ -676,7 +687,7 @@ async function getPostGame() {
 
   for (const id of candidates.slice(0, 4)) {
     const cached = postCache.get(id);
-    if (cached) return { ok: true, post: cached };
+    if (cached && cached.series) return { ok: true, post: cached };
     try {
       const [match, timeline] = await Promise.all([riot.matchById(id), riot.timelineById(id)]);
       const post = analyzePostGame(match, timeline, puuid);
@@ -694,11 +705,11 @@ async function getPostGame() {
 
 ipcMain.handle('postgame:match', async (_e, gameId) => {
   if (!riot || !state.summoner || !gameId) return { ok: false, error: 'нет данных' };
-  const puuid = await ensureRiotPuuid();
-  const id = (riot.platform || 'ru').toUpperCase() + '_' + gameId;
-  const cached = postCache.get(id);
-  if (cached) return { ok: true, post: cached };
   try {
+    const puuid = await ensureRiotPuuid();
+    const id = (riot.platform || 'ru').toUpperCase() + '_' + gameId;
+    const cached = postCache.get(id);
+    if (cached && cached.series) return { ok: true, post: cached };
     const [match, timeline] = await Promise.all([riot.matchById(id), riot.timelineById(id)]);
     const post = analyzePostGame(match, timeline, puuid);
     if (!post) return { ok: false, error: 'не разобрался' };
@@ -706,7 +717,10 @@ ipcMain.handle('postgame:match', async (_e, gameId) => {
     postCache.save();
     return { ok: true, post };
   } catch (err) {
-    return { ok: false, error: err.message };
+    const msg = /401|Unknown apikey/i.test(err.message)
+      ? 'Ключ Riot API истёк — обнови его в настройках.'
+      : err.message;
+    return { ok: false, error: msg };
   }
 });
 

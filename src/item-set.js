@@ -27,6 +27,24 @@ function buildItemSet(championId, name, blocks) {
   };
 }
 
+// Раскрывает финальные предметы в путь закупки: компоненты идут перед своим предметом.
+// Без этого в магазине видно только «ядро», а промежуточных предметов нет.
+function expandComponents(ids, items) {
+  const out = [];
+  const seen = new Set();
+  const add = (id) => {
+    const item = (items || {})[String(id)];
+    if (!item) return;
+    for (const from of item.from || []) add(from);
+    if (!seen.has(String(id))) {
+      seen.add(String(id));
+      out.push(Number(id));
+    }
+  };
+  for (const id of ids || []) add(id);
+  return out;
+}
+
 // Запись набора заменяет весь список, а в ответе на запись клиент отдаёт `itemSets: null`,
 // поэтому результат проверяется повторным GET, а не ответом на PUT/POST (см. docs/NOTES.md).
 async function applyItemSet(lcu, summonerId, championId, name, blocks) {
@@ -46,4 +64,4 @@ async function applyItemSet(lcu, summonerId, championId, name, blocks) {
   return { setId: name, replaced: false };
 }
 
-module.exports = { buildItemSet, applyItemSet };
+module.exports = { buildItemSet, applyItemSet, expandComponents };

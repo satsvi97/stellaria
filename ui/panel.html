@@ -106,6 +106,7 @@
 
             <h2>Скиллы</h2>
             <div id="skills" class="row skills"></div>
+            <div id="skillOrder" class="skill-order"></div>
 
             <h2 id="jungleTitle" class="hidden">Лес — первая минута</h2>
             <div id="jungle" class="hidden"></div>
@@ -327,6 +328,16 @@
             <button id="wikiChatSend" class="primary">→</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div id="matchOverlay" class="match-overlay hidden">
+      <div class="match-sheet">
+        <div class="match-sheet-head">
+          <div class="wiki-brand"><span class="wiki-star">✦</span><span id="matchSheetTitle" class="wiki-title">Разбор игры</span></div>
+          <button id="matchSheetClose" class="icon-btn">✕</button>
+        </div>
+        <div id="matchSheetBody" class="match-sheet-body"></div>
       </div>
     </div>
 

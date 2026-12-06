@@ -11,7 +11,7 @@ const match = {
     gameCreation: 1000,
     gameDuration: 1500,
     queueId: 400,
-    participants: [{ puuid: PUUID, participantId: 3, championId: 18, win: true, kills: 5, deaths: 4, assists: 7 }],
+    participants: [{ puuid: PUUID, participantId: 3, championId: 18, teamId: 100, win: true, kills: 5, deaths: 4, assists: 7 }],
   },
 };
 
@@ -37,6 +37,16 @@ test('reads checkpoints at 10, 15 and 20 minutes', () => {
   assert.strictEqual(r.checkpoints[10].cs, 70);
   assert.strictEqual(r.checkpoints[20].gold, 10000);
   assert.strictEqual(r.checkpoints[15].level, 11);
+});
+
+test('collects a per-minute series and purchases for charts', () => {
+  const r = analyzePostGame(match, timeline, PUUID);
+  assert.strictEqual(r.series.length, 4);
+  assert.strictEqual(r.series[2].minute, 15);
+  assert.strictEqual(r.series[2].gold, 7000);
+  assert.strictEqual(r.series[2].cs, 110);
+  assert.strictEqual(r.purchases.length, 1);
+  assert.strictEqual(r.teamId, 100);
 });
 
 test('collects deaths and objectives', () => {

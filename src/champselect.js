@@ -12,12 +12,15 @@ function parseSession(session) {
   const myTeam = Array.isArray(s.myTeam) ? s.myTeam : [];
   const theirTeam = Array.isArray(s.theirTeam) ? s.theirTeam : [];
   const cell = Number.isInteger(s.localPlayerCellId) ? s.localPlayerCellId : -1;
-  const me = myTeam[cell] || myTeam.find((t) => t && t.assignedPosition) || {};
+  const me = myTeam.find((t) => t && t.cellId === cell)
+    || myTeam[cell]
+    || myTeam.find((t) => t && t.assignedPosition)
+    || {};
 
   // В слепом пике и ARAM чемпион сначала появляется как «намерение», а не как выбор.
   const intents = (Array.isArray(s.actions) ? s.actions : [])
     .flat()
-    .filter((a) => a && a.actorCellId === cell && a.championId)
+    .filter((a) => a && a.actorCellId === cell && a.championId && a.type !== 'ban')
     .map((a) => a.championId);
 
   return {

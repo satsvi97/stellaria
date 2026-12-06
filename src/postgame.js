@@ -44,6 +44,22 @@ function analyzePostGame(match, timeline, puuid) {
 
   const firstItem = purchases.find((p) => p.itemId && p.itemId > 2000) || null;
 
+  // кривые по минутам для графиков: золото, CS, уровень
+  const series = frames
+    .map((f) => {
+      const pf = f.participantFrames && f.participantFrames[String(myId)];
+      if (!pf) return null;
+      return {
+        minute: Math.round((f.timestamp || 0) / 60000),
+        gold: pf.totalGold || 0,
+        cs: (pf.minionsKilled || 0) + (pf.jungleMinionsKilled || 0),
+        level: pf.level || 0,
+        xp: pf.xp || 0,
+      };
+    })
+    .filter(Boolean)
+    .filter((p, i, arr) => i === 0 || p.minute !== arr[i - 1].minute);
+
   const teamKills = (info.participants || [])
     .filter((p) => p.teamId === me.teamId)
     .reduce((s, p) => s + (p.kills || 0), 0);
@@ -81,14 +97,17 @@ function analyzePostGame(match, timeline, puuid) {
     matchId: String((match.metadata && match.metadata.matchId) || info.gameId),
     championId: me.championId,
     win: Boolean(me.win),
+    teamId: me.teamId,
     durationMin,
     queueId: info.queueId || 0,
     isAram,
     createdAt: Number(info.gameCreation) || 0,
     kda: { kills: me.kills, deaths: me.deaths, assists: me.assists },
     checkpoints,
+    series,
     deaths,
     objectives,
+    purchases,
     firstItem,
     kp,
     goldPerMin,
