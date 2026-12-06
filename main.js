@@ -25,7 +25,8 @@ const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 const { validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = require('./src/themes');
 const { BUILTIN_RAIL, mergeRail } = require('./src/rail');
 const { migrateLayout, clampWidget } = require('./src/overlay-layout');
-const { scanPlugins, mergePluginConfig } = require('./src/plugins');
+const { scanPlugins, mergePluginConfig, parseGithubUrl } = require('./src/plugins');
+const { installPlugin, targetDir, githubUrl } = require('./src/plugin-install');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -1019,6 +1020,116 @@ ipcMain.handle('themes:openFolder', async () => {
     fs.mkdirSync(themesDir, { recursive: true });
     // openPath отдаёт строку ошибки вместо исключения
     const error = await shell.openPath(themesDir);
+    return error ? { ok: false, error } : { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+// Плагины: папка — источник правды о том, что установлено, конфиг хранит enabled и источник.
+ipcMain.handle('plugins:list', () => {
+  const scanned = scanPlugins(pluginsDir);
+  if (!scanned) return [];
+  appConfig.plugins = mergePluginConfig(scanned, appConfig.plugins);
+  saveConfig();
+  return scanned.map((item) => {
+    const cfg = appConfig.plugins[item.id] || {};
+    return {
+      id: item.id,
+      name: item.manifest ? item.manifest.name : path.basename(item.dir),
+      version: item.manifest ? item.manifest.version : '',
+      enabled: cfg.enabled !== false,
+      source: typeof cfg.source === 'string' ? cfg.source : '',
+      branch: typeof cfg.branch === 'string' ? cfg.branch : '',
+      subdir: typeof cfg.subdir === 'string' ? cfg.subdir : '',
+      canUpdate: typeof cfg.source === 'string' && Boolean(cfg.source),
+      broken: item.broken ? String(item.broken) : '',
+    };
+  });
+});
+
+ipcMain.handle('plugins:install', async (_e, payload) => {
+  const url = payload && payload.url;
+  const ref = parseGithubUrl(url);
+  const slug = (ref ? ref.repo : 'plugin').replace(/[^a-z0-9-]/gi, '').toLowerCase().slice(0, 32) || 'plugin';
+  const result = await installPlugin({
+    url,
+    rootDir: pluginsDir,
+    tmpDir: path.join(app.getPath('temp'), 'stellaria-plugin-' + slug),
+    fetchFn: fetch,
+  });
+  if (!result.ok) return result;
+  appConfig.plugins = appConfig.plugins || {};
+  appConfig.plugins[result.id] = {
+    source: result.source,
+    version: result.version,
+    branch: result.branch,
+    subdir: result.subdir,
+    url: result.url,
+    enabled: true,
+  };
+  saveConfig();
+  return { ok: true, id: result.id, version: result.version, updated: result.updated };
+});
+
+ipcMain.handle('plugins:update', async (_e, id) => {
+  const target = targetDir(pluginsDir, id);
+  if (!target) return { ok: false, error: 'неверный id плагина' };
+  const cfg = (appConfig.plugins && appConfig.plugins[id]) || null;
+  if (!cfg || typeof cfg.source !== 'string' || !cfg.source) {
+    return { ok: false, error: 'источник неизвестен: плагин поставлен вручную, обновите его сами' };
+  }
+  const [owner, repo] = cfg.source.split('/');
+  const url = (typeof cfg.url === 'string' && cfg.url) || (owner && repo ? githubUrl({ owner, repo, subdir: cfg.subdir }, cfg.branch) : '');
+  if (!url) return { ok: false, error: 'источник неизвестен: в конфиге нет ссылки на репозиторий' };
+
+  const result = await installPlugin({
+    url,
+    rootDir: pluginsDir,
+    tmpDir: path.join(app.getPath('temp'), 'stellaria-plugin-' + id),
+    fetchFn: fetch,
+  });
+  if (!result.ok) return result;
+  appConfig.plugins = appConfig.plugins || {};
+  appConfig.plugins[result.id] = {
+    source: result.source,
+    version: result.version,
+    branch: result.branch,
+    subdir: result.subdir,
+    url: result.url,
+    enabled: cfg.enabled !== false,
+  };
+  saveConfig();
+  return { ok: true, id: result.id, version: result.version, unchanged: cfg.version === result.version && result.updated };
+});
+
+ipcMain.handle('plugins:remove', (_e, id) => {
+  const target = targetDir(pluginsDir, id);
+  if (!target) return { ok: false, error: 'неверный id плагина' };
+  try {
+    fs.rmSync(target, { recursive: true, force: true });
+  } catch (err) {
+    return { ok: false, error: 'папка плагина не удаляется: ' + err.message };
+  }
+  if (appConfig.plugins) delete appConfig.plugins[id];
+  saveConfig();
+  return { ok: true };
+});
+
+ipcMain.handle('plugins:toggle', (_e, id, enabled) => {
+  const target = targetDir(pluginsDir, id);
+  if (!target || !fs.existsSync(target)) return { ok: false, error: 'плагин не установлен' };
+  const on = enabled === true;
+  appConfig.plugins = appConfig.plugins || {};
+  appConfig.plugins[id] = { ...(appConfig.plugins[id] || {}), enabled: on };
+  saveConfig();
+  return { ok: true, enabled: on };
+});
+
+ipcMain.handle('plugins:openFolder', async () => {
+  try {
+    fs.mkdirSync(pluginsDir, { recursive: true });
+    const error = await shell.openPath(pluginsDir);
     return error ? { ok: false, error } : { ok: true };
   } catch (err) {
     return { ok: false, error: err.message };

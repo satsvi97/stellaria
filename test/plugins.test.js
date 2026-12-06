@@ -302,6 +302,27 @@ test('scanPlugins отдаёт id папке-тёзке, а копию с тем
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('scanPlugins не ломает цепочку из трёх плагинов с пересекающимися id', () => {
+  const dir = tempDir();
+  // aa и bb спорят за id «shared»; проигравший bb переименовывается в «bb»,
+  // а у cc свой законный id «bb» — он не должен стать битым из-за этого.
+  put(dir, 'aa/plugin.json', manifest({ id: 'shared' }));
+  put(dir, 'bb/plugin.json', manifest({ id: 'shared' }));
+  put(dir, 'cc/plugin.json', manifest({ id: 'bb' }));
+  for (const name of ['aa', 'bb', 'cc']) {
+    put(dir, name + '/rail/notes.html', '');
+    put(dir, name + '/overlay/camps.html', '');
+  }
+
+  const list = scanPlugins(dir);
+  const byDir = (name) => list.find((p) => path.basename(p.dir) === name);
+  assert.strictEqual(byDir('aa').broken, undefined);
+  assert.match(byDir('bb').broken, /занят/);
+  assert.strictEqual(byDir('cc').broken, undefined);
+  assert.strictEqual(byDir('cc').manifest.id, 'bb');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('mergePluginConfig добавляет новые, хранит выключенные и выбрасывает удалённые', () => {
   const scanned = [
     { id: 'nord', manifest: { id: 'nord' }, dir: 'C:/p/nord' },

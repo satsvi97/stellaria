@@ -251,12 +251,13 @@ function dedupeIds(list) {
       owners.set(item.id, item);
       continue;
     }
+    const id = item.id;
     const exact = (x) => path.basename(x.dir) === x.id;
     const winner = exact(item) && !exact(prev) ? item : prev;
     const loser = winner === item ? prev : item;
     loser.broken = `id «${loser.id}» уже занят папкой «${path.basename(winner.dir)}»`;
     loser.id = path.basename(loser.dir);
-    owners.set(item.id, winner);
+    owners.set(id, winner);
   }
   return list;
 }
