@@ -51,6 +51,9 @@ test('parseGithubUrl отклоняет мусор и чужие хосты', ()
   assert.strictEqual(parseGithubUrl('https://github.com/nord/notes/tree/..'), null);
   assert.strictEqual(parseGithubUrl('https://github.com/nord/notes/tree/main/../secret'), null);
   assert.strictEqual(parseGithubUrl('https://github.com/nord/notes/tree/main/a\\b'), null);
+  assert.strictEqual(parseGithubUrl('https://github.com/nord/notes/tree/main/C:'), null);
+  assert.strictEqual(parseGithubUrl('https://github.com/nord/notes/tree/main/plugins/~nord'), null);
+  assert.strictEqual(parseGithubUrl('https://github.com/nord/notes/tree/main/plugins/\u0007nord'), null);
 });
 
 test('validateManifest принимает валидный манифест и заполняет пустые списки', () => {
@@ -102,7 +105,7 @@ test('validateManifest отклоняет не-объект и пустое им
   assert.strictEqual(validateManifest(manifest({ name: '  ' }), files).ok, false);
 });
 
-test('validateManifest отклоняет entry длиной за пределы папки плагина', () => {
+test('validateManifest отклоняет entry за пределы папки плагина', () => {
   const evil = [
     '../secret.html',
     '../../secret.html',
@@ -119,6 +122,9 @@ test('validateManifest отклоняет entry длиной за пределы
     'rail//notes.html',
     'rail/',
     'rail/notes.html\0.png',
+    '%2e%2e/x',
+    ' rail/notes.html',
+    '\uff0e\uff0e/x',
     '',
     '   ',
     42,
@@ -160,7 +166,15 @@ test('resolvePluginRoot возвращает null при неоднозначн�
   assert.strictEqual(resolvePluginRoot(['a/plugin.json', 'b/plugin.json']), null);
   assert.strictEqual(resolvePluginRoot(['readme.md', 'index.html']), null);
   assert.strictEqual(resolvePluginRoot([]), null);
-  assert.strictEqual(resolvePluginRoot(['a/b/plugin.json']), null);
+  assert.strictEqual(resolvePluginRoot(['a/b/plugin.json']), 'a/b');
+  assert.strictEqual(resolvePluginRoot(['a/b/plugin.json', 'c/d/plugin.json']), null);
+});
+
+test('resolvePluginRoot не доверяет точкам и дискам в списке файлов', () => {
+  assert.strictEqual(resolvePluginRoot(['../plugin.json']), null);
+  assert.strictEqual(resolvePluginRoot(['C:/plugin.json']), null);
+  assert.strictEqual(resolvePluginRoot(['plugins/../plugin.json']), null);
+  assert.strictEqual(resolvePluginRoot(['repo-main/nord/plugin.json', 'repo-main/nord/rail/x.html']), 'repo-main/nord');
 });
 
 test('resolvePluginRoot учитывает заданную подпапку репозитория', () => {

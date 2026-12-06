@@ -35,7 +35,7 @@ function parseGithubUrl(input) {
   result.branch = chunks[3];
   const subdir = chunks.slice(4).join('/');
   if (subdir) {
-    if (/[\\?#]/.test(subdir)) return null;
+    if (/[\\?#:~]/.test(subdir) || /[\u0000-\u001f\u007f]/.test(subdir)) return null;
     if (subdir.split('/').some((part) => part === '' || part === '.' || part === '..')) return null;
     result.subdir = subdir;
   }
@@ -109,7 +109,7 @@ function validateManifest(raw, dirFiles) {
   const fileSet = new Set(
     (Array.isArray(dirFiles) ? dirFiles : [])
       .filter((file) => typeof file === 'string')
-      .map((file) => file.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, ''))
+      .map(cleanPath)
       .filter(Boolean),
   );
 
@@ -142,29 +142,37 @@ function cleanPath(value) {
   return value.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
 }
 
+// Путь из архива — такая же недоверенная строка, как entry: «..» и «C:» дали бы root за папкой.
+function safeSegments(value) {
+  return value.split('/').every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes(':'));
+}
+
 function resolvePluginRoot(files, subdir) {
   const list = (Array.isArray(files) ? files : [])
     .filter((file) => typeof file === 'string')
     .map(cleanPath)
-    .filter(Boolean);
+    .filter((file) => file && safeSegments(file));
 
   const prefix = typeof subdir === 'string' ? cleanPath(subdir) : '';
-  if (prefix && prefix.split('/').some((part) => part === '' || part === '.' || part === '..')) return null;
+  if (prefix && !safeSegments(prefix)) return null;
   const scope = prefix ? prefix + '/' : '';
-  const candidates = [];
+  const candidates = new Set();
   for (const file of list) {
     if (!file.startsWith(scope)) continue;
     const rel = file.slice(scope.length);
-    if (rel === 'plugin.json' && !candidates.includes(prefix)) candidates.push(prefix);
-    else if (/^[^/]+\/plugin\.json$/.test(rel)) {
-      const root = scope + rel.slice(0, rel.length - '/plugin.json'.length);
-      if (!candidates.includes(root)) candidates.push(root);
-    }
+    if (rel === 'plugin.json') candidates.add(prefix);
+    else if (rel.endsWith('/plugin.json')) candidates.add(scope + rel.slice(0, -'/plugin.json'.length));
   }
 
-  // Манифест в корне важнее случайных вложенных копий; иначе нужен ровно один вариант.
-  if (candidates.includes(prefix)) return prefix || '.';
-  return candidates.length === 1 ? candidates[0] : null;
+  // Манифест в корне важнее вложенных копий; иначе побеждает самый верхний уровень,
+  // а равная глубина двух кандидатов — уже неоднозначность.
+  if (candidates.has(prefix)) return prefix || '.';
+  const roots = [...candidates];
+  if (!roots.length) return null;
+  const depth = (root) => root.split('/').length;
+  const min = Math.min(...roots.map(depth));
+  const shallow = roots.filter((root) => depth(root) === min);
+  return shallow.length === 1 ? shallow[0] : null;
 }
 
 module.exports = { parseGithubUrl, validateManifest, resolvePluginRoot };
