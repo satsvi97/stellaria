@@ -1,22 +1,46 @@
+html,
 body {
   background: transparent;
-  padding: 8px;
+  overflow: hidden;
   user-select: none;
   -webkit-app-region: no-drag;
 }
 
-#root,
+/* холст оверлея: координаты виджетов совпадают с координатами окна */
+#canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.widget {
+  position: absolute;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(22, 16, 34, 0.86), rgba(13, 9, 20, 0.92));
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
 .idle {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
   background: linear-gradient(180deg, rgba(22, 16, 34, 0.86), rgba(13, 9, 20, 0.92));
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 12px 14px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  white-space: nowrap;
 }
 
-.idle { color: var(--muted); font-size: 13px; text-align: center; }
-
 .clock {
+  display: flex;
+  align-items: center;
   font-size: 26px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -24,14 +48,19 @@ body {
 }
 
 .stats {
+  display: flex;
+  align-items: center;
   font-size: 15px;
-  margin: 4px 0 8px;
   color: var(--text);
 }
 
 .stats b { color: var(--pink); }
 
-.items { gap: 4px; margin-bottom: 8px; }
+.items {
+  align-content: flex-start;
+  gap: 4px;
+  padding: 4px 6px;
+}
 .items img {
   width: 32px;
   height: 32px;
@@ -49,7 +78,14 @@ body {
 
 /* полоска для перетаскивания окна (двигается, когда включён режим перемещения) */
 .drag-strip {
-  height: 10px; margin: 2px 6px 0;
-  border-radius: 6px; background: rgba(255, 123, 198, 0.18);
-  -webkit-app-region: drag; cursor: move;
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  z-index: 2;
+  height: 10px;
+  border-radius: 6px;
+  background: rgba(255, 123, 198, 0.18);
+  -webkit-app-region: drag;
+  cursor: move;
 }

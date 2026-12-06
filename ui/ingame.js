@@ -1,22 +1,27 @@
 const { ipcRenderer } = require('electron');
 const { timerText } = require('../src/timers');
+const { clampWidget } = require('../src/overlay-layout');
 
 const $ = (id) => document.getElementById(id);
+const WIDGET_IDS = ['clock', 'stats', 'items', 'timers'];
+
+let layout = { w: 0, h: 0, widgets: [] };
+let lastState = {};
 
 function mmss(seconds) {
   const s = Math.max(0, Math.round(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function render(ingame, overlay) {
-  const root = $('root');
+function renderContent(ingame) {
+  const canvas = $('canvas');
   const idle = $('idle');
   if (!ingame) {
-    root.classList.add('hidden');
+    canvas.classList.add('hidden');
     idle.classList.remove('hidden');
     return;
   }
-  root.classList.remove('hidden');
+  canvas.classList.remove('hidden');
   idle.classList.add('hidden');
 
   $('clock').textContent = mmss(ingame.gameTime);
@@ -47,18 +52,32 @@ function render(ingame, overlay) {
   }
 }
 
-function applyOverlay(overlay) {
-  const flags = overlay || { timers: true, stats: true };
-  $('timers').style.display = flags.timers ? '' : 'none';
-  $('stats').style.display = flags.stats ? '' : 'none';
-  $('items').style.display = flags.stats ? '' : 'none';
+// Расставляет блоки по x/y/w/h из раскладки; наличие виджета в ней — единственный
+// источник правды о видимости.
+function renderWidgets(nextLayout, s) {
+  layout = nextLayout || layout;
+  lastState = s || lastState;
+  const byId = new Map();
+  for (const raw of layout.widgets || []) {
+    if (!raw || raw.id === undefined) continue;
+    byId.set(raw.id, Number.isFinite(layout.w) && Number.isFinite(layout.h) ? clampWidget(raw, layout) : raw);
+  }
+  for (const id of WIDGET_IDS) {
+    const el = $(id);
+    const w = byId.get(id);
+    if (!w) {
+      el.classList.add('hidden');
+      continue;
+    }
+    el.classList.remove('hidden');
+    el.style.left = `${w.x}px`;
+    el.style.top = `${w.y}px`;
+    el.style.width = `${w.w}px`;
+    el.style.height = `${w.h}px`;
+  }
+  renderContent(lastState.ingame);
 }
 
-ipcRenderer.on('state', (_e, s) => {
-  applyOverlay(s.overlay);
-  render(s.ingame, s.overlay);
-});
-ipcRenderer.invoke('state:get').then((s) => {
-  applyOverlay(s.overlay);
-  render(s.ingame, s.overlay);
-});
+ipcRenderer.on('state', (_e, s) => renderWidgets(s.overlayLayout, s));
+ipcRenderer.on('overlayLayout', (_e, l) => renderWidgets(l, lastState));
+ipcRenderer.invoke('state:get').then((s) => renderWidgets(s.overlayLayout, s));

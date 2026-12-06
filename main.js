@@ -24,6 +24,7 @@ const { analyzePostGame } = require('./src/postgame');
 const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 const { validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = require('./src/themes');
 const { BUILTIN_RAIL, mergeRail } = require('./src/rail');
+const { migrateLayout } = require('./src/overlay-layout');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -126,6 +127,7 @@ const state = {
   summoner: null,
   champSelect: { active: false, enemies: [], myRole: null, banned: [] },
   ingame: null,
+  overlayLayout: null,
   catalog: { patch: null, champions: [], runeTrees: [], items: {} },
   error: null,
 };
@@ -156,6 +158,14 @@ function holdOnTop() {
   ingameWin.setVisibleOnAllWorkspaces(true);
 }
 
+function showIngame() {
+  if (!ingameWin || ingameWin.isDestroyed()) return;
+  ingameWin.showInactive();
+  // окно могли показать раньше первого опроса — досылаем раскладку и данные
+  ingameWin.webContents.send('overlayLayout', appConfig.overlayLayout);
+  ingameWin.webContents.send('state', slimState());
+}
+
 function syncIngameWindow(ingame) {
   if (!ingameWin) return;
   if (appConfig.overlayEnabled !== true) {
@@ -165,13 +175,13 @@ function syncIngameWindow(ingame) {
   holdOnTop();
   if (ingameManual !== null) {
     const want = ingameManual;
-    if (want && !ingameWin.isVisible()) ingameWin.showInactive();
+    if (want && !ingameWin.isVisible()) showIngame();
     if (!want && ingameWin.isVisible()) ingameWin.hide();
     return;
   }
   if (ingame) {
     if (appConfig.autoIngame === false) return;
-    if (!ingameWin.isVisible()) ingameWin.showInactive();
+    if (!ingameWin.isVisible()) showIngame();
   } else if (ingameWin.isVisible() && Date.now() - lastGameAt > 10000) {
     ingameWin.hide();
   }
@@ -258,7 +268,7 @@ async function poll() {
     }
 
     await autoImportForChampSelect();
-    state.overlay = { timers: appConfig.overlayTimers !== false, stats: appConfig.overlayStats !== false };
+    state.overlayLayout = appConfig.overlayLayout;
     send('state', slimState());
   } finally {
     polling = false;
@@ -386,9 +396,10 @@ function createPanel() {
 }
 
 function createIngameWindow() {
+  const layout = migrateLayout(appConfig);
   ingameWin = new BrowserWindow({
-    width: 320,
-    height: 420,
+    width: layout.w,
+    height: layout.h,
     x: (appConfig.ingameBounds && appConfig.ingameBounds.x) || 20,
     y: (appConfig.ingameBounds && appConfig.ingameBounds.y) || 120,
     frame: false,
@@ -429,7 +440,7 @@ function toggleIngame() {
   if (!ingameWin || appConfig.overlayEnabled !== true) return;
   // Ручное переключение не должно перебиваться опросом — до конца текущего матча/паузы.
   ingameManual = !ingameWin.isVisible();
-  if (ingameManual) ingameWin.showInactive();
+  if (ingameManual) showIngame();
   else ingameWin.hide();
 }
 
@@ -1047,6 +1058,10 @@ ipcMain.handle('window:ingame', () => {
 app.whenReady().then(async () => {
   app.setAppUserModelId('com.stellaria.app');
   state.appVersion = app.getVersion();
+  // миграция старой раскладки оверлея — один раз, чтобы результат не терялся
+  appConfig.overlayLayout = migrateLayout(appConfig);
+  saveConfig();
+  state.overlayLayout = appConfig.overlayLayout;
   createPanel();
   createIngameWindow();
   createTray();
