@@ -206,6 +206,16 @@
               <span><b>Включить оверлей</b><small>Отдельное окно поверх игры. Сейчас выключен — пока не отполируем</small></span>
               <input type="checkbox" id="setOverlayEnabled" class="switch" />
             </label>
+            <div class="field-row">
+              <label class="field">
+                <span data-i18n="set_overlay_w">Ширина оверлея</span>
+                <input type="number" id="setOverlayW" min="320" max="2560" step="10" />
+              </label>
+              <label class="field">
+                <span data-i18n="set_overlay_h">Высота оверлея</span>
+                <input type="number" id="setOverlayH" min="240" max="1440" step="10" />
+              </label>
+            </div>
             <div class="field">
               <button type="button" id="setOverlayEdit" class="primary" data-i18n="set_overlay_edit">Разложить оверлей</button>
               <div class="muted small" id="setOverlayEditHint"></div>

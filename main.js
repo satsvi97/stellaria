@@ -24,7 +24,7 @@ const { analyzePostGame } = require('./src/postgame');
 const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 const { validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = require('./src/themes');
 const { BUILTIN_RAIL, mergeRail } = require('./src/rail');
-const { migrateLayout, clampWidget } = require('./src/overlay-layout');
+const { migrateLayout, clampWidget, clampCanvasSize } = require('./src/overlay-layout');
 const { scanPlugins, mergePluginConfig, parseGithubUrl } = require('./src/plugins');
 const { pluginFilePath } = require('./src/plugin-file');
 const { installPlugin, targetDir, githubUrl } = require('./src/plugin-install');
@@ -56,20 +56,28 @@ const pluginsDir = path.join(app.getPath('userData'), 'plugins');
 // Включённые плагины с их виджетами — берутся из папки, а не из конфига.
 // Опрос каждую секунду не должен читать диск: кэш обновляют только IPC плагинов и старт.
 let pluginWidgets = [];
+// id виджетов всех найденных плагинов, включая выключенные: их места в config.rail
+// должны переживать выключение и следующий drag&drop.
+let pluginRailAllIds = [];
 
 function setPluginWidgets(scanned) {
   if (!scanned) return; // папка не читается — оставляем прошлое состояние
   pluginWidgets = scanned
     .filter((item) => item.manifest && !item.broken && ((appConfig.plugins || {})[item.id] || {}).enabled !== false)
-    .map((item) => ({ id: item.id, name: item.manifest.name, rail: item.manifest.rail, overlay: item.manifest.overlay }));
+    .map((item) => ({
+      id: item.id,
+      name: item.manifest.name,
+      version: item.manifest.version,
+      rail: item.manifest.rail,
+      overlay: item.manifest.overlay,
+    }));
+  pluginRailAllIds = scanned
+    .filter((item) => item.manifest && Array.isArray(item.manifest.rail))
+    .reduce((ids, item) => ids.concat(item.manifest.rail.map((w) => item.id + ':' + w.id)), []);
 }
 
 function refreshPluginWidgets() {
   setPluginWidgets(scanPlugins(pluginsDir));
-}
-
-function pluginRailIds() {
-  return pluginWidgets.reduce((ids, p) => ids.concat((p.rail || []).map((w) => p.id + ':' + w.id)), []);
 }
 
 function pluginOverlayIds() {
@@ -96,14 +104,23 @@ async function handlePluginFile(request) {
 let riot = null;
 let riotPuuid = null;
 let appConfig = {};
+const CONFIG_PATH = path.join(app.getPath('userData'), 'config.json');
+// Сбой чтения (EBUSY, права, битый JSON) не должен превращаться в пустой конфиг,
+// которым мы затрём рабочий файл при первом же saveConfig.
+let configLoaded = false;
+let configError = null;
 try {
-  const cfgPath = path.join(app.getPath('userData'), 'config.json');
-  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8').replace(/^\uFEFF/, ''));
+  const cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8').replace(/^\uFEFF/, ''));
   appConfig = cfg;
-  console.log('[riot] config:', cfgPath, 'key:', cfg.riotApiKey ? cfg.riotApiKey.slice(0, 10) + '...' + cfg.riotApiKey.slice(-4) : 'нет');
+  configLoaded = true;
+  console.log('[riot] config:', CONFIG_PATH, 'key:', cfg.riotApiKey ? cfg.riotApiKey.slice(0, 10) + '...' + cfg.riotApiKey.slice(-4) : 'нет');
   if (cfg.riotApiKey) riot = new RiotApi({ apiKey: cfg.riotApiKey, platform: cfg.platform, region: cfg.region });
+  try {
+    fs.copyFileSync(CONFIG_PATH, CONFIG_PATH + '.bak');
+  } catch {}
 } catch (e) {
   console.log('[riot] config не прочитан:', e.message);
+  configError = 'config.json не прочитан — настройки не перезаписываю, файл оставлен как есть: ' + e.message;
   riot = null;
 }
 
@@ -178,7 +195,7 @@ const state = {
   ingame: null,
   overlayLayout: null,
   catalog: { patch: null, champions: [], runeTrees: [], items: {} },
-  error: null,
+  error: configError || null,
 };
 
 let panel = null;
@@ -272,7 +289,7 @@ async function poll() {
       const summoner = await lcu.get('/lol-summoner/v1/current-summoner');
       state.summoner = summoner;
       state.clientConnected = true;
-      state.error = null;
+      state.error = configError || null;
       if (!state.title) {
         try {
           const summary = await lcu.get('/lol-challenges/v1/summary-player-data/local-player');
@@ -766,9 +783,23 @@ async function buildTierList(role) {
   tierJobs.delete(role);
 }
 
-function saveConfig() {
+// force — явное действие игрока (настройки, порядок рельса, установка плагина): только оно
+// может записать конфиг, если стартовое чтение не удалось. Иначе рабочий файл затрётся пустым.
+function saveConfig(force) {
+  if (!configLoaded && !force) return;
   try {
-    fs.writeFileSync(path.join(app.getPath('userData'), 'config.json'), JSON.stringify(appConfig, null, 2), 'utf8');
+    const body = JSON.stringify(appConfig, null, 2);
+    const tmp = CONFIG_PATH + '.tmp';
+    fs.writeFileSync(tmp, body, 'utf8');
+    try {
+      fs.renameSync(tmp, CONFIG_PATH);
+    } catch {
+      // на Windows rename поверх существующего файла иногда не проходит — пишем напрямую
+      fs.writeFileSync(CONFIG_PATH, body, 'utf8');
+      try { fs.unlinkSync(tmp); } catch {}
+    }
+    configLoaded = true;
+    configError = null;
   } catch (e) {
     console.error('[config] не сохранился:', e.message);
   }
@@ -1119,7 +1150,7 @@ ipcMain.handle('plugins:install', async (_e, payload) => {
     // Переустановка не включает выключенный плагин.
     enabled: prev ? prev.enabled !== false : true,
   };
-  saveConfig();
+  saveConfig(true);
   refreshPluginWidgets();
   return { ok: true, id: result.id, version: result.version, replaced: result.replaced };
 });
@@ -1153,7 +1184,7 @@ ipcMain.handle('plugins:update', async (_e, id) => {
     url: result.url,
     enabled: cfg.enabled !== false,
   };
-  saveConfig();
+  saveConfig(true);
   refreshPluginWidgets();
   return { ok: true, id: result.id, version: result.version, unchanged: cfg.version === result.version, replaced: result.replaced };
 });
@@ -1167,7 +1198,7 @@ ipcMain.handle('plugins:remove', (_e, id) => {
     return { ok: false, error: 'папка плагина не удаляется: ' + err.message };
   }
   if (appConfig.plugins) delete appConfig.plugins[id];
-  saveConfig();
+  saveConfig(true);
   refreshPluginWidgets();
   return { ok: true };
 });
@@ -1178,7 +1209,7 @@ ipcMain.handle('plugins:toggle', (_e, id, enabled) => {
   const on = enabled === true;
   appConfig.plugins = appConfig.plugins || {};
   appConfig.plugins[id] = { ...(appConfig.plugins[id] || {}), enabled: on };
-  saveConfig();
+  saveConfig(true);
   refreshPluginWidgets();
   return { ok: true, enabled: on };
 });
@@ -1193,22 +1224,27 @@ ipcMain.handle('plugins:openFolder', async () => {
   }
 });
 
-ipcMain.handle('config:get', () => ({
-  theme: appConfig.theme || '',
-  overlayEnabled: appConfig.overlayEnabled === true,
-  overlayTimers: appConfig.overlayTimers !== false,
-  overlayStats: appConfig.overlayStats !== false,
-  autoRunes: appConfig.autoRunes !== false,
-  autoItems: appConfig.autoItems !== false,
-  autoIngame: appConfig.autoIngame !== false,
-  riotKey: Boolean(appConfig.riotApiKey),
-  riotKeyTail: appConfig.riotApiKey ? appConfig.riotApiKey.slice(-4) : '',
-  aiBaseUrl: appConfig.aiBaseUrl || '',
-  aiModel: appConfig.aiModel || '',
-  hasAiKey: Boolean(appConfig.aiApiKey),
-  animations: appConfig.animations !== false,
-  rail: appConfig.rail || [],
-}));
+ipcMain.handle('config:get', () => {
+  const layout = migrateLayout(appConfig);
+  return {
+    theme: appConfig.theme || '',
+    overlayEnabled: appConfig.overlayEnabled === true,
+    overlayW: layout.w,
+    overlayH: layout.h,
+    overlayTimers: appConfig.overlayTimers !== false,
+    overlayStats: appConfig.overlayStats !== false,
+    autoRunes: appConfig.autoRunes !== false,
+    autoItems: appConfig.autoItems !== false,
+    autoIngame: appConfig.autoIngame !== false,
+    riotKey: Boolean(appConfig.riotApiKey),
+    riotKeyTail: appConfig.riotApiKey ? appConfig.riotApiKey.slice(-4) : '',
+    aiBaseUrl: appConfig.aiBaseUrl || '',
+    aiModel: appConfig.aiModel || '',
+    hasAiKey: Boolean(appConfig.aiApiKey),
+    animations: appConfig.animations !== false,
+    rail: appConfig.rail || [],
+  };
+});
 
 ipcMain.handle('config:set', (_e, patch) => {
   if (typeof patch.riotApiKey === 'string') {
@@ -1228,18 +1264,52 @@ ipcMain.handle('config:set', (_e, patch) => {
   }
   if (typeof patch.overlayTimers === 'boolean') appConfig.overlayTimers = patch.overlayTimers;
   if (typeof patch.overlayStats === 'boolean') appConfig.overlayStats = patch.overlayStats;
+  if (patch.overlayW !== undefined || patch.overlayH !== undefined) {
+    const base = migrateLayout(appConfig);
+    const size = clampCanvasSize(
+      patch.overlayW !== undefined ? patch.overlayW : base.w,
+      patch.overlayH !== undefined ? patch.overlayH : base.h
+    );
+    appConfig.overlayLayout = { ...base, w: size.w, h: size.h };
+    state.overlayLayout = appConfig.overlayLayout;
+    if (ingameWin && !ingameWin.isDestroyed()) {
+      const b = ingameWin.getBounds();
+      ingameWin.setBounds({ x: b.x, y: b.y, width: size.w, height: size.h });
+      ingameWin.webContents.send('overlayLayout', appConfig.overlayLayout);
+    }
+  }
   if (typeof patch.autoRunes === 'boolean') appConfig.autoRunes = patch.autoRunes;
   if (typeof patch.autoItems === 'boolean') appConfig.autoItems = patch.autoItems;
   if (typeof patch.autoIngame === 'boolean') appConfig.autoIngame = patch.autoIngame;
-  saveConfig();
+  saveConfig(true);
   return { ok: true };
 });
+
+// Порядок приходит только по видимым карточкам: выключенного плагина нет в DOM.
+// Возвращаем такие id на их прежние места, а видимые расставляем в новом порядке.
+function mergeRailOrder(order, previous, available) {
+  const known = new Set(available);
+  const incoming = [];
+  for (const id of order) {
+    if (typeof id === 'string' && known.has(id) && !incoming.includes(id)) incoming.push(id);
+  }
+  const visible = new Set(incoming);
+  const result = [];
+  let next = 0;
+  for (const id of mergeRail(previous, available)) {
+    if (visible.has(id) && next < incoming.length) result.push(incoming[next++]);
+    else result.push(id);
+  }
+  while (next < incoming.length) result.push(incoming[next++]);
+  return result;
+}
 
 // порядок карточек рельса: принимаем только известные id, остальное выбрасываем
 ipcMain.handle('rail:save', (_e, order) => {
   if (!Array.isArray(order)) return { ok: false, error: 'rail: ожидался массив' };
-  appConfig.rail = mergeRail(order.filter((id) => typeof id === 'string'), BUILTIN_RAIL.map((w) => w.id).concat(pluginRailIds()));
-  saveConfig();
+  const available = BUILTIN_RAIL.map((w) => w.id).concat(pluginRailAllIds);
+  appConfig.rail = mergeRailOrder(order, appConfig.rail || [], available);
+  saveConfig(true);
   return { ok: true, rail: appConfig.rail };
 });
 
@@ -1339,7 +1409,7 @@ ipcMain.handle('overlay:layoutSave', (_e, raw) => {
   }
   appConfig.overlayLayout = { w: base.w, h: base.h, widgets };
   state.overlayLayout = appConfig.overlayLayout;
-  saveConfig();
+  saveConfig(true);
   send('overlayLayout', appConfig.overlayLayout);
   return { ok: true, layout: appConfig.overlayLayout };
 });

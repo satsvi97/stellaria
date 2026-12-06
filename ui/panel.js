@@ -48,6 +48,7 @@ function pluginRailItems() {
         key: p.id + ':' + w.id,
         plugin: p,
         widget: w,
+        version: p.version || '',
         title: typeof w.title === 'string' && w.title.trim() ? w.title : t('plugins_widget_frame'),
         h: clampSize(w.h, 40, 800, 220),
         entry: typeof w.entry === 'string' ? w.entry : '',
@@ -157,6 +158,7 @@ function railCardPlugin(item) {
   card.className = 'card rail-card plugin-card';
   card.dataset.widget = item.key;
   card.dataset.sig = item.h + '|' + item.title;
+  card.dataset.version = item.version;
   card.dataset.entry = item.entry;
   card.draggable = true;
 
@@ -178,10 +180,10 @@ function railCardPlugin(item) {
 }
 
 // Обновляем карточки, когда изменился манифест. Размер и заголовок правим на месте,
-// iframe не пересоздаём; другой entry — новый URL, такую карточку собираем заново.
+// iframe не пересоздаём; новая версия плагина или другой entry — новый URL, собираем заново.
 function syncPluginRail() {
   const items = pluginRailItems();
-  const sig = JSON.stringify(items.map((i) => [i.key, i.h, i.title, i.entry]));
+  const sig = JSON.stringify(items.map((i) => [i.key, i.h, i.title, i.entry, i.version]));
   if (sig === pluginSig) return;
   pluginSig = sig;
 
@@ -197,6 +199,12 @@ function syncPluginRail() {
     const card = existing.get(item.key);
     const cardSig = item.h + '|' + item.title;
     if (!card) {
+      rail.appendChild(railCardPlugin(item));
+      continue;
+    }
+    // Обновили плагин: файлы по старым URL уже другие, старый документ в iframe не перезагрузить.
+    if (card.dataset.version !== item.version) {
+      card.remove();
       rail.appendChild(railCardPlugin(item));
       continue;
     }
@@ -1636,8 +1644,11 @@ $('themeSave').onclick = async () => {
     ? res.file
     : ((themesCache.find((th) => th.name === draft.name) || {}).file || '');
   selectTheme(file);
-  // перезаписали тему, которая стояла до открытия настроек, — при «Закрыть» показываем новую версию
-  if (file && file === settingsThemeSaved) settingsThemeSnapshot = loadTheme(file, themesCache);
+  // «Сохранить» в редакторе = сохранить и сделать активной: следующий «Закрыть» не откатит выбор.
+  await ipcRenderer.invoke('config:set', { theme: file });
+  $('setTheme').value = file;
+  settingsThemeSaved = file;
+  settingsThemeSnapshot = loadTheme(file, themesCache);
   $('themeHint').textContent = t('theme_saved');
 };
 
@@ -1666,6 +1677,8 @@ async function openSettings() {
   $('setAiModel').value = cfg.aiModel || '';
   $('setStatsSource').value = 'lolalytics';
   $('setOverlayEnabled').checked = cfg.overlayEnabled;
+  $('setOverlayW').value = cfg.overlayW;
+  $('setOverlayH').value = cfg.overlayH;
 
   await loadThemesCache();
   fillThemeSelect();
@@ -1749,6 +1762,10 @@ $('settingsSave').onclick = async () => {
     aiBaseUrl: $('setAiUrl').value,
     aiModel: $('setAiModel').value,
   };
+  const overlayW = Number($('setOverlayW').value);
+  const overlayH = Number($('setOverlayH').value);
+  if (overlayW > 0) patch.overlayW = overlayW;
+  if (overlayH > 0) patch.overlayH = overlayH;
   pickModifier = $('setPickMod').value;
   localStorage.setItem('pickModifier', pickModifier);
   if ($('setRiotKey').value.trim()) patch.riotApiKey = $('setRiotKey').value.trim();

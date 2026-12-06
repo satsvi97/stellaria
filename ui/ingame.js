@@ -124,9 +124,9 @@ function defaultPluginRect(widget) {
 }
 
 // Отпечаток overlay-виджета из манифеста: заголовок и размеры правятся на месте,
-// смена entry — другой URL, такую карточку собираем заново.
-function overlaySig(widget) {
-  return [widget.title || '', widget.w, widget.h, widget.entry || ''].join('|');
+// смена entry или версии плагина — другой документ, такую карточку собираем заново.
+function overlaySig(widget, version) {
+  return [widget.title || '', widget.w, widget.h, widget.entry || '', version || ''].join('|');
 }
 
 function createPluginBlock(item) {
@@ -147,7 +147,8 @@ function createPluginBlock(item) {
   const entry = {
     block,
     frame,
-    sig: overlaySig(item.widget),
+    sig: overlaySig(item.widget, item.plugin.version),
+    version: item.plugin.version || '',
     entry: typeof item.widget.entry === 'string' ? item.widget.entry : '',
   };
   pluginFrames.set(item.key, entry);
@@ -165,15 +166,17 @@ function renderPluginWidgets(byId) {
   }
   for (const item of want) {
     const entryPath = typeof item.widget.entry === 'string' ? item.widget.entry : '';
+    const version = item.plugin.version || '';
     let entry = pluginFrames.get(item.key);
-    if (entry && entry.entry !== entryPath) {
+    // Обновили плагин: по тем же URL теперь другие файлы, iframe надо пересоздать.
+    if (entry && (entry.entry !== entryPath || entry.version !== version)) {
       entry.block.remove();
       pluginFrames.delete(item.key);
       entry = null;
     }
     if (!entry) entry = createPluginBlock(item);
 
-    const sig = overlaySig(item.widget);
+    const sig = overlaySig(item.widget, version);
     if (entry.sig !== sig) {
       // манифест поменялся: заголовок и размер из манифеста, iframe живёт дальше
       entry.sig = sig;

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { DEFAULT_LAYOUT, migrateLayout, clampWidget, upsertWidget, removeWidget } = require('../src/overlay-layout');
+const { DEFAULT_LAYOUT, migrateLayout, clampCanvasSize, clampWidget, upsertWidget, removeWidget } = require('../src/overlay-layout');
 
 test('старый конфиг без раскладки не теряет таймеры', () => {
   const l = migrateLayout({ overlayTimers: true, overlayStats: true });
@@ -76,6 +76,44 @@ test('upsert добавляет и заменяет без дублей, не т
   assert.strictEqual(moved.widgets[0].x, 40);
   assert.strictEqual(base.widgets.length, 1);
   assert.strictEqual(base.widgets[0].x, 16);
+});
+
+test('нулевой или отрицательный холст не доходит до окна — падаем в дефолт', () => {
+  for (const bad of [{ w: 0, h: 480 }, { w: 640, h: 0 }, { w: -100, h: 480 }, { w: 640, h: -1 }]) {
+    const l = migrateLayout({ overlayLayout: { ...bad, widgets: [{ id: 'clock', x: 9, y: 9, w: 120, h: 48 }] } });
+    assert.strictEqual(l.w, DEFAULT_LAYOUT.w);
+    assert.strictEqual(l.h, DEFAULT_LAYOUT.h);
+    assert.deepStrictEqual(l.widgets.map((w) => w.id), ['clock']);
+  }
+});
+
+test('гигантский холст не доходит до окна — падаем в дефолт', () => {
+  for (const bad of [{ w: 9000, h: 480 }, { w: 640, h: 9000 }, { w: 8193, h: 480 }]) {
+    const l = migrateLayout({ overlayLayout: { ...bad, widgets: [] } });
+    assert.strictEqual(l.w, DEFAULT_LAYOUT.w);
+    assert.strictEqual(l.h, DEFAULT_LAYOUT.h);
+  }
+});
+
+test('дробный размер холста не считается раскладкой', () => {
+  const l = migrateLayout({ overlayLayout: { w: 640.5, h: 480, widgets: [] } });
+  assert.strictEqual(l.w, DEFAULT_LAYOUT.w);
+});
+
+test('migrateLayout никогда не отдаёт нулевой или отрицательный холст', () => {
+  const layouts = [{ w: 0, h: 0 }, { w: -5, h: -5 }, { w: 99999, h: 99999 }, { w: 800, h: 600 }, undefined];
+  for (const overlayLayout of layouts) {
+    const l = migrateLayout({ overlayLayout });
+    assert.ok(l.w > 0 && l.h > 0, JSON.stringify(overlayLayout));
+    assert.ok(l.w <= 2560 && l.h <= 1440);
+  }
+});
+
+test('размер холста из настроек клампится в диапазон окна', () => {
+  assert.deepStrictEqual(clampCanvasSize(500, 400), { w: 500, h: 400 });
+  assert.deepStrictEqual(clampCanvasSize(100, 100), { w: 320, h: 240 });
+  assert.deepStrictEqual(clampCanvasSize(9999, 9999), { w: 2560, h: 1440 });
+  assert.deepStrictEqual(clampCanvasSize('x', null), { w: DEFAULT_LAYOUT.w, h: DEFAULT_LAYOUT.h });
 });
 
 test('remove убирает только указанный виджет', () => {

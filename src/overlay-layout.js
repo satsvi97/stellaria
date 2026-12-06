@@ -1,5 +1,10 @@
 const MIN_WIDGET = 10;
 
+// Холст, который окно реально умеет открыть: ноль/минус роняют BrowserWindow внутри whenReady.
+const MAX_CANVAS = 8192;
+const CANVAS_W = [320, 2560];
+const CANVAS_H = [240, 1440];
+
 const DEFAULT_LAYOUT = {
   w: 640,
   h: 480,
@@ -10,6 +15,20 @@ const DEFAULT_LAYOUT = {
     { id: 'timers', x: 16, y: 168, w: 280, h: 180 },
   ],
 };
+
+function clampCanvasSide(value, min, max, fallback) {
+  const n = Math.round(Number(value));
+  if (value === null || value === undefined || value === '' || !Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+// Размер холста из настроек: целые в диапазоне окна, иначе дефолт.
+function clampCanvasSize(w, h) {
+  return {
+    w: clampCanvasSide(w, CANVAS_W[0], CANVAS_W[1], DEFAULT_LAYOUT.w),
+    h: clampCanvasSide(h, CANVAS_H[0], CANVAS_H[1], DEFAULT_LAYOUT.h),
+  };
+}
 
 function clampWidget(widget, layout) {
   const w = Math.max(MIN_WIDGET, Math.round(Number(widget.w)) || MIN_WIDGET);
@@ -23,9 +42,12 @@ function clampWidget(widget, layout) {
   };
 }
 
+// Ручная правка config.json не должна доносить до окна 0, минус или гигантский холст.
 function isLayout(value) {
   return Boolean(value) && typeof value === 'object'
-    && Number.isFinite(value.w) && Number.isFinite(value.h) && Array.isArray(value.widgets);
+    && Number.isInteger(value.w) && Number.isInteger(value.h)
+    && value.w > 0 && value.h > 0 && value.w <= MAX_CANVAS && value.h <= MAX_CANVAS
+    && Array.isArray(value.widgets);
 }
 
 // Миграция один раз при старте: старая семантика — флаг false прячет блок.
@@ -34,10 +56,20 @@ function migrateLayout(cfg) {
   const config = cfg || {};
   if (isLayout(config.overlayLayout)) {
     const saved = config.overlayLayout;
+    const layout = clampCanvasSize(saved.w, saved.h);
     const widgets = saved.widgets
       .filter((w) => w && w.id !== undefined)
-      .map((w) => clampWidget(w, saved));
-    return { w: saved.w, h: saved.h, widgets };
+      .map((w) => clampWidget(w, layout));
+    return { w: layout.w, h: layout.h, widgets };
+  }
+  // Руками сломанный холст: берём дефолтный размер, а сохранённые блоки зажимаем в него.
+  const broken = config.overlayLayout;
+  if (broken && typeof broken === 'object' && Array.isArray(broken.widgets)) {
+    const layout = { w: DEFAULT_LAYOUT.w, h: DEFAULT_LAYOUT.h };
+    const widgets = broken.widgets
+      .filter((w) => w && w.id !== undefined)
+      .map((w) => clampWidget(w, layout));
+    return { ...layout, widgets };
   }
   const timers = config.overlayTimers !== false;
   const stats = config.overlayStats !== false;
@@ -60,4 +92,4 @@ function removeWidget(layout, id) {
   return { ...layout, widgets: layout.widgets.filter((w) => w.id !== id) };
 }
 
-module.exports = { DEFAULT_LAYOUT, migrateLayout, clampWidget, upsertWidget, removeWidget };
+module.exports = { DEFAULT_LAYOUT, CANVAS_W, CANVAS_H, migrateLayout, clampCanvasSize, clampWidget, upsertWidget, removeWidget };
