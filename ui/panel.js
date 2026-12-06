@@ -26,8 +26,38 @@ let currentTab = 'build';
 let pluginWidgets = [];
 let pluginSig = '';
 
+// id виджета из чужого манифеста: мусорные и дубли не должны превращаться в карточки/фреймы
+const WIDGET_ID = /^[a-z0-9-]{1,32}$/;
+
+function clampSize(value, min, max, fallback) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+// Собранные rail-виджеты: дедуп по id внутри плагина, высота зажата в разумные рамки.
+function pluginRailItems() {
+  const items = [];
+  for (const p of pluginWidgets) {
+    if (!p || typeof p.id !== 'string') continue;
+    const seen = new Set();
+    for (const w of p.rail || []) {
+      if (!w || typeof w.id !== 'string' || !WIDGET_ID.test(w.id) || seen.has(w.id)) continue;
+      seen.add(w.id);
+      items.push({
+        key: p.id + ':' + w.id,
+        plugin: p,
+        widget: w,
+        title: typeof w.title === 'string' && w.title.trim() ? w.title : t('plugins_widget_frame'),
+        h: clampSize(w.h, 40, 800, 220),
+        entry: typeof w.entry === 'string' ? w.entry : '',
+      });
+    }
+  }
+  return items;
+}
+
 function pluginRailKeys() {
-  return pluginWidgets.reduce((ids, p) => ids.concat((p.rail || []).map((w) => p.id + ':' + w.id)), []);
+  return pluginRailItems().map((item) => item.key);
 }
 
 function railCardProfile() {
@@ -94,55 +124,88 @@ function pluginFileUrl(id, entry) {
   return 'plugin-file://' + id + '/' + String(entry).split('/').map(encodeURIComponent).join('/');
 }
 
+// Только то, что нужно виджету: каталог Data Dragon (тысячи чемпионов/предметов)
+// в чужой iframe не уходит.
+function pluginPayload() {
+  const s = lastState || {};
+  return {
+    summoner: s.summoner || null,
+    champSelect: s.champSelect || null,
+    ingame: s.ingame || null,
+    plugins: pluginWidgets,
+    overlayLayout: s.overlayLayout || null,
+  };
+}
+
 function postPluginState(frame) {
   const win = frame && frame.contentWindow;
   if (!win) return;
   try {
-    win.postMessage({ type: 'state', state: lastState }, '*');
+    win.postMessage({ type: 'state', state: pluginPayload() }, '*');
   } catch {}
 }
 
-function railCardPlugin(plugin, widget) {
+function railCardPlugin(item) {
   const card = document.createElement('section');
   card.className = 'card rail-card plugin-card';
-  card.dataset.widget = plugin.id + ':' + widget.id;
+  card.dataset.widget = item.key;
+  card.dataset.sig = item.h + '|' + item.title;
+  card.dataset.entry = item.entry;
   card.draggable = true;
 
   const title = document.createElement('h2');
   title.className = 'plugin-card-title';
-  title.textContent = widget.title || t('plugins_widget_frame');
+  title.textContent = item.title;
   card.appendChild(title);
 
   const frame = document.createElement('iframe');
   frame.className = 'plugin-frame';
   // allow-same-origin вместе с allow-scripts снял бы песочницу целиком.
   frame.setAttribute('sandbox', 'allow-scripts');
-  frame.title = widget.title || t('plugins_widget_frame');
-  frame.style.height = (Number(widget.h) || 220) + 'px';
+  frame.title = item.title;
+  frame.style.height = item.h + 'px';
   frame.addEventListener('load', () => postPluginState(frame));
-  frame.src = pluginFileUrl(plugin.id, widget.entry);
+  frame.src = pluginFileUrl(item.plugin.id, item.entry);
   card.appendChild(frame);
   return card;
 }
 
-// Пересобираем рельс только когда изменился набор/размеры/заголовки виджетов:
-// поллинг состояния не должен перезагружать iframe и терять его состояние.
+// Обновляем карточки, когда изменился манифест. Размер и заголовок правим на месте,
+// iframe не пересоздаём; другой entry — новый URL, такую карточку собираем заново.
 function syncPluginRail() {
-  const sig = JSON.stringify(pluginWidgets.map((p) => [p.id, p.name, p.rail || []]));
+  const items = pluginRailItems();
+  const sig = JSON.stringify(items.map((i) => [i.key, i.h, i.title, i.entry]));
   if (sig === pluginSig) return;
   pluginSig = sig;
+
   const rail = $('rail');
-  const wanted = new Set(pluginRailKeys());
-  const existing = new Set();
-  for (const card of [...rail.querySelectorAll('.rail-card.plugin-card')]) {
-    if (wanted.has(card.dataset.widget)) existing.add(card.dataset.widget);
-    else card.remove(); // выключенный или удалённый плагин не оставляет iframe
+  const existing = new Map();
+  for (const card of [...rail.querySelectorAll('.rail-card.plugin-card')]) existing.set(card.dataset.widget, card);
+  const wanted = new Set(items.map((i) => i.key));
+  for (const [key, card] of existing) {
+    if (!wanted.has(key)) card.remove(); // выключенный или удалённый плагин не оставляет iframe
   }
-  for (const p of pluginWidgets) {
-    for (const w of p.rail || []) {
-      const key = p.id + ':' + w.id;
-      if (existing.has(key)) continue;
-      rail.appendChild(railCardPlugin(p, w));
+
+  for (const item of items) {
+    const card = existing.get(item.key);
+    const cardSig = item.h + '|' + item.title;
+    if (!card) {
+      rail.appendChild(railCardPlugin(item));
+      continue;
+    }
+    if (card.dataset.sig === cardSig && card.dataset.entry === item.entry) continue;
+    if (card.dataset.entry !== item.entry) {
+      card.remove();
+      rail.appendChild(railCardPlugin(item));
+      continue;
+    }
+    card.dataset.sig = cardSig;
+    const title = card.querySelector('.plugin-card-title');
+    if (title) title.textContent = item.title;
+    const frame = card.querySelector('iframe.plugin-frame');
+    if (frame) {
+      frame.title = item.title;
+      frame.style.height = item.h + 'px';
     }
   }
   renderRail(currentTab);

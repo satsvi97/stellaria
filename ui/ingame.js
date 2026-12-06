@@ -56,6 +56,44 @@ function renderContent(ingame) {
 }
 
 // ——— виджеты плагинов: песочница без allow-same-origin, данные только через postMessage
+const WIDGET_ID = /^[a-z0-9-]{1,32}$/;
+
+function clampSize(value, min, max, fallback) {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+// Каталог Data Dragon и прочий state виджетам не нужен — шлём только игровые данные.
+function pluginPayload() {
+  const s = lastState || {};
+  return {
+    summoner: s.summoner || null,
+    champSelect: s.champSelect || null,
+    ingame: s.ingame || null,
+    plugins: pluginWidgetsFromState(),
+    overlayLayout: s.overlayLayout || null,
+  };
+}
+
+function pluginWidgetsFromState() {
+  return Array.isArray(lastState.plugins) ? lastState.plugins : [];
+}
+
+// overlay-виджеты: дедуп по id внутри плагина, мусорные id пропускаем
+function pluginOverlayItems() {
+  const items = [];
+  for (const p of pluginWidgetsFromState()) {
+    if (!p || typeof p.id !== 'string') continue;
+    const seen = new Set();
+    for (const w of p.overlay || []) {
+      if (!w || typeof w.id !== 'string' || !WIDGET_ID.test(w.id) || seen.has(w.id)) continue;
+      seen.add(w.id);
+      items.push({ key: p.id + ':' + w.id, plugin: p, widget: w });
+    }
+  }
+  return items;
+}
+
 function pluginFileUrl(id, entry) {
   return 'plugin-file://' + id + '/' + String(entry).split('/').map(encodeURIComponent).join('/');
 }
@@ -64,14 +102,14 @@ function postPluginState(frame) {
   const win = frame && frame.contentWindow;
   if (!win) return;
   try {
-    win.postMessage({ type: 'state', state: lastState }, '*');
+    win.postMessage({ type: 'state', state: pluginPayload() }, '*');
   } catch {}
 }
 
-// Нет записи в раскладке — берём размеры из манифеста и ставим в правый нижний угол.
+// Нет записи в раскладке — берём размеры из манифеста (зажав их) и ставим в правый нижний угол.
 function defaultPluginRect(widget) {
-  const w = Math.max(10, Math.round(Number(widget.w) || 240));
-  const h = Math.max(10, Math.round(Number(widget.h) || 90));
+  const w = clampSize(widget.w, 40, 1280, 240);
+  const h = clampSize(widget.h, 30, 800, 90);
   const canvasW = Number(layout.w) || 0;
   const canvasH = Number(layout.h) || 0;
   return { x: Math.max(0, canvasW - w - 16), y: Math.max(0, canvasH - h - 16), w, h };
@@ -98,10 +136,7 @@ function createPluginBlock(item) {
 }
 
 function renderPluginWidgets(byId) {
-  const want = [];
-  for (const p of lastState.plugins || []) {
-    for (const w of p.overlay || []) want.push({ key: p.id + ':' + w.id, plugin: p, widget: w });
-  }
+  const want = pluginOverlayItems();
   const keys = new Set(want.map((w) => w.key));
   for (const [key, entry] of pluginFrames) {
     if (keys.has(key)) continue;
