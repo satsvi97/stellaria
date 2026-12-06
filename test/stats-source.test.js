@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const { parseBuild, resolveRunes } = require('../src/stats-source');
+const { parseBuild, parseCounters, pickItemPlan, resolveRunes } = require('../src/stats-source');
 
 const html = fs.readFileSync('test/fixtures/lolalytics-tristana.html', 'utf8');
 
@@ -31,6 +31,52 @@ test('item ids are not duplicated by srcset', () => {
 test('extracts skill order without passive and ultimate', () => {
   const b = parseBuild(html);
   assert.deepStrictEqual(b.skills, ['q', 'w', 'e']);
+});
+
+test('picks one fresh item per slot and keeps the rest as alternatives', () => {
+  const groups = [
+    { label: 'Starting Items', ids: ['1056', '2003'] },
+    { label: 'Core Build', ids: ['2503', '3020', '3100'] },
+    { label: 'Item 4', ids: ['3041', '4645'] },
+    { label: 'Item 5', ids: ['3041', '4645', '3157'] },
+    { label: 'Item 6', ids: ['3041', '3089', '3157'] },
+  ];
+  const plan = pickItemPlan(groups, ['3118']);
+  assert.deepStrictEqual(plan.start, ['1056', '2003']);
+  assert.deepStrictEqual(plan.core, ['2503', '3020', '3100']);
+  assert.deepStrictEqual(plan.later, ['3041', '4645', '3089']);
+  assert.ok(plan.alternatives.includes('3157'));
+  assert.ok(plan.alternatives.includes('3118'));
+  assert.ok(!plan.alternatives.includes('3041'));
+});
+
+test('extracts strong and weak matchups from the counters page', () => {
+  const page = `<p><a href="/lol/tristana/counters/">Tristana</a> middle on Patch 30 is the strongest counter to
+    middle champions of <a href="/vs/smolder/">Smolder</a>, <a href="/vs/riven/">Riven</a> &
+    <a href="/vs/kayle/">Kayle</a>. While Tristana middle is countered most by middle champions of
+    <a href="/vs/vex/">Vex</a>, <a href="/vs/aurelionsol/">Aurelion Sol</a> & <a href="/vs/annie/">Annie</a>.</p>`;
+  assert.deepStrictEqual(parseCounters(page), {
+    strong: [{ name: 'Smolder' }, { name: 'Riven' }, { name: 'Kayle' }],
+    weak: [{ name: 'Vex' }, { name: 'Aurelion Sol' }, { name: 'Annie' }],
+  });
+});
+
+test('counters from the table drop small samples and sort by winrate', () => {
+  const row = (name, wr, games) =>
+    `${name} ${wr.toFixed(2)} % VS Δ 1 0.5 • Δ 2 -0.5 ${(100 - wr).toFixed(2)} % VS ${games} Games `;
+  const page = 'Name WR vs All Champs WR Δ 1 Δ 2 Games ' + [
+    row('Ahri', 50, '12,000'),
+    row('Lux', 56.5, '9,000'),
+    row('Zed', 52.1, '8,000'),
+    row('Fizz', 48.2, '7,000'),
+    row('Teemo', 62.9, '213'),
+    row('Veigar', 51, '6,000'),
+    row('Kassadin', 49, '5,000'),
+  ].join('');
+  const c = parseCounters(page);
+  assert.deepStrictEqual(c.strong.map((r) => r.name), ['Lux', 'Zed', 'Veigar']);
+  assert.deepStrictEqual(c.weak.map((r) => r.name), ['Fizz', 'Kassadin', 'Ahri']);
+  assert.strictEqual(c.strong[0].wr, 56.5);
 });
 
 test('extracts skill order rows with level numbers', () => {

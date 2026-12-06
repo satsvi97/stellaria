@@ -201,6 +201,40 @@ const GROUP_LABELS = {
 };
 const GROUP_ORDER = ['Starting Items', 'Core Build', 'Item 4', 'Item 5', 'Item 6'];
 
+// имя с lolalytics («Aurelion Sol») -> наш чемпион по alias («AurelionSol»)
+function champByEnName(name) {
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+  const key = norm(name);
+  return state.catalog.champions.find((c) => norm(c.alias) === key) || null;
+}
+
+function renderCounters(counters) {
+  const box = $('counters');
+  const title = $('countersTitle');
+  if (!box || !title) return;
+  const groups = [
+    ['Хорошие матчапы', (counters && counters.strong) || [], 'good'],
+    ['Плохие матчапы', (counters && counters.weak) || [], 'bad'],
+  ].filter(([, list]) => list.length);
+  title.classList.toggle('hidden', !groups.length);
+  box.innerHTML = groups.map(([label, list, cls]) => `
+    <div class="counter-group">
+      <div class="counter-label ${cls}">${label}</div>
+      <div class="row">
+        ${list.map((row) => {
+          const en = typeof row === 'string' ? row : row.name;
+          const wr = typeof row === 'string' ? null : row.wr;
+          const c = champByEnName(en);
+          const name = c ? c.name : en;
+          const icon = c ? `<img class="icon small round" src="${champIcon(c.alias)}" alt="">` : '';
+          const pick = c ? ` data-pick="champ:${c.id}" data-name="${c.name}"` : '';
+          const pct = wr ? `<span class="counter-wr">${Math.round(wr)}%</span>` : '';
+          return `<span class="counter-champ"${pick}>${icon}<b>${name}</b>${pct}</span>`;
+        }).join('')}
+      </div>
+    </div>`).join('');
+}
+
 async function renderBuild(build) {
   currentBuild = build;
   setBuildVisible(true);
@@ -242,32 +276,49 @@ async function renderBuild(build) {
     runes.appendChild(img);
   }
 
+  // порядок покупки как в Blitz: старт, затем финальные предметы по очереди,
+  // а под каждым — его компоненты. Альтернативы убраны в свёрнутый блок.
   const items = $('items');
   items.innerHTML = '';
   const it = build.items || {};
-  const blocks = [
-    ['Старт', it.start],
-    ['Ядро (1–' + ((it.core || []).length || 3) + ')', it.core],
-    ['Дальше', it.later],
-    ['Альтернативы', it.alternatives],
-  ].filter(([, ids]) => ids && ids.length);
-  for (const [title, ids] of blocks) {
-    const div = document.createElement('div');
-    div.className = 'item-group';
-    div.innerHTML = `<div class="label">${title}</div>`;
-    const row = document.createElement('div');
-    row.className = 'row';
-    for (const id of ids) {
-      const img = document.createElement('img');
-      img.className = 'icon small';
-      img.src = itemIcon(id);
-      img.title = (state.catalog.items[String(id)] || {}).name || id;
-      img.dataset.pick = 'item:' + id;
-      img.dataset.name = (state.catalog.items[String(id)] || {}).name || ('предмет ' + id);
-      row.appendChild(img);
-    }
-    div.appendChild(row);
-    items.appendChild(div);
+  const itemName = (id) => (state.catalog.items[String(id)] || {}).name || 'предмет ' + id;
+  const itemImg = (id, cls = '') => {
+    const name = itemName(id);
+    return `<img class="icon small ${cls}" src="${itemIcon(id)}" title="${name}" alt="${name}" data-pick="item:${id}" data-name="${name}">`;
+  };
+  const startItems = it.start || [];
+  const finals = [...(it.core || []), ...(it.later || [])]
+    .filter((id, i, all) => all.indexOf(id) === i);
+
+  if (startItems.length) {
+    items.insertAdjacentHTML('beforeend', `
+      <div class="build-line">
+        <span class="build-line-label">Старт</span>
+        <div class="row">${startItems.map((id) => itemImg(id)).join('')}</div>
+      </div>`);
+  }
+  if (finals.length) {
+    const slots = finals.map((id, i) => {
+      const parts = ((state.catalog.items[String(id)] || {}).from || [])
+        .filter((cid) => state.catalog.items[String(cid)]);
+      return `<div class="build-slot">
+        <div class="build-slot-head"><span class="build-slot-num">${i + 1}</span>${itemImg(id, 'build-slot-final')}</div>
+        <div class="build-slot-parts">${parts.map((cid) => itemImg(cid, 'build-slot-part')).join('')}</div>
+        <div class="build-slot-name">${itemName(id)}</div>
+      </div>`;
+    }).join('');
+    items.insertAdjacentHTML('beforeend', `
+      <div class="build-line">
+        <span class="build-line-label">Сборка</span>
+        <div class="build-track">${slots}</div>
+      </div>`);
+  }
+  if ((it.alternatives || []).length) {
+    items.insertAdjacentHTML('beforeend', `
+      <details class="build-alts">
+        <summary>Альтернативы — если не хватает золота или нужен другой стиль</summary>
+        <div class="row">${it.alternatives.map((id) => itemImg(id)).join('')}</div>
+      </details>`);
   }
 
   // сборки по собственным матчам: какие первые предметы реально работают у неё
@@ -339,7 +390,9 @@ async function renderBuild(build) {
       </div>`).join('');
   }
 
-  $('buildNote').textContent = 'Сборка по статистике: старт → ядро → дальше. «Альтернативы» — предметы, которые ставят вместо этих слотов.';
+  renderCounters(build.counters);
+
+  $('buildNote').textContent = 'Порядок покупки — слева направо. Мелкие иконки под предметом — из чего он собирается.';
   $('notice').textContent = '';
 
   const jungleBox = $('jungle');

@@ -885,6 +885,9 @@ ipcMain.handle('wiki:champion', async (_e, alias) => {
   }
 });
 
+// пресетов тем пока нет, но обработчик обязателен: без него падает открытие настроек
+ipcMain.handle('themes:list', () => []);
+
 ipcMain.handle('config:get', () => ({
   theme: appConfig.theme || '',
   overlayEnabled: appConfig.overlayEnabled === true,

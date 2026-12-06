@@ -133,9 +133,50 @@ main {
 .runes img { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #0b0714; }
 .runes img.shard { width: 32px; height: 32px; border-radius: 50%; align-self: center; opacity: 0.9; }
 
-.item-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
-.item-group .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
-.item-group img { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: #2a1a42; }
+.item-groups { display: flex; flex-direction: column; gap: 14px; }
+.build-line { display: flex; align-items: flex-start; gap: 14px; }
+.build-line-label {
+  width: 62px; flex: none; padding-top: 10px;
+  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);
+}
+.build-track { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.build-slot { width: 84px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.build-slot-head { position: relative; }
+.build-slot .icon.small { width: 42px; height: 42px; border-radius: 9px; }
+.build-slot-num {
+  position: absolute; top: -6px; left: -6px; z-index: 1;
+  width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 10px; color: #14101c; background: var(--gold); border: 1px solid #0b0714;
+}
+.build-slot-parts { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; min-height: 22px; }
+.build-slot-parts .icon { width: 20px !important; height: 20px !important; border-radius: 5px; opacity: 0.85; }
+.build-slot-name {
+  font-size: 10px; color: var(--muted); text-align: center; line-height: 1.25;
+  max-width: 84px; overflow-wrap: anywhere;
+}
+.build-alts { margin-top: 2px; }
+.build-alts summary {
+  cursor: pointer; font-size: 11px; color: var(--muted);
+  letter-spacing: 0.06em; text-transform: uppercase;
+}
+.build-alts[open] summary { margin-bottom: 8px; }
+.build-alts .row { align-items: center; }
+
+/* контрпики: хорошие и плохие матчапы */
+.counters { display: flex; flex-direction: column; gap: 12px; }
+.counter-label {
+  font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.counter-label.good { color: var(--teal); }
+.counter-label.bad { color: var(--pink); }
+.counter-champ {
+  display: flex; align-items: center; gap: 7px;
+  padding: 4px 10px 4px 4px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel-2);
+}
+.counter-champ b { font-size: 12px; font-weight: 500; color: var(--text); }
+.counter-wr { font-size: 11px; color: var(--muted); }
 
 .skills .skill {
   min-width: 44px; height: 44px; display: grid; place-items: center;
