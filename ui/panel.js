@@ -956,6 +956,95 @@ function dashboardPluginCard(item, cols) {
   return card;
 }
 
+let dashEditing = false;
+let dashDraft = null;
+
+function dashView() {
+  if (dashDraft) return dashDraft;
+  return {
+    layout: Array.isArray(state.cfg.dashboardLayout) ? state.cfg.dashboardLayout : [],
+    hidden: Array.isArray(state.cfg.dashboardHidden) ? state.cfg.dashboardHidden : [],
+  };
+}
+
+function dashWidgetCatalog() {
+  const items = [
+    { id: 'champ', title: 'Чемпион дня' },
+    { id: 'data', title: 'Патч и данные' },
+    { id: 'links', title: 'Быстрый доступ' },
+    { id: 'plugins', title: 'Плагины' },
+  ];
+  for (const p of pluginDashboardItems()) items.push({ id: 'plugin:' + p.key, title: p.title });
+  return items;
+}
+
+function renderDashToolbar(view) {
+  const bar = $('dashToolbar');
+  if (!bar) return;
+  if (!dashEditing) {
+    bar.innerHTML = '<button id="dashEdit" class="ghost">Редактировать</button>';
+    $('dashEdit').onclick = () => {
+      dashDraft = {
+        layout: JSON.parse(JSON.stringify(state.cfg.dashboardLayout || [])),
+        hidden: [...(state.cfg.dashboardHidden || [])],
+      };
+      dashEditing = true;
+      renderDashboard();
+    };
+    return;
+  }
+  bar.innerHTML = `<span class="dash-mode">Режим редактирования</span>
+    <button id="dashAdd" class="ghost">+ Виджет</button>
+    <button id="dashSave" class="primary">Сохранить</button>
+    <button id="dashCancel" class="ghost">Отмена</button>
+    <div class="dash-add-list hidden" id="dashAddList"></div>`;
+  const hidden = new Set(view.hidden || []);
+  const avail = dashWidgetCatalog().filter((w) => hidden.has(w.id));
+  const list = $('dashAddList');
+  if (!avail.length) {
+    const empty = document.createElement('div');
+    empty.className = 'muted small';
+    empty.textContent = 'Все виджеты на месте';
+    list.appendChild(empty);
+  } else {
+    for (const w of avail) {
+      const b = document.createElement('button');
+      b.textContent = w.title;
+      b.onclick = () => {
+        if (!dashDraft) return;
+        dashDraft.hidden = (dashDraft.hidden || []).filter((x) => x !== w.id);
+        renderDashboard();
+      };
+      list.appendChild(b);
+    }
+  }
+  $('dashAdd').onclick = () => list.classList.toggle('hidden');
+  $('dashSave').onclick = () => {
+    if (!dashDraft) return;
+    const layout = [...$('dashboard').children]
+      .filter((c) => c.dataset && c.dataset.dashId)
+      .map((c) => {
+        const item = { id: c.dataset.dashId };
+        const w = Number(c.dataset.dashW);
+        const h = Number(c.dataset.dashH);
+        if (w) item.w = w;
+        if (h) item.h = h;
+        return item;
+      });
+    state.cfg.dashboardLayout = layout;
+    state.cfg.dashboardHidden = [...dashDraft.hidden];
+    ipcRenderer.invoke('config:set', { dashboardLayout: layout, dashboardHidden: state.cfg.dashboardHidden });
+    dashEditing = false;
+    dashDraft = null;
+    renderDashboard();
+  };
+  $('dashCancel').onclick = () => {
+    dashEditing = false;
+    dashDraft = null;
+    renderDashboard();
+  };
+}
+
 function renderDashboard() {
   const box = $('dashboard');
   if (!box) return;
@@ -963,7 +1052,9 @@ function renderDashboard() {
   const champ = dashboardChampion();
   const patch = (state.catalog && state.catalog.patch) || '—';
   const plugins = pluginDashboardItems();
-  const sig = JSON.stringify([cols, patch, champ && champ.alias, plugins.map((p) => [p.key, p.w, p.h, p.title, p.version, p.entry]), state.cfg.dashboardLayout || []]);
+  const view = dashView();
+  const sig = JSON.stringify([cols, patch, champ && champ.alias, plugins.map((p) => [p.key, p.w, p.h, p.title, p.version, p.entry]), view.layout, view.hidden, dashEditing]);
+  renderDashToolbar(view);
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   box.dataset.cols = String(cols);
@@ -1020,20 +1111,23 @@ function renderDashboard() {
     };
   }
   for (const item of plugins) box.appendChild(dashboardPluginCard(item, cols));
-  applyDashboardLayout(box, cols);
-  wireDashboardCards(box, cols);
+  applyDashboardLayout(box, cols, view);
+  if (dashEditing) wireDashboardCards(box, cols);
 }
 
-function applyDashboardLayout(box, cols) {
-  const layout = Array.isArray(state.cfg.dashboardLayout) ? state.cfg.dashboardLayout : [];
+function applyDashboardLayout(box, cols, view) {
+  const layout = (view && view.layout) || [];
+  const hidden = new Set((view && view.hidden) || []);
   const cards = [...box.children].filter((c) => c.dataset && c.dataset.dashId);
-  const byId = new Map(cards.map((c) => [c.dataset.dashId, c]));
+  for (const c of cards) if (hidden.has(c.dataset.dashId)) c.remove();
+  const visible = [...box.children].filter((c) => c.dataset && c.dataset.dashId);
+  const byId = new Map(visible.map((c) => [c.dataset.dashId, c]));
   const order = [];
   for (const e of layout) {
     const card = byId.get(e.id);
     if (card && !order.includes(card)) order.push(card);
   }
-  for (const c of cards) if (!order.includes(c)) order.push(c);
+  for (const c of visible) if (!order.includes(c)) order.push(c);
   for (const c of order) box.appendChild(c);
   const sizes = new Map(layout.map((e) => [e.id, e]));
   for (const card of order) {
@@ -1060,6 +1154,10 @@ function saveDashboardLayout() {
       if (h) item.h = h;
       return item;
     });
+  if (dashDraft) {
+    dashDraft.layout = layout;
+    return;
+  }
   state.cfg.dashboardLayout = layout;
   ipcRenderer.invoke('config:set', { dashboardLayout: layout });
 }
@@ -1068,6 +1166,22 @@ function wireDashboardCards(box, cols) {
   let dragCard = null;
   for (const card of box.children) {
     if (!card.dataset || !card.dataset.dashId) continue;
+    card.classList.add('dash-edit');
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'dash-delete';
+    del.title = 'Убрать виджет';
+    del.textContent = '✕';
+    del.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!dashDraft) return;
+      const id = card.dataset.dashId;
+      dashDraft.hidden = [...new Set([...(dashDraft.hidden || []), id])];
+      dashDraft.layout = (dashDraft.layout || []).filter((x) => x.id !== id);
+      renderDashboard();
+    });
+    card.appendChild(del);
+
     const drag = document.createElement('button');
     drag.type = 'button';
     drag.className = 'dash-drag';
@@ -1132,7 +1246,6 @@ function wireDashboardCards(box, cols) {
         resize.removeEventListener('pointermove', move);
         resize.removeEventListener('pointerup', up);
         saveDashboardLayout();
-        renderDashboard();
       };
       resize.addEventListener('pointermove', move);
       resize.addEventListener('pointerup', up);

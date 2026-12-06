@@ -1358,6 +1358,7 @@ ipcMain.handle('config:get', () => {
     rail: appConfig.rail || [],
     dashboardColumns: [1, 2, 3, 4].includes(appConfig.dashboardColumns) ? appConfig.dashboardColumns : 3,
     dashboardLayout: Array.isArray(appConfig.dashboardLayout) ? appConfig.dashboardLayout : [],
+    dashboardHidden: Array.isArray(appConfig.dashboardHidden) ? appConfig.dashboardHidden.filter((x) => typeof x === 'string').slice(0, 100) : [],
     floatingPositions: appConfig.floatingPositions && typeof appConfig.floatingPositions === 'object' ? appConfig.floatingPositions : {},
   };
 });
@@ -1407,6 +1408,11 @@ ipcMain.handle('config:set', (_e, patch) => {
         if (Number.isFinite(x.h) && x.h >= 120 && x.h <= 2000) out.h = Math.round(x.h);
         return out;
       });
+  }
+  if (Array.isArray(patch.dashboardHidden)) {
+    appConfig.dashboardHidden = patch.dashboardHidden
+      .filter((x) => typeof x === 'string' && x.length <= 120)
+      .slice(0, 100);
   }
   if (patch.floatingPositions && typeof patch.floatingPositions === 'object') {
     const clean = {};
