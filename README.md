@@ -115,8 +115,16 @@ src/
   tierlist.js      тиры по винрейту
   mybuilds.js      свои варианты сборок
   session.js       «хватит»
+  plugins.js       манифест плагина и чтение папки плагинов
+  plugin-install.js установка и обновление плагинов с GitHub
+  plugin-file.js   отдача файлов плагина в песочницу
+  themes.js        темы: цвета интерфейса
+  rail.js          порядок карточек рельса
+  overlay-layout.js раскладка оверлея
 ui/                интерфейс без фреймворков
-test/              node:test, 99 тестов
+examples/          plugin-hello — минимальный плагин-пример
+docs/              PLUGINS.md и скриншоты
+test/              node:test, 180 тестов
 ```
 
 Никаких зависимостей, кроме Electron. Тесты:
