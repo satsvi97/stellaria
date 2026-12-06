@@ -1,12 +1,14 @@
 const { ipcRenderer } = require('electron');
 const { timerText } = require('../src/timers');
-const { clampWidget } = require('../src/overlay-layout');
+const { clampWidget, upsertWidget } = require('../src/overlay-layout');
 
 const $ = (id) => document.getElementById(id);
 const WIDGET_IDS = ['clock', 'stats', 'items', 'timers'];
 
 let layout = { w: 0, h: 0, widgets: [] };
 let lastState = {};
+// iframe живут до выключения плагина: блоки не пересобираются на каждом обновлении state
+const pluginFrames = new Map();
 
 function mmss(seconds) {
   const s = Math.max(0, Math.round(seconds));
@@ -53,12 +55,86 @@ function renderContent(ingame) {
   }
 }
 
+// ——— виджеты плагинов: песочница без allow-same-origin, данные только через postMessage
+function pluginFileUrl(id, entry) {
+  return 'plugin-file://' + id + '/' + String(entry).split('/').map(encodeURIComponent).join('/');
+}
+
+function postPluginState(frame) {
+  const win = frame && frame.contentWindow;
+  if (!win) return;
+  try {
+    win.postMessage({ type: 'state', state: lastState }, '*');
+  } catch {}
+}
+
+// Нет записи в раскладке — берём размеры из манифеста и ставим в правый нижний угол.
+function defaultPluginRect(widget) {
+  const w = Math.max(10, Math.round(Number(widget.w) || 240));
+  const h = Math.max(10, Math.round(Number(widget.h) || 90));
+  const canvasW = Number(layout.w) || 0;
+  const canvasH = Number(layout.h) || 0;
+  return { x: Math.max(0, canvasW - w - 16), y: Math.max(0, canvasH - h - 16), w, h };
+}
+
+function createPluginBlock(item) {
+  const block = document.createElement('div');
+  block.className = 'widget plugin-widget';
+  block.id = item.key;
+  block.dataset.widget = item.key;
+
+  const frame = document.createElement('iframe');
+  frame.className = 'plugin-frame';
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.title = item.widget.title || '';
+  frame.addEventListener('load', () => postPluginState(frame));
+  frame.src = pluginFileUrl(item.plugin.id, item.widget.entry);
+  block.appendChild(frame);
+
+  $('pluginWidgets').appendChild(block);
+  const entry = { block, frame };
+  pluginFrames.set(item.key, entry);
+  return entry;
+}
+
+function renderPluginWidgets(byId) {
+  const want = [];
+  for (const p of lastState.plugins || []) {
+    for (const w of p.overlay || []) want.push({ key: p.id + ':' + w.id, plugin: p, widget: w });
+  }
+  const keys = new Set(want.map((w) => w.key));
+  for (const [key, entry] of pluginFrames) {
+    if (keys.has(key)) continue;
+    // выключенный или удалённый плагин не оставляет iframe в DOM
+    entry.block.remove();
+    pluginFrames.delete(key);
+  }
+  for (const item of want) {
+    const entry = pluginFrames.get(item.key) || createPluginBlock(item);
+    if (!byId.has(item.key)) {
+      layout = upsertWidget(layout, { id: item.key, ...defaultPluginRect(item.widget) });
+      byId.set(item.key, layout.widgets.find((w) => w.id === item.key));
+    }
+    const rect = byId.get(item.key) || defaultPluginRect(item.widget);
+    entry.block.style.left = `${rect.x}px`;
+    entry.block.style.top = `${rect.y}px`;
+    entry.block.style.width = `${rect.w}px`;
+    entry.block.style.height = `${rect.h}px`;
+    postPluginState(entry.frame);
+  }
+}
+
 // Расставляет блоки по x/y/w/h из раскладки; наличие виджета в ней — единственный
 // источник правды о видимости.
 function renderWidgets(nextLayout, s) {
+  // блок под курсором не дёргаем, пока его тащат; раскладку не подменяем — в ней может
+  // лежать ещё не сохранённая запись перетаскиваемого виджета плагина
+  if (drag) {
+    lastState = s || lastState;
+    return;
+  }
   layout = nextLayout || layout;
   lastState = s || lastState;
-  if (drag) return; // блок под курсором не дёргаем, пока его тащат
   const byId = new Map();
   for (const raw of layout.widgets || []) {
     if (!raw || raw.id === undefined) continue;
@@ -77,6 +153,7 @@ function renderWidgets(nextLayout, s) {
     el.style.width = `${w.w}px`;
     el.style.height = `${w.h}px`;
   }
+  renderPluginWidgets(byId);
   renderContent(lastState.ingame);
 }
 
@@ -128,7 +205,8 @@ function endDrag(save) {
 document.addEventListener('pointerdown', (e) => {
   if (!window.overlayEdit) return;
   const el = e.target && e.target.closest ? e.target.closest('.widget') : null;
-  if (!el || WIDGET_IDS.indexOf(el.id) === -1) return;
+  if (!el || !el.id) return;
+  if (WIDGET_IDS.indexOf(el.id) === -1 && !el.classList.contains('plugin-widget')) return;
   const record = widgetRecord(el.id);
   if (!record) return;
   e.preventDefault();

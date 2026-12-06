@@ -53,6 +53,17 @@ main {
 .rail-card.dragging { opacity: 0.45; cursor: grabbing; }
 .rail-card.drop-before { box-shadow: 0 -3px 0 0 var(--teal), 0 0 14px rgba(255, 123, 198, 0.18); }
 .rail-card.drop-after { box-shadow: 0 3px 0 0 var(--teal), 0 0 14px rgba(255, 123, 198, 0.18); }
+
+/* карточка плагина: заголовок и песочница iframe */
+.plugin-card { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.plugin-card-title { margin: 0; font-size: 14px; }
+.plugin-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
 .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 /* профиль — как в макете: круглый аватар по центру, ник и титул под ним */

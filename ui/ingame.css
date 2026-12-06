@@ -76,6 +76,12 @@ body {
 .timer.dead .value { color: var(--pink); }
 .timer.alive .value { color: var(--gold); }
 
+/* виджеты плагинов: блок — обычный .widget, содержимое целиком отдано iframe */
+.plugin-widget { padding: 0; background: transparent; border: 0; box-shadow: none; }
+.plugin-widget .plugin-frame { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+/* в раскладке тянем сам блок, а не страницу плагина */
+.edit-mode .plugin-widget .plugin-frame { pointer-events: none; }
+
 /* режим раскладки: блоки тянутся мышью, полоска для перетаскивания окна мешает — убираем */
 .edit-mode .drag-strip {
   display: none;

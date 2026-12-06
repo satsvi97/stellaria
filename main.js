@@ -1,6 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs');
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol } = require('electron');
 
 const { LcuClient } = require('./src/lcu');
 const { applyRunes } = require('./src/apply');
@@ -26,7 +26,14 @@ const { validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = req
 const { BUILTIN_RAIL, mergeRail } = require('./src/rail');
 const { migrateLayout, clampWidget } = require('./src/overlay-layout');
 const { scanPlugins, mergePluginConfig, parseGithubUrl } = require('./src/plugins');
+const { pluginFilePath } = require('./src/plugin-file');
 const { installPlugin, targetDir, githubUrl } = require('./src/plugin-install');
+
+// Схема для файлов плагинов: без привилегии standard iframe не отрисует её содержимое.
+// Регистрация — строго до app.whenReady.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'plugin-file', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
+]);
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -45,6 +52,45 @@ const APP_ICON = path.join(__dirname, 'assets', 'icon.png');
 const cacheDir = path.join(app.getPath('userData'), 'cache');
 const themesDir = path.join(app.getPath('userData'), 'themes');
 const pluginsDir = path.join(app.getPath('userData'), 'plugins');
+
+// Включённые плагины с их виджетами — берутся из папки, а не из конфига.
+// Опрос каждую секунду не должен читать диск: кэш обновляют только IPC плагинов и старт.
+let pluginWidgets = [];
+
+function setPluginWidgets(scanned) {
+  if (!scanned) return; // папка не читается — оставляем прошлое состояние
+  pluginWidgets = scanned
+    .filter((item) => item.manifest && !item.broken && ((appConfig.plugins || {})[item.id] || {}).enabled !== false)
+    .map((item) => ({ id: item.id, name: item.manifest.name, rail: item.manifest.rail, overlay: item.manifest.overlay }));
+}
+
+function refreshPluginWidgets() {
+  setPluginWidgets(scanPlugins(pluginsDir));
+}
+
+function pluginRailIds() {
+  return pluginWidgets.reduce((ids, p) => ids.concat((p.rail || []).map((w) => p.id + ':' + w.id)), []);
+}
+
+function pluginOverlayIds() {
+  return pluginWidgets.reduce((ids, p) => ids.concat((p.overlay || []).map((w) => p.id + ':' + w.id)), []);
+}
+
+async function handlePluginFile(request) {
+  const found = pluginFilePath(pluginsDir, request.url);
+  if (found.status !== 200) {
+    return new Response(found.status === 403 ? 'Forbidden' : 'Not found', {
+      status: found.status,
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+    });
+  }
+  try {
+    const body = await fs.promises.readFile(found.path);
+    return new Response(body, { status: 200, headers: { 'content-type': found.mime, 'cache-control': 'no-cache' } });
+  } catch {
+    return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  }
+}
 
 // Riot API подключается, если в конфиге лежит ключ. Без него приложение живёт на локальном клиенте.
 let riot = null;
@@ -147,7 +193,7 @@ const EDIT_MODE_MS = 30000;
 
 function slimState() {
   const { catalog, ...rest } = state;
-  return rest;
+  return { ...rest, plugins: pluginWidgets };
 }
 
 function sendCatalog() {
@@ -562,7 +608,7 @@ function createTray() {
   tray.on('click', () => (panel ? panel.show() : createPanel()));
 }
 
-ipcMain.handle('state:get', () => state);
+ipcMain.handle('state:get', () => ({ ...state, plugins: pluginWidgets }));
 
 ipcMain.handle('build:get', async (_e, { alias, role }) => {
   const patch = state.catalog.patch;
@@ -1031,6 +1077,7 @@ ipcMain.handle('plugins:list', () => {
   const scanned = scanPlugins(pluginsDir);
   if (!scanned) return [];
   appConfig.plugins = mergePluginConfig(scanned, appConfig.plugins);
+  setPluginWidgets(scanned);
   saveConfig();
   return scanned.map((item) => {
     const cfg = appConfig.plugins[item.id] || {};
@@ -1073,6 +1120,7 @@ ipcMain.handle('plugins:install', async (_e, payload) => {
     enabled: prev ? prev.enabled !== false : true,
   };
   saveConfig();
+  refreshPluginWidgets();
   return { ok: true, id: result.id, version: result.version, replaced: result.replaced };
 });
 
@@ -1106,6 +1154,7 @@ ipcMain.handle('plugins:update', async (_e, id) => {
     enabled: cfg.enabled !== false,
   };
   saveConfig();
+  refreshPluginWidgets();
   return { ok: true, id: result.id, version: result.version, unchanged: cfg.version === result.version, replaced: result.replaced };
 });
 
@@ -1119,6 +1168,7 @@ ipcMain.handle('plugins:remove', (_e, id) => {
   }
   if (appConfig.plugins) delete appConfig.plugins[id];
   saveConfig();
+  refreshPluginWidgets();
   return { ok: true };
 });
 
@@ -1129,6 +1179,7 @@ ipcMain.handle('plugins:toggle', (_e, id, enabled) => {
   appConfig.plugins = appConfig.plugins || {};
   appConfig.plugins[id] = { ...(appConfig.plugins[id] || {}), enabled: on };
   saveConfig();
+  refreshPluginWidgets();
   return { ok: true, enabled: on };
 });
 
@@ -1187,7 +1238,7 @@ ipcMain.handle('config:set', (_e, patch) => {
 // порядок карточек рельса: принимаем только известные id, остальное выбрасываем
 ipcMain.handle('rail:save', (_e, order) => {
   if (!Array.isArray(order)) return { ok: false, error: 'rail: ожидался массив' };
-  appConfig.rail = mergeRail(order.filter((id) => typeof id === 'string'), BUILTIN_RAIL.map((w) => w.id));
+  appConfig.rail = mergeRail(order.filter((id) => typeof id === 'string'), BUILTIN_RAIL.map((w) => w.id).concat(pluginRailIds()));
   saveConfig();
   return { ok: true, rail: appConfig.rail };
 });
@@ -1279,6 +1330,13 @@ ipcMain.handle('overlay:layoutSave', (_e, raw) => {
     if (!w) return b;
     return clampWidget({ id: b.id, x: w.x, y: w.y, w: w.w, h: w.h }, base);
   });
+  // Позиции виджетов плагинов хранятся в той же раскладке; новые id дописываем,
+  // известные уже обновлены выше. Выключенный плагин запись не удаляет — вернётся на место.
+  for (const id of pluginOverlayIds()) {
+    const w = sent.get(id);
+    if (!w || widgets.some((x) => x.id === id)) continue;
+    widgets.push(clampWidget({ id, x: w.x, y: w.y, w: w.w, h: w.h }, base));
+  }
   appConfig.overlayLayout = { w: base.w, h: base.h, widgets };
   state.overlayLayout = appConfig.overlayLayout;
   saveConfig();
@@ -1299,8 +1357,10 @@ app.whenReady().then(async () => {
   if (scanned) appConfig.plugins = mergePluginConfig(scanned, appConfig.plugins);
   // scanned === null — папка не читается: config.plugins не трогаем, иначе потеряем enabled/source
   else console.log('[plugins] папка не читается, конфиг плагинов оставляю как есть');
+  setPluginWidgets(scanned);
   saveConfig();
   state.overlayLayout = appConfig.overlayLayout;
+  protocol.handle('plugin-file', handlePluginFile);
   createPanel();
   createIngameWindow();
   createTray();

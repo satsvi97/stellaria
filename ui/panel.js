@@ -21,6 +21,14 @@ const { mergeRail } = require('../src/rail');
 const RAIL_VIEWS = ['build', 'matches', 'pool', 'ranks', 'review'];
 let railIds = [];
 let currentTab = 'build';
+// Виджеты включённых плагинов из state; меняются только вместе с плагинами,
+// поэтому iframe пересобирается при смене набора, а не на каждом поллинге.
+let pluginWidgets = [];
+let pluginSig = '';
+
+function pluginRailKeys() {
+  return pluginWidgets.reduce((ids, p) => ids.concat((p.rail || []).map((w) => p.id + ':' + w.id)), []);
+}
 
 function railCardProfile() {
   return `<section class="card rail-card profile-card" draggable="true" data-widget="profile">
@@ -58,8 +66,8 @@ function railCardSession() {
 }
 
 function renderRail(view) {
-  const available = view === 'build' ? ['profile', 'pick', 'session'] : ['profile'];
-  railIds = mergeRail(state.cfg.rail, available);
+  const builtin = view === 'build' ? ['profile', 'pick', 'session'] : ['profile'];
+  railIds = mergeRail(state.cfg.rail, builtin.concat(pluginRailKeys()));
   const rail = $('rail');
   // порядок из настроек: appendChild двигает готовую карточку, не пересоздавая её
   const order = [...rail.children].map((n) => n.dataset.widget).filter((id) => railIds.includes(id)).join();
@@ -78,6 +86,70 @@ function syncRail() {
     const ready = card.dataset.widget !== 'session' || card.dataset.ready === '1';
     card.classList.toggle('hidden', !railIds.includes(card.dataset.widget) || !ready);
   }
+}
+
+// ——— виджеты плагинов в рельсе: отдельный iframe на каждый manifest.rail[].
+// Песочница без allow-same-origin: у плагина нет доступа к нашему DOM и Node.
+function pluginFileUrl(id, entry) {
+  return 'plugin-file://' + id + '/' + String(entry).split('/').map(encodeURIComponent).join('/');
+}
+
+function postPluginState(frame) {
+  const win = frame && frame.contentWindow;
+  if (!win) return;
+  try {
+    win.postMessage({ type: 'state', state: lastState }, '*');
+  } catch {}
+}
+
+function railCardPlugin(plugin, widget) {
+  const card = document.createElement('section');
+  card.className = 'card rail-card plugin-card';
+  card.dataset.widget = plugin.id + ':' + widget.id;
+  card.draggable = true;
+
+  const title = document.createElement('h2');
+  title.className = 'plugin-card-title';
+  title.textContent = widget.title || t('plugins_widget_frame');
+  card.appendChild(title);
+
+  const frame = document.createElement('iframe');
+  frame.className = 'plugin-frame';
+  // allow-same-origin вместе с allow-scripts снял бы песочницу целиком.
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.title = widget.title || t('plugins_widget_frame');
+  frame.style.height = (Number(widget.h) || 220) + 'px';
+  frame.addEventListener('load', () => postPluginState(frame));
+  frame.src = pluginFileUrl(plugin.id, widget.entry);
+  card.appendChild(frame);
+  return card;
+}
+
+// Пересобираем рельс только когда изменился набор/размеры/заголовки виджетов:
+// поллинг состояния не должен перезагружать iframe и терять его состояние.
+function syncPluginRail() {
+  const sig = JSON.stringify(pluginWidgets.map((p) => [p.id, p.name, p.rail || []]));
+  if (sig === pluginSig) return;
+  pluginSig = sig;
+  const rail = $('rail');
+  const wanted = new Set(pluginRailKeys());
+  const existing = new Set();
+  for (const card of [...rail.querySelectorAll('.rail-card.plugin-card')]) {
+    if (wanted.has(card.dataset.widget)) existing.add(card.dataset.widget);
+    else card.remove(); // выключенный или удалённый плагин не оставляет iframe
+  }
+  for (const p of pluginWidgets) {
+    for (const w of p.rail || []) {
+      const key = p.id + ':' + w.id;
+      if (existing.has(key)) continue;
+      rail.appendChild(railCardPlugin(p, w));
+    }
+  }
+  renderRail(currentTab);
+}
+
+function broadcastPluginState() {
+  for (const frame of $('rail').querySelectorAll('iframe.plugin-frame')) postPluginState(frame);
 }
 
 $('rail').innerHTML = railCardProfile() + railCardPick() + railCardSession();
@@ -682,6 +754,9 @@ ipcRenderer.on('catalog', (_e, catalog) => {
 
 ipcRenderer.on('state', (_e, s) => {
   lastState = s;
+  pluginWidgets = Array.isArray(s.plugins) ? s.plugins : [];
+  syncPluginRail();
+  broadcastPluginState();
   renderStatus(s);
   renderChampSelect(s);
   syncFromClient(s);
@@ -690,6 +765,9 @@ ipcRenderer.on('state', (_e, s) => {
 
 (async () => {
   const s = await ipcRenderer.invoke('state:get');
+  lastState = s;
+  pluginWidgets = Array.isArray(s.plugins) ? s.plugins : [];
+  syncPluginRail();
   state.catalog = s.catalog;
   renderCatalog();
   renderStatus(s);
