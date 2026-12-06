@@ -1267,13 +1267,36 @@ function chatBubble(text, kind) {
 function openChat() {
   $('chatPanel').classList.add('open');
   if (!chatHistory.length) {
-    chatBubble('Привет, я Селена. Смотрю твои матчи и статистику. Спроси: «на чём мне играть?», «почему я проигрываю?», «что качать на Люкс?»', 'sys');
+    chatBubble('Привет, я Стелла. Смотрю твои матчи и статистику. Спроси: «на чём мне играть?», «почему я проигрываю?», «что качать на Люкс?»', 'sys');
   }
   $('chatInput').focus();
 }
 
 $('chatFab').onclick = () => $('chatPanel').classList.contains('open') ? $('chatPanel').classList.remove('open') : openChat();
 $('chatClose').onclick = () => $('chatPanel').classList.remove('open');
+
+// Стелла моргает: два кадра одного рисунка, раз в 2.5–6.5 с, иногда двойное моргание
+(() => {
+  const stella = $('stellaMascot');
+  if (!stella) return;
+  const open = '../img/stella_open.png';
+  const shut = '../img/stella_close.png';
+  new Image().src = shut; // прогреть кадр, иначе первое моргание мигнёт пустотой
+  const schedule = () => setTimeout(() => {
+    stella.src = shut;
+    setTimeout(() => {
+      stella.src = open;
+      if (Math.random() < 0.25) {
+        setTimeout(() => {
+          stella.src = shut;
+          setTimeout(() => { stella.src = open; }, 110);
+        }, 160);
+      }
+    }, 120);
+    schedule();
+  }, 2400 + Math.random() * 4200);
+  schedule();
+})();
 
 async function sendChat(fromPick) {
   if (!fromPick) {
@@ -1328,7 +1351,7 @@ $('chatInput').addEventListener('keydown', (e) => {
   }
 });
 
-// ——— Ctrl+ЛКМ по предмету/руне → вопрос Селене
+// ——— Ctrl+ЛКМ по предмету/руне → вопрос Стелле
 let pickModifier = localStorage.getItem('pickModifier') || 'Control';
 
 function pickQuestion(kind, name, id) {
@@ -1401,7 +1424,7 @@ async function loadPostGame() {
     </div>
     <div class="muted small" style="margin-bottom:10px">Смерти по минутам: ${deaths}</div>
     ${p.findings.map((f) => `<div class="finding ${f.tone}"><div class="small">${f.text}</div></div>`).join('')}
-    <button id="askAboutGame" style="margin-top:10px">Спросить Селену про эту игру</button>
+    <button id="askAboutGame" style="margin-top:10px">Спросить Стеллу про эту игру</button>
   `;
 
   const btn = document.getElementById('askAboutGame');
@@ -1621,7 +1644,7 @@ function renderQuickReplies(answer) {
 }
 
 
-// ——— универсальный Ctrl+ЛКМ: любой информационный элемент → вопрос Селене
+// ——— универсальный Ctrl+ЛКМ: любой информационный элемент → вопрос Стелле
 function pickTarget(el) {
   const pick = el.closest('[data-pick]');
   if (pick) return null; // предметы и руны обрабатывает обработчик выше

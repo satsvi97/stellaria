@@ -642,12 +642,11 @@ body.no-motion .chat-panel { transition: none; }
 }
 .chat-fab img {
   width: 100%; height: auto; object-fit: contain;
-  transform: scaleX(-1);
   filter: drop-shadow(0 12px 26px rgba(255, 123, 198, 0.35));
   transition: transform 0.2s ease, filter 0.2s ease;
 }
 .chat-fab:hover img {
-  transform: scaleX(-1) translateY(-6px) scale(1.03);
+  transform: translateY(-6px) scale(1.03);
   filter: drop-shadow(0 16px 32px rgba(255, 123, 198, 0.55));
 }
 body.no-motion .chat-fab img { transition: none; }
@@ -655,7 +654,7 @@ body.no-motion .chat-fab img { transition: none; }
 
 /* маскот: меньше и выше */
 .chat-fab { width: 132px; right: 18px; bottom: 26px; }
-.chat-fab:hover img { transform: scaleX(-1) translateY(-4px) scale(1.02); }
+.chat-fab:hover img { transform: translateY(-4px) scale(1.02); }
 
 /* кликабельные предметы и руны */
 [data-pick] { cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; }

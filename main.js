@@ -760,7 +760,7 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
   try {
     const ctx = await buildCoachContext();
     const system = [
-      'Ты — Селена, персональный тренер по League of Legends. Отвечай кратко, по делу.',
+      'Ты — Стелла, персональный тренер по League of Legends. Отвечай кратко, по делу.',
       'Язык ответа: ' + ({ ru: 'русский', en: 'English', uk: 'українська', sv: 'svenska' }[appConfig.lang] || 'русский') + '.',
       'Опирайся только на приведённые данные игрока, не выдумывай цифры.',
       'Если данных не хватает — скажи прямо.',
