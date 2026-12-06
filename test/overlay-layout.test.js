@@ -41,6 +41,25 @@ test('сохранённая раскладка не пересобираетс�
   assert.deepStrictEqual(migrateLayout({ overlayLayout: saved, overlayTimers: false, overlayStats: false }), saved);
 });
 
+test('сохранённая раскладка клампится при загрузке', () => {
+  const saved = { w: 640, h: 480, widgets: [{ id: 'clock', x: 900, y: -50, w: 120, h: 48 }] };
+  assert.deepStrictEqual(migrateLayout({ overlayLayout: saved }).widgets, [
+    { id: 'clock', x: 520, y: 0, w: 120, h: 48 },
+  ]);
+});
+
+test('частичный виджет в сохранённой раскладке получает минимальные размеры и нулевые координаты', () => {
+  const saved = { w: 640, h: 480, widgets: [{ id: 'broken' }] };
+  assert.deepStrictEqual(migrateLayout({ overlayLayout: saved }).widgets, [
+    { id: 'broken', x: 0, y: 0, w: 10, h: 10 },
+  ]);
+});
+
+test('оба флага выключены — остаётся только часы', () => {
+  const l = migrateLayout({ overlayTimers: false, overlayStats: false });
+  assert.deepStrictEqual(l.widgets.map((w) => w.id), ['clock']);
+});
+
 test('виджет не меньше 10×10 и не вылезает за холст, если он больше холста', () => {
   const l = { w: 300, h: 300, widgets: [] };
   assert.deepStrictEqual(clampWidget({ id: 'x', x: 5, y: 5, w: 4, h: 4 }, l), { id: 'x', x: 5, y: 5, w: 10, h: 10 });
