@@ -22,6 +22,7 @@ const { itemStats } = require('./src/itemstats');
 const { groupByTier } = require('./src/tierlist');
 const { analyzePostGame } = require('./src/postgame');
 const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
+const { validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = require('./src/themes');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -38,6 +39,7 @@ const lcu = new LcuClient(LCU_LOCKFILE);
 
 const APP_ICON = path.join(__dirname, 'assets', 'icon.png');
 const cacheDir = path.join(app.getPath('userData'), 'cache');
+const themesDir = path.join(app.getPath('userData'), 'themes');
 
 // Riot API подключается, если в конфиге лежит ключ. Без него приложение живёт на локальном клиенте.
 let riot = null;
@@ -885,8 +887,40 @@ ipcMain.handle('wiki:champion', async (_e, alias) => {
   }
 });
 
-// пресетов тем пока нет, но обработчик обязателен: без него падает открытие настроек
-ipcMain.handle('themes:list', () => []);
+// Темы лежат JSON-файлами в userData/themes; битые файлы readThemes помечает флагом broken.
+ipcMain.handle('themes:list', () => readThemes(themesDir));
+
+ipcMain.handle('themes:save', (_e, raw) => {
+  try {
+    const result = validateTheme(raw);
+    if (!result.ok) return { ok: false, error: result.error };
+    const file = raw.file ? String(raw.file) : slugFromName(result.theme.name) + '.json';
+    writeTheme(themesDir, result.theme, file);
+    return { ok: true, file };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('themes:delete', (_e, file) => {
+  try {
+    deleteTheme(themesDir, String(file));
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('themes:openFolder', async () => {
+  try {
+    fs.mkdirSync(themesDir, { recursive: true });
+    // openPath отдаёт строку ошибки вместо исключения
+    const error = await shell.openPath(themesDir);
+    return error ? { ok: false, error } : { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
 
 ipcMain.handle('config:get', () => ({
   theme: appConfig.theme || '',
