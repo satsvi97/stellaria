@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4a2569"/>
+      <stop offset="0.45" stop-color="#2b1747"/>
+      <stop offset="1" stop-color="#180f28"/>
+    </linearGradient>
+    <radialGradient id="glowPink" cx="0.32" cy="0.18" r="0.55">
+      <stop offset="0" stop-color="#ff7bc6" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#ff7bc6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowTeal" cx="0.86" cy="0.92" r="0.5">
+      <stop offset="0" stop-color="#5ce1e6" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#5ce1e6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="goldPool" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd465" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#ffd465" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="gold" x1="0.35" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#fffce8"/>
+      <stop offset="0.28" stop-color="#ffe888"/>
+      <stop offset="0.55" stop-color="#ffc94a"/>
+      <stop offset="0.8" stop-color="#e9a22a"/>
+      <stop offset="1" stop-color="#c87d12"/>
+    </linearGradient>
+    <linearGradient id="goldShade" x1="0" y1="0" x2="1" y2="0.55">
+      <stop offset="0" stop-color="#7a4a06" stop-opacity="0"/>
+      <stop offset="0.62" stop-color="#8a5208" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#8a5208" stop-opacity="0.42"/>
+    </linearGradient>
+    <radialGradient id="spec" cx="0.42" cy="0.32" r="0.34">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="34"/>
+    </filter>
+
+    <path id="star" d="M 512 150
+      C 528 366, 646 486, 826 500
+      C 646 514, 528 634, 512 850
+      C 496 634, 378 514, 198 500
+      C 378 486, 496 366, 512 150 Z"/>
+    <clipPath id="starClip"><use href="#star"/></clipPath>
+  </defs>
+
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#glowPink)"/>
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#glowTeal)"/>
+  <rect x="18" y="18" width="988" height="988" rx="212" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="4"/>
+
+  <!-- звёздная пыль -->
+  <g fill="#fff6dd">
+    <circle cx="196" cy="238" r="5" opacity="0.55"/>
+    <circle cx="812" cy="352" r="4" opacity="0.45"/>
+    <circle cx="238" cy="612" r="3.5" opacity="0.35"/>
+    <circle cx="700" cy="812" r="4.5" opacity="0.4"/>
+    <circle cx="606" cy="196" r="3" opacity="0.5"/>
+    <circle cx="330" cy="806" r="3" opacity="0.3"/>
+  </g>
+
+  <!-- ореол вокруг звезды -->
+  <ellipse cx="512" cy="500" rx="330" ry="330" fill="url(#goldPool)" filter="url(#soft)"/>
+
+  <!-- маленькие искры -->
+  <g opacity="0.9">
+    <path d="M 786 210 C 791 262, 818 289, 870 294 C 818 299, 791 326, 786 378 C 781 326, 754 299, 702 294 C 754 289, 781 262, 786 210 Z" fill="url(#gold)"/>
+    <path d="M 236 706 C 240 744, 261 765, 299 769 C 261 773, 240 794, 236 832 C 232 794, 211 773, 173 769 C 211 765, 232 744, 236 706 Z" fill="#ff9ed8" opacity="0.9"/>
+    <path d="M 824 700 C 827 729, 843 745, 872 748 C 843 751, 827 767, 824 796 C 821 767, 805 751, 776 748 C 805 745, 821 729, 824 700 Z" fill="#8ff3f6" opacity="0.85"/>
+  </g>
+
+  <!-- большая звезда -->
+  <g>
+    <use href="#star" fill="#8a5208" opacity="0.35" transform="translate(0,14)"/>
+    <use href="#star" fill="url(#gold)"/>
+    <g clip-path="url(#starClip)">
+      <use href="#star" fill="url(#goldShade)"/>
+      <ellipse cx="470" cy="352" rx="132" ry="120" fill="url(#spec)"/>
+      <path d="M 512 150 C 528 366, 646 486, 826 500 L 512 500 Z" fill="#ffffff" opacity="0.07"/>
+      <path d="M 512 500 L 198 500 C 378 514, 496 634, 512 850 Z" fill="#7a4a06" opacity="0.12"/>
+    </g>
+    <use href="#star" fill="none" stroke="#b8761c" stroke-width="7" stroke-opacity="0.7"/>
+    <use href="#star" fill="none" stroke="#fff3c0" stroke-width="2.5" stroke-opacity="0.45"/>
+  </g>
+
+</svg>
