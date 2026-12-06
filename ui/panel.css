@@ -593,11 +593,6 @@ main { padding-bottom: 42px; }
   50% { text-shadow: 0 0 30px rgba(255, 123, 198, 0.7); }
 }
 h1 { animation: logoGlow 6s ease-in-out infinite; }
-@keyframes twinkle {
-  0%, 100% { opacity: 0.9; }
-  50% { opacity: 0.55; }
-}
-body::after { animation: dust 42s linear infinite, twinkle 8s ease-in-out infinite; }
 .card { transition: border-color 0.2s, transform 0.2s; }
 .card:hover { border-color: rgba(255, 123, 198, 0.35); }
 .star { animation: logoGlow 5s ease-in-out infinite; }

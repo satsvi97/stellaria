@@ -45,45 +45,61 @@ body::before {
 
 header, main { position: relative; z-index: 2; }
 
-/* золотые частицы на фоне — медленно дрейфуют, как пыль */
+/* магическая пыль на фоне — дрейфует медленно, но заметно. Отключается выключателем анимаций */
 body::after {
   content: "";
   position: fixed;
-  inset: -60px;
+  inset: -90px;
   z-index: 1;
   pointer-events: none;
   background-image:
-    radial-gradient(2px 2px at 8% 22%, rgba(232, 195, 150, 0.55), transparent 60%),
-    radial-gradient(2px 2px at 17% 51%, rgba(232, 195, 150, 0.30), transparent 60%),
-    radial-gradient(2px 2px at 22% 62%, rgba(232, 195, 150, 0.35), transparent 60%),
-    radial-gradient(3px 3px at 29% 12%, rgba(232, 195, 150, 0.25), transparent 60%),
-    radial-gradient(3px 3px at 38% 34%, rgba(232, 195, 150, 0.30), transparent 60%),
-    radial-gradient(2px 2px at 44% 78%, rgba(232, 195, 150, 0.28), transparent 60%),
-    radial-gradient(2px 2px at 52% 46%, rgba(232, 195, 150, 0.26), transparent 60%),
-    radial-gradient(3px 3px at 61% 12%, rgba(232, 195, 150, 0.40), transparent 60%),
-    radial-gradient(2px 2px at 66% 68%, rgba(232, 195, 150, 0.26), transparent 60%),
-    radial-gradient(2px 2px at 74% 48%, rgba(232, 195, 150, 0.30), transparent 60%),
-    radial-gradient(3px 3px at 81% 26%, rgba(232, 195, 150, 0.24), transparent 60%),
-    radial-gradient(2px 2px at 88% 74%, rgba(232, 195, 150, 0.32), transparent 60%),
-    radial-gradient(2px 2px at 94% 38%, rgba(232, 195, 150, 0.24), transparent 60%),
-    radial-gradient(2px 2px at 12% 86%, rgba(232, 195, 150, 0.24), transparent 60%),
-    radial-gradient(2px 2px at 46% 88%, rgba(232, 195, 150, 0.28), transparent 60%),
-    radial-gradient(3px 3px at 58% 92%, rgba(232, 195, 150, 0.22), transparent 60%),
-    radial-gradient(2px 2px at 70% 88%, rgba(232, 195, 150, 0.22), transparent 60%),
-    radial-gradient(2px 2px at 84% 94%, rgba(232, 195, 150, 0.24), transparent 60%),
-    radial-gradient(2px 2px at 33% 96%, rgba(232, 195, 150, 0.20), transparent 60%),
-    radial-gradient(3px 3px at 4% 44%, rgba(232, 195, 150, 0.22), transparent 60%),
-    radial-gradient(2px 2px at 97% 62%, rgba(232, 195, 150, 0.22), transparent 60%),
-    radial-gradient(2px 2px at 64% 30%, rgba(232, 195, 150, 0.18), transparent 60%),
-    radial-gradient(2px 2px at 26% 40%, rgba(232, 195, 150, 0.18), transparent 60%),
-    radial-gradient(2px 2px at 78% 58%, rgba(232, 195, 150, 0.18), transparent 60%);
+    radial-gradient(5px 5px at 13% 9%, rgba(232, 195, 150, 0.85), transparent 62%),
+    radial-gradient(3px 3px at 48% 65%, rgba(232, 195, 150, 0.6), transparent 62%),
+    radial-gradient(3px 3px at 84% 26%, rgba(255, 123, 198, 0.55), transparent 62%),
+    radial-gradient(4px 4px at 23% 83%, rgba(92, 225, 230, 0.45), transparent 62%),
+    radial-gradient(3px 3px at 59% 43%, rgba(232, 195, 150, 0.85), transparent 62%),
+    radial-gradient(3px 3px at 94% 4%, rgba(232, 195, 150, 0.6), transparent 62%),
+    radial-gradient(4px 4px at 34% 61%, rgba(255, 123, 198, 0.55), transparent 62%),
+    radial-gradient(5px 5px at 69% 21%, rgba(92, 225, 230, 0.45), transparent 62%),
+    radial-gradient(3px 3px at 9% 78%, rgba(232, 195, 150, 0.85), transparent 62%),
+    radial-gradient(4px 4px at 44% 38%, rgba(232, 195, 150, 0.6), transparent 62%),
+    radial-gradient(3px 3px at 80% 95%, rgba(255, 123, 198, 0.55), transparent 62%),
+    radial-gradient(3px 3px at 19% 56%, rgba(92, 225, 230, 0.45), transparent 62%),
+    radial-gradient(4px 4px at 55% 16%, rgba(232, 195, 150, 0.85), transparent 62%),
+    radial-gradient(3px 3px at 90% 73%, rgba(232, 195, 150, 0.6), transparent 62%),
+    radial-gradient(5px 5px at 30% 34%, rgba(255, 123, 198, 0.55), transparent 62%),
+    radial-gradient(4px 4px at 65% 90%, rgba(92, 225, 230, 0.45), transparent 62%),
+    radial-gradient(3px 3px at 5% 51%, rgba(232, 195, 150, 0.85), transparent 62%),
+    radial-gradient(3px 3px at 40% 12%, rgba(232, 195, 150, 0.6), transparent 62%),
+    radial-gradient(4px 4px at 76% 68%, rgba(255, 123, 198, 0.55), transparent 62%),
+    radial-gradient(3px 3px at 15% 29%, rgba(92, 225, 230, 0.45), transparent 62%),
+    radial-gradient(3px 3px at 51% 86%, rgba(232, 195, 150, 0.85), transparent 62%),
+    radial-gradient(5px 5px at 86% 46%, rgba(232, 195, 150, 0.6), transparent 62%),
+    radial-gradient(3px 3px at 26% 7%, rgba(255, 123, 198, 0.55), transparent 62%),
+    radial-gradient(3px 3px at 62% 63%, rgba(92, 225, 230, 0.45), transparent 62%),
+    radial-gradient(4px 4px at 97% 24%, rgba(232, 195, 150, 0.85), transparent 62%),
+    radial-gradient(3px 3px at 37% 81%, rgba(232, 195, 150, 0.6), transparent 62%),
+    radial-gradient(3px 3px at 72% 41%, rgba(255, 123, 198, 0.55), transparent 62%),
+    radial-gradient(4px 4px at 12% 2%, rgba(92, 225, 230, 0.45), transparent 62%),
+    radial-gradient(5px 5px at 47% 59%, rgba(232, 195, 150, 0.85), transparent 62%),
+    radial-gradient(3px 3px at 83% 19%, rgba(232, 195, 150, 0.6), transparent 62%),
+    radial-gradient(4px 4px at 22% 76%, rgba(255, 123, 198, 0.55), transparent 62%),
+    radial-gradient(3px 3px at 58% 37%, rgba(92, 225, 230, 0.45), transparent 62%),
+    radial-gradient(3px 3px at 93% 93%, rgba(232, 195, 150, 0.85), transparent 62%),
+    radial-gradient(4px 4px at 33% 54%, rgba(232, 195, 150, 0.6), transparent 62%);
   opacity: 0.9;
-  animation: dust 42s linear infinite;
+  will-change: transform;
+  animation: dust 26s ease-in-out infinite alternate, twinkle 6s ease-in-out infinite;
 }
 
 @keyframes dust {
-  from { background-position: 0 0; }
-  to { background-position: 90px -70px; }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-70px, -46px, 0); }
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
