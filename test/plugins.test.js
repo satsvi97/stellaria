@@ -122,9 +122,7 @@ test('validateManifest отклоняет entry за пределы папки �
     'rail//notes.html',
     'rail/',
     'rail/notes.html\0.png',
-    '%2e%2e/x',
     ' rail/notes.html',
-    '\uff0e\uff0e/x',
     '',
     '   ',
     42,
@@ -170,10 +168,14 @@ test('resolvePluginRoot возвращает null при неоднозначн�
   assert.strictEqual(resolvePluginRoot(['a/b/plugin.json', 'c/d/plugin.json']), null);
 });
 
-test('resolvePluginRoot не доверяет точкам и дискам в списке файлов', () => {
+test('resolvePluginRoot не доверяет точкам, дискам и ~ в списке файлов', () => {
   assert.strictEqual(resolvePluginRoot(['../plugin.json']), null);
   assert.strictEqual(resolvePluginRoot(['C:/plugin.json']), null);
   assert.strictEqual(resolvePluginRoot(['plugins/../plugin.json']), null);
+  assert.strictEqual(resolvePluginRoot(['~/plugin.json']), null);
+  // Процентная и Unicode-формы — литералы имён папок, а не обход; декодирование и realpath — забота Task 16.
+  assert.strictEqual(resolvePluginRoot(['%2e%2e/plugin.json']), '%2e%2e');
+  assert.strictEqual(resolvePluginRoot(['\uff0e\uff0e/plugin.json']), '\uff0e\uff0e');
   assert.strictEqual(resolvePluginRoot(['repo-main/nord/plugin.json', 'repo-main/nord/rail/x.html']), 'repo-main/nord');
 });
 

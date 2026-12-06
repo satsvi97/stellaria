@@ -144,7 +144,7 @@ function cleanPath(value) {
 
 // Путь из архива — такая же недоверенная строка, как entry: «..» и «C:» дали бы root за папкой.
 function safeSegments(value) {
-  return value.split('/').every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes(':'));
+  return value.split('/').every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes(':') && !part.startsWith('~'));
 }
 
 function resolvePluginRoot(files, subdir) {
