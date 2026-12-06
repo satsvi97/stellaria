@@ -224,6 +224,12 @@ function checkUnpacked(root) {
   return files;
 }
 
+// Всё, что появилось в папке помимо снимка и разрешённых имён, — побег из архива.
+function foreignEntries(before, after, allowed = []) {
+  const known = new Set([...(Array.isArray(before) ? before : []), ...(Array.isArray(allowed) ? allowed : [])]);
+  return (Array.isArray(after) ? after : []).filter((name) => !known.has(name));
+}
+
 // cpSync в <id>.new, затем подмена через <id>.old; при любом сбое старая версия возвращается.
 function replaceDir(src, target) {
   const next = target + '.new';
@@ -262,7 +268,7 @@ function replaceDir(src, target) {
 
 // Скачать, распаковать, проверить манифест и положить в rootDir/<id>.
 // tmpDir — рабочая папка этого запуска; после установки её не остаётся.
-async function installPlugin({ url, rootDir, tmpDir, fetchFn = fetch, expectedId } = {}) {
+async function installPlugin({ url, rootDir, tmpDir, fetchFn = fetch, expectedId, extractFn = extractZip } = {}) {
   try {
     const ref = parseGithubUrl(url);
     if (!ref) return { ok: false, error: 'не похоже на ссылку GitHub: нужен https://github.com/<владелец>/<репозиторий>' };
@@ -274,19 +280,19 @@ async function installPlugin({ url, rootDir, tmpDir, fetchFn = fetch, expectedId
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
     fs.mkdirSync(tmpDir, { recursive: true });
-    // Всё распакованное живёт на уровень глубже: граница — наш tmpDir, а не общий %TEMP%.
+    // Архив и распаковка — в work; граница проверки — work, единственный её ребёнок — unpacked.
     const work = path.join(tmpDir, 'work');
-    const zipPath = path.join(work, 'plugin.zip');
+    const zipPath = path.join(tmpDir, 'plugin.zip');
     await downloadZip(zipUrl(ref, branch), zipPath, fetchFn);
 
     // Отказ до распаковки: файл с «..» или диском не должен даже появиться на диске.
     checkZipEntries(listZipEntries(zipPath));
 
+    fs.mkdirSync(work, { recursive: true });
     const unpacked = path.join(work, 'unpacked');
-    const before = new Set(fs.readdirSync(tmpDir));
-    extractZip(zipPath, unpacked);
-    // Вторая линия: в нашей папке не должно появиться ничего, кроме work.
-    const escaped = fs.readdirSync(tmpDir).filter((name) => name !== 'work' && !before.has(name));
+    const before = fs.readdirSync(work);
+    extractFn(zipPath, unpacked);
+    const escaped = foreignEntries(before, fs.readdirSync(work), ['unpacked']);
     if (escaped.length) throw new Error('архив распаковался за пределы временной папки: ' + escaped.join(', '));
 
     const files = checkUnpacked(unpacked);
@@ -348,6 +354,7 @@ module.exports = {
   sizeError,
   targetDir,
   githubUrl,
+  foreignEntries,
   listZipEntries,
   downloadZip,
   extractZip,

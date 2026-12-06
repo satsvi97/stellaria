@@ -8,8 +8,10 @@ const {
   isInside,
   sizeError,
   targetDir,
+  foreignEntries,
   listZipEntries,
   downloadZip,
+  extractZip,
   installPlugin,
   MAX_ARCHIVE,
   MAX_FILE,
@@ -230,22 +232,33 @@ test('installPlugin ставит плагин из zip и убирает вре�
   cleanup(root);
 });
 
-test('посторонний файл в %TEMP% рядом с рабочей папкой не срывает установку', async () => {
+test('foreignEntries находит лишнее и не трогает разрешённое', () => {
+  assert.deepStrictEqual(foreignEntries([], ['unpacked'], ['unpacked']), []);
+  assert.deepStrictEqual(foreignEntries(['unpacked'], ['unpacked'], ['unpacked']), []);
+  assert.deepStrictEqual(foreignEntries([], ['unpacked', 'evil.txt'], ['unpacked']), ['evil.txt']);
+  assert.deepStrictEqual(foreignEntries(['plugin.zip'], ['plugin.zip', 'evil'], []), ['evil']);
+  assert.deepStrictEqual(foreignEntries(null, null, null), []);
+});
+
+test('побег из архива в work ловится проверкой границы', async () => {
   const root = tempRoot();
-  // root играет роль %TEMP%: чужой файл лежит рядом с tmpDir, как его создал бы другой процесс.
-  const foreign = path.join(root, 'foreign-' + Date.now() + '.tmp');
-  fs.writeFileSync(foreign, 'чужое', 'utf8');
   const tmpDir = path.join(root, 'stellaria-plugin-hello-worker');
   const result = await installPlugin({
     url: 'https://github.com/nord/hello/tree/main',
     rootDir: path.join(root, 'plugins'),
     tmpDir,
     fetchFn: fakeFetch(happyZip()),
+    // Изображаем распаковку, которая вылезла из unpacked на уровень work.
+    extractFn: (zipPath, dest) => {
+      extractZip(zipPath, dest);
+      fs.writeFileSync(path.join(tmpDir, 'work', 'evil.txt'), 'побег', 'utf8');
+    },
   });
 
-  assert.strictEqual(result.ok, true);
-  assert.strictEqual(fs.existsSync(foreign), true);
-  assert.strictEqual(fs.existsSync(path.join(root, 'plugins', 'hello', 'plugin.json')), true);
+  assert.strictEqual(result.ok, false);
+  assert.match(result.error, /за пределы временной папки/);
+  assert.strictEqual(fs.existsSync(path.join(root, 'plugins', 'hello')), false);
+  assert.strictEqual(fs.existsSync(path.join(tmpDir, 'work', 'evil.txt')), false);
   assert.strictEqual(fs.existsSync(tmpDir), false);
   cleanup(root);
 });
