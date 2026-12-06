@@ -177,6 +177,10 @@ main {
 }
 .counter-champ b { font-size: 12px; font-weight: 500; color: var(--text); }
 .counter-wr { font-size: 11px; color: var(--muted); }
+.counter-eff { font-size: 11px; font-weight: 600; }
+.counter-eff.up { color: var(--teal); }
+.counter-eff.down { color: var(--pink); }
+.counters-hint { margin-top: 10px; line-height: 1.45; }
 
 .skills .skill {
   min-width: 44px; height: 44px; display: grid; place-items: center;

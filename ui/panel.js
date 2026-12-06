@@ -224,12 +224,15 @@ function renderCounters(counters) {
         ${list.map((row) => {
           const en = typeof row === 'string' ? row : row.name;
           const wr = typeof row === 'string' ? null : row.wr;
+          const eff = typeof row === 'string' ? null : row.effect;
           const c = champByEnName(en);
           const name = c ? c.name : en;
           const icon = c ? `<img class="icon small round" src="${champIcon(c.alias)}" alt="">` : '';
           const pick = c ? ` data-pick="champ:${c.id}" data-name="${c.name}"` : '';
           const pct = wr ? `<span class="counter-wr">${Math.round(wr)}%</span>` : '';
-          return `<span class="counter-champ"${pick}>${icon}<b>${name}</b>${pct}</span>`;
+          const effHtml = eff === null || eff === undefined ? ''
+            : `<span class="counter-eff ${eff >= 0 ? 'up' : 'down'}">${eff >= 0 ? '+' : ''}${eff.toFixed(1)}</span>`;
+          return `<span class="counter-champ"${pick} title="${eff !== null && eff !== undefined ? `факт ${wr}% против ожидания` : ''}">${icon}<b>${name}</b>${pct}${effHtml}</span>`;
         }).join('')}
       </div>
     </div>`).join('');

@@ -159,8 +159,9 @@ function resolveRunes(perkIds, statMods, treeMap) {
 // На странице counters две вещи: сводка-предложение и таблица матчапов.
 // Предложение («Tristana middle is the strongest counter to ... of Smolder, Riven & Kayle»)
 // берёт крайние строки таблицы без оглядки на выборку — там всплывают Kalista mid с 250 играми.
-// Поэтому читаем таблицу: имя, винрейт чемпиона против него и число игр; мелкие выборки отсекаем.
-// Строка выглядит так: «Kalista 48.62 % VS Δ 1 0.72 • Δ 2 -4.01 47.9 % VS 253 Games»
+// Поэтому читаем таблицу: имя, винрейт чемпиона против него, средний винрейт всех против него
+// и число игр. Строка выглядит так:
+// «Kalista 48.62 % VS Δ 1 0.72 • Δ 2 -4.01 47.9 % VS 253 Games»
 const COUNTER_ROW = /([A-Z][A-Za-z'’. ]{1,22}?)\s(\d{1,3}\.\d+)\s% VS\sΔ 1\s(-?[\d.]+)\s•\sΔ 2\s(-?[\d.]+)\s([\d.]+)\s% VS\s([\d,]+)\sGames/g;
 
 function parseCounterRows(text) {
@@ -171,7 +172,12 @@ function parseCounterRows(text) {
   while ((m = COUNTER_ROW.exec(body))) {
     const name = m[1].replace(/^Games\s+/, '').trim();
     if (!name || /^(Games|Name)$/.test(name)) continue;
-    rows.push({ name, wr: Number(m[2]), games: Number(m[6].replace(/,/g, '')) });
+    rows.push({
+      name,
+      wr: Number(m[2]),
+      base: Number(m[5]),
+      games: Number(m[6].replace(/,/g, '')),
+    });
   }
   // сначала хотим матчапы с приличной выборкой; если их мало — спускаемся ниже
   for (const min of [1000, 300, 100]) {
@@ -181,6 +187,29 @@ function parseCounterRows(text) {
   return rows;
 }
 
+// «Vex не контрит Ясуо»: сырой винрейт врёт, потому что у чемпионов разная база.
+// Считаем ожидаемый винрейт по log5 (как MetaBot): если бы оба играли на своём среднем
+// уровне, E = A(1−B) / (A(1−B) + B(1−A)), где A — её винрейт, B — винрейт соперника.
+// Эффект = факт − ожидание. Только он говорит, кто кого реально контрит.
+function matchupEffect(wr, ownWr, oppWr) {
+  const a = ownWr / 100;
+  const b = oppWr / 100;
+  const expected = (a * (1 - b)) / (a * (1 - b) + b * (1 - a));
+  return wr - expected * 100;
+}
+
+function rankCounters(rows, ownWr) {
+  const scored = rows
+    .map((row) => ({
+      ...row,
+      // «All Champs WR» — средний винрейт всех против этого чемпиона, значит его собственный = 100 − base
+      effect: ownWr && row.base ? matchupEffect(row.wr, ownWr, 100 - row.base) : row.wr - 50,
+    }))
+    .sort((x, y) => y.effect - x.effect);
+  // сильнее всех играет = переигрывает ожидание, тяжелее = недобирает
+  return { strong: scored.slice(0, 3), weak: scored.slice(-3).reverse() };
+}
+
 function parseCounters(html) {
   const text = String(html || '')
     .replace(/<q:template[\s\S]*?<\/q:template>/g, ' ')
@@ -188,23 +217,7 @@ function parseCounters(html) {
     .replace(/&amp;/g, '&')
     .replace(/\s+([,.])/g, '$1')
     .replace(/\s+/g, ' ');
-  const rows = parseCounterRows(text);
-  if (rows.length) {
-    const byWr = rows.slice().sort((a, b) => b.wr - a.wr);
-    // высокий винрейт = она их обыгрывает, низкий = её контрят
-    return { strong: byWr.slice(0, 3), weak: byWr.slice(-3).reverse() };
-  }
-  const names = (chunk) =>
-    String(chunk || '')
-      .split(/\s*,\s*|\s*&\s*/)
-      .map((x) => x.trim())
-      .filter(Boolean);
-  const strong = text.match(/is the strongest counter to [a-z ]+ champions? of (.*?)\./i);
-  const weak = text.match(/is countered most by [a-z ]+ champions? of (.*?)\./i);
-  return {
-    strong: (strong ? names(strong[1]) : []).map((name) => ({ name })),
-    weak: (weak ? names(weak[1]) : []).map((name) => ({ name })),
-  };
+  return parseCounterRows(text);
 }
 
 const LANES = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'support' };
@@ -263,10 +276,12 @@ function pickItemPlan(groups, counterIds = []) {
 async function fetchBuild(championKey, role, patch, cacheDir) {
   const lane = LANES[role] || 'middle';
   const url = `https://www.lolalytics.com/lol/${championKey.toLowerCase()}/build/?lane=${lane}`;
-  const [html, counters] = await Promise.all([
+  const [html, counterRows] = await Promise.all([
     httpGet(url),
-    fetchCounters(championKey, role).catch(() => ({ strong: [], weak: [] })),
+    fetchCounters(championKey, role).catch(() => []),
   ]);
+  const stats = parseChampionStats(html);
+  const counters = rankCounters(counterRows, stats.winrate);
   const parsed = parseBuild(html);
   validateBuild(parsed);
   const trees = await fetchRuneTrees(patch, cacheDir);
@@ -275,7 +290,7 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
   const altGroup = (parsed.extraGroups || []).find((g) => /counter/i.test(g.label) && g.ids.length > 3);
   const { start, core, later, alternatives } = pickItemPlan(parsed.groups, altGroup ? altGroup.ids : []);
   const build = {
-    format: 3,
+    format: 4,
     championKey,
     role,
     patch,
@@ -286,7 +301,7 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
       later,
       alternatives,
     },
-    stats: parseChampionStats(html),
+    stats,
     groups: parsed.groups,
     skills: parsed.skills,
     skillRows: parsed.skillRows,
@@ -307,7 +322,7 @@ function cachedBuild(cacheDir, patch, championKey, role) {
     const build = JSON.parse(fs.readFileSync(file, 'utf8'));
     // кэш старого формата (до «Дальше / Альтернативы», порядка прокачки и контрпиков)
     // считаем устаревшим
-    if (build.format !== 3 || !build.items || !build.stats) return null;
+    if (build.format !== 4 || !build.items || !build.stats) return null;
     if (!build.skillRows || !build.skillRows.length) return null;
     if (!build.counters) return null;
     return build;
@@ -337,4 +352,4 @@ function parseChampionStats(html) {
   return out;
 }
 
-module.exports = { parseBuild, parseCounters, parseChampionStats, pickItemPlan, resolveRunes, buildTreeMap, fetchBuild, fetchCounters, cachedBuild, httpGet, validateBuild };
+module.exports = { parseBuild, parseCounters, rankCounters, matchupEffect, parseChampionStats, pickItemPlan, resolveRunes, buildTreeMap, fetchBuild, fetchCounters, cachedBuild, httpGet, validateBuild };
