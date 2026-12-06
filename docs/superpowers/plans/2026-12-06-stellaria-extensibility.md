@@ -171,7 +171,7 @@ test('неизвестные id выпадают, новые встраиваю�
 **Files:**
 - Modify: `ui/panel.html` (колонка Билда становится `<aside id="rail" class="rail">`; остальные вкладки получают такую же колонку через `renderRail` в обёртке)
 - Modify: `ui/panel.js` (`renderRail`, `railHtml`)
-- Modify: `main.js` (`config:get` отдаёт `rail`, `config:set` принимает `rail`)
+- Modify: `main.js` (`config:get` отдаёт `rail`; запись — только через `rail:save` из Task 8, чтобы не было двух путей записи)
 - Modify: `ui/panel.css` (`.rail`, `.rail-card`, `.rail-handle`)
 
 **Interfaces:**
@@ -308,7 +308,7 @@ test('координаты клампятся в холст', () => {
 
 **Interfaces:**
 - Consumes: `parseGithubUrl`, `validateManifest`, `resolvePluginRoot`, `scanPlugins`.
-- Produces: `installPlugin({ url, rootDir, tmpDir, fetchFn }): Promise<{ ok, id } | { ok:false, error }>`; `downloadZip(url, dest, fetchImpl)`; `extractZip(zipPath, dest)` через `Expand-Archive`; лимиты: архив ≤ 30 МБ, файл ≤ 5 МБ.
+- Produces: `installPlugin({ url, rootDir, tmpDir, fetchFn }): Promise<{ ok, id } | { ok:false, error }>`; `downloadZip(url, dest, fetchImpl)`; `extractZip(zipPath, dest)` через `Expand-Archive`; `zipTopDir(entries: string[]): string | null` — единственная корневая папка архива; лимиты: архив ≤ 30 МБ, файл ≤ 5 МБ.
 
 - [ ] **Step 1:** Тест разбора zip-имён и целевого пути (`zipTopDir`), лимита размера, отказа при `entry` вне папки.
 - [ ] **Step 2:** Реализовать `plugin-install.js`; `fetchImpl` инжектится ради тестов.
