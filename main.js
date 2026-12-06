@@ -1066,6 +1066,30 @@ ipcMain.handle('wiki:counters', () => {
   }
 });
 
+ipcMain.handle('wiki:glossary', () => {
+  try {
+    return { ok: true, terms: JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'glossary.json'), 'utf8')).terms || [] };
+  } catch (err) {
+    return { ok: false, error: err.message, terms: [] };
+  }
+});
+
+ipcMain.handle('wiki:tactics-details', () => {
+  try {
+    return { ok: true, champions: JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'tactics-details.json'), 'utf8')).champions || {} };
+  } catch (err) {
+    return { ok: false, error: err.message, champions: {} };
+  }
+});
+
+ipcMain.handle('wiki:text-guides', () => {
+  try {
+    return { ok: true, guides: JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'text-guides.json'), 'utf8')).guides || [] };
+  } catch (err) {
+    return { ok: false, error: err.message, guides: [] };
+  }
+});
+
 ipcMain.handle('wiki:champion', async (_e, alias) => {
   try {
     return { ok: true, champion: await wikiChampion(alias) };

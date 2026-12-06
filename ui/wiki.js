@@ -308,7 +308,8 @@ function wikiListRunes(query) {
 function wikiListTactics(query) {
   const q = (query || '').toLowerCase();
   const general = Object.keys(wikiState.data.general || {});
-  const champs = Object.keys(wikiState.data.counters || {});
+  const champs = new Set(Object.keys(wikiState.data.counters || {}));
+  for (const name of Object.keys(wikiState.data.tacticsDetails || {})) champs.add(name);
   const items = [];
 
   for (const g of general) {
@@ -323,6 +324,17 @@ function wikiListTactics(query) {
   return items;
 }
 
+function wikiListGlossary(query) {
+  const q = (query || '').toLowerCase();
+  return (wikiState.data.glossary || [])
+    .filter((t) => !q
+      || String(t.term || '').toLowerCase().includes(q)
+      || (t.aliases || []).some((a) => String(a).toLowerCase().includes(q))
+      || String(t.short || '').toLowerCase().includes(q))
+    .sort((a, b) => String(a.term).localeCompare(String(b.term), 'ru'))
+    .map((t) => ({ key: t.id, name: t.term, img: '' }));
+}
+
 async function wikiOpenFav(tab, key, name) {
   if (tab !== wikiState.tab) {
     await ensureWikiData(tab);
@@ -335,7 +347,7 @@ async function wikiOpenFav(tab, key, name) {
 
 function renderWikiList(query) {
   const box = $('wikiList');
-  const map = { champions: wikiListChampions, items: wikiListItems, runes: wikiListRunes, tactics: wikiListTactics };
+  const map = { champions: wikiListChampions, items: wikiListItems, runes: wikiListRunes, tactics: wikiListTactics, glossary: wikiListGlossary };
   const tab = wikiState.tab;
   const list = (map[tab] || (() => []))(query)
     .filter((x) => !wikiFavHas(tab, x.key))
@@ -385,6 +397,7 @@ async function openWikiEntry(key, name) {
   }
   if (wikiState.tab === 'items') return wikiItem(key);
   if (wikiState.tab === 'runes') return wikiRune(key);
+  if (wikiState.tab === 'glossary') { wikiState.pickedKey = key; return wikiGlossary(key); }
   if (String(key).startsWith('general:')) return wikiGeneral(String(key).slice(8));
   return wikiTactic(name);
 }
@@ -485,9 +498,16 @@ function escHtml(value) {
 async function wikiRenderGuides(alias, role) {
   const box = $('wikiGuides');
   if (!box) return;
-  const res = await ipcRenderer.invoke('guides:get', { alias, role }).catch(() => ({ guides: [] }));
+  const [res, tg] = await Promise.all([
+    ipcRenderer.invoke('guides:get', { alias, role }).catch(() => ({ guides: [] })),
+    ipcRenderer.invoke('wiki:text-guides').catch(() => null),
+  ]);
   const guides = (res && res.guides) || [];
-  if (!guides.length) { box.remove(); return; }
+  const textGuides = tg && tg.ok
+    ? (tg.guides || []).filter((g) => String(g.champion).toLowerCase() === String(alias).toLowerCase())
+    : [];
+  if (!guides.length && !textGuides.length) { box.remove(); return; }
+  wikiState.textGuides = textGuides;
   box.innerHTML = `
     <div class="wiki-section">Гайды и видео</div>
     <div class="wiki-guides">
@@ -496,11 +516,48 @@ async function wikiRenderGuides(alias, role) {
         <span class="wiki-guide-title">${escHtml(g.title)}</span>
         <span class="wiki-guide-meta">${escHtml(g.author || 'YouTube')}${g.role ? ' · ' + (GUIDE_ROLE_LABEL[g.role] || g.role) : ''}</span>
       </button>`).join('')}
+      ${textGuides.map((g) => `<button class="wiki-guide wiki-guide-text" data-text="${escHtml(g.id)}">
+        <span class="wiki-guide-thumb wiki-guide-cover"><span class="wiki-guide-label">ТЕКСТОВЫЙ ГАЙД</span></span>
+        <span class="wiki-guide-title">${escHtml(g.title)}</span>
+        <span class="wiki-guide-meta">${escHtml(g.author || 'Stellaria')}${g.role ? ' · ' + (GUIDE_ROLE_LABEL[g.role] || g.role) : ''}</span>
+      </button>`).join('')}
     </div>
     <div class="wiki-guides-note">Видео принадлежат авторам — мы только ссылаемся.</div>`;
   for (const b of box.querySelectorAll('.wiki-guide')) {
-    b.onclick = () => wikiOpenYouTube(b.dataset.id, b.dataset.title, b.dataset.url);
+    if (b.dataset.text) b.onclick = () => wikiOpenTextGuide(b.dataset.text);
+    else b.onclick = () => wikiOpenYouTube(b.dataset.id, b.dataset.title, b.dataset.url);
   }
+}
+
+function wikiOpenTextGuide(id) {
+  const guide = (wikiState.textGuides || []).find((g) => String(g.id) === String(id));
+  if (!guide) return;
+  let modal = document.getElementById('wikiTextModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'wikiTextModal';
+    modal.className = 'wiki-video-modal';
+    modal.innerHTML = '<div class="wiki-video-modal-inner wiki-text-guide"><button class="wiki-video-modal-close" title="Закрыть">✕</button><div class="wiki-text-guide-body"></div></div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal || e.target.closest('.wiki-video-modal-close')) wikiCloseTextGuide();
+    });
+  }
+  const body = modal.querySelector('.wiki-text-guide-body');
+  const sections = (guide.sections || []).map((s) => `<div class="wiki-section">${escHtml(s.h || '')}</div><div class="wiki-text">${escHtml(s.p || '')}</div>`).join('');
+  body.innerHTML = `
+    <div class="wiki-text-guide-head">
+      <div class="wiki-name">${escHtml(guide.title)}</div>
+      <div class="wiki-sub">${escHtml(guide.summary || '')}${guide.author ? ' · ' + escHtml(guide.author) : ''}</div>
+    </div>
+    ${sections}`;
+  modal.classList.add('on');
+  body.scrollTop = 0;
+}
+
+function wikiCloseTextGuide() {
+  const modal = document.getElementById('wikiTextModal');
+  if (modal) modal.classList.remove('on');
 }
 
 function wikiOpenYouTube(id, title, channelUrl) {
@@ -512,6 +569,7 @@ function wikiOpenYouTube(id, title, channelUrl) {
     modal.innerHTML = `<div class="wiki-video-modal-inner">
       <iframe title="Видео-гайд" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
       <div class="wiki-yt-bar"><span class="wiki-yt-title"></span><a class="wiki-yt-open" target="_blank" rel="noopener">Открыть на YouTube</a></div>
+      <div class="wiki-yt-hint">Если видео не играет, автор мог запретить встраивание — откройте его на YouTube.</div>
       <button class="wiki-video-modal-close" title="Закрыть">✕</button>
     </div>`;
     document.body.appendChild(modal);
@@ -570,20 +628,74 @@ function wikiRune(id) {
   wikiWireFav(box);
 }
 
-function wikiTactic(name) {
+async function wikiTactic(name) {
   const text = (wikiState.data.counters || {})[name] || '';
   const champ = state.catalog.champions.find((c) => c.name === name);
   const box = $('wikiDetail');
   const icon = champ ? dd('/img/champion/' + champ.alias + '.png') : '';
+  const details = await wikiTacticsDetails();
+  const d = details[name];
+  const base = text || (d ? '' : 'Пока нет совета по этому чемпиону.');
   box.innerHTML = `
     <div class="wiki-item-hero">
       ${favBtnHtml('tactics', 'champ:' + name, name, icon)}
       ${icon ? `<img src="${icon}" alt="">` : ''}
       <div><div class="wiki-name">${name}</div><div class="wiki-sub">как стоять против</div></div>
     </div>
-    <div class="wiki-section">Совет</div>
-    <div class="wiki-text">${text || 'Пока нет совета по этому чемпиону.'}</div>`;
+    ${base ? `<div class="wiki-section">Совет</div><div class="wiki-text">${base}</div>` : ''}`;
   wikiWireFav(box);
+
+  if (!d) return;
+  const list = (items) => items && items.length ? `<div class="wiki-tips">${items.map((t) => `<div class="wiki-tip">${t}</div>`).join('')}</div>` : '';
+  const para = (t) => t ? `<div class="wiki-text">${t}</div>` : '';
+  box.insertAdjacentHTML('beforeend', `
+    ${d.summary ? `<div class="wiki-section">Коротко</div><div class="wiki-text">${d.summary}</div>` : ''}
+    ${d.strengths && d.strengths.length ? `<div class="wiki-section">Чем сильна</div>${list(d.strengths)}` : ''}
+    ${d.weaknesses && d.weaknesses.length ? `<div class="wiki-section">Как наказывать</div>${list(d.weaknesses)}` : ''}
+    ${d.lane ? `<div class="wiki-section">На линии</div>${para(d.lane)}` : ''}
+    ${d.teamfight ? `<div class="wiki-section">В драках</div>${para(d.teamfight)}` : ''}
+    ${d.tips && d.tips.length ? `<div class="wiki-section">Советы</div>${list(d.tips)}` : ''}`);
+}
+
+let tacticsDetailsCache = null;
+async function wikiTacticsDetails() {
+  if (tacticsDetailsCache) return tacticsDetailsCache;
+  if (wikiState.data.tacticsDetails) {
+    tacticsDetailsCache = wikiState.data.tacticsDetails;
+    return tacticsDetailsCache;
+  }
+  const res = await ipcRenderer.invoke('wiki:tactics-details').catch(() => null);
+  tacticsDetailsCache = res && res.ok && res.champions ? res.champions : {};
+  return tacticsDetailsCache;
+}
+
+function wikiGlossary(id) {
+  const term = (wikiState.data.glossary || []).find((t) => String(t.id) === String(id));
+  const box = $('wikiDetail');
+  if (!term) { box.innerHTML = '<div class="wiki-empty">Термин не найден</div>'; return; }
+  const related = (term.related || [])
+    .map((rid) => (wikiState.data.glossary || []).find((t) => String(t.id) === String(rid)))
+    .filter(Boolean);
+  const aliases = (term.aliases || []).join(' · ');
+  box.innerHTML = `
+    <div class="wiki-item-hero">
+      ${favBtnHtml('glossary', term.id, term.term, '')}
+      <div class="wiki-generic-icon">✧</div>
+      <div><div class="wiki-name">${escHtml(term.term)}</div><div class="wiki-sub">${escHtml(term.category || '')}${aliases ? ' · ' + escHtml(aliases) : ''}</div></div>
+    </div>
+    <div class="wiki-text wiki-glossary-short">${escHtml(term.short || '')}</div>
+    <div class="wiki-section">Простыми словами</div>
+    <div class="wiki-text">${escHtml(term.text || '')}</div>
+    ${term.example ? `<div class="wiki-section">Пример</div><div class="wiki-tip">${escHtml(term.example)}</div>` : ''}
+    ${related.length ? `<div class="wiki-section">Связанные термины</div><div class="wiki-glossary-related">${related.map((r) => `<button class="wiki-related" data-key="${escHtml(r.id)}">${escHtml(r.term)}</button>`).join('')}</div>` : ''}`;
+  wikiWireFav(box);
+  for (const b of box.querySelectorAll('.wiki-related')) {
+    b.onclick = () => {
+      wikiState.pickedKey = b.dataset.key;
+      wikiGlossary(b.dataset.key);
+      renderWikiList($('wikiSearch').value);
+    };
+  }
 }
 
 function wikiGeneral(title) {
@@ -607,13 +719,20 @@ async function ensureWikiData(tab) {
     wikiState.loaded.runes = true;
   }
   if (tab === 'tactics' && !wikiState.loaded.tactics) {
-    const [gen, cnt] = await Promise.all([
+    const [gen, cnt, det] = await Promise.all([
       ipcRenderer.invoke('wiki:tactics').catch(() => ({ ok: false })),
       ipcRenderer.invoke('wiki:counters').catch(() => ({ ok: false })),
+      ipcRenderer.invoke('wiki:tactics-details').catch(() => ({ ok: false })),
     ]);
     wikiState.data.general = gen.ok ? gen.general : {};
     wikiState.data.counters = cnt.ok ? cnt.counters : {};
+    wikiState.data.tacticsDetails = det.ok ? det.champions : {};
     wikiState.loaded.tactics = true;
+  }
+  if (tab === 'glossary' && !wikiState.loaded.glossary) {
+    const res = await ipcRenderer.invoke('wiki:glossary').catch(() => ({ ok: false }));
+    wikiState.data.glossary = res.ok ? res.terms : [];
+    wikiState.loaded.glossary = true;
   }
 }
 
@@ -635,7 +754,7 @@ async function ensureWikiData(tab) {
     };
   }
     overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add('hidden'); };
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { wikiCloseVideoModal(); wikiCloseYouTube(); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { wikiCloseVideoModal(); wikiCloseYouTube(); wikiCloseTextGuide(); } });
     // Ctrl+ЛКМ по любому элементу вики — отправить его Стелле
   const detail = document.getElementById('wikiDetail');
   if (detail) detail.addEventListener('click', (e) => {
