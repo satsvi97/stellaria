@@ -1191,6 +1191,7 @@ async function loadTier() {
 
 // ——— настройки
 let settingsTab = 'general';
+let themesCache = [];
 
 function showSettingsTab(name) {
   settingsTab = name;
@@ -1219,10 +1220,11 @@ async function openSettings() {
 
   const themes = await ipcRenderer.invoke('themes:list');
   const sel = $('setTheme');
+  themesCache = themes || [];
   sel.innerHTML = '<option value="">Stellaria (по умолчанию)</option>' +
     themes.map((th) => `<option value="${th.file}">${th.name}</option>`).join('');
   sel.value = cfg.theme || '';
-  sel.dataset.colors = JSON.stringify(Object.fromEntries(themes.map((th) => [th.file, th.colors])));
+  sel.onchange = () => applyTheme(loadTheme(sel.value, themesCache)); // предпросмотр, сохранение — в settingsSave
   $('setAutoRunes').checked = cfg.autoRunes;
   $('setPickMod').value = pickModifier;
   $('setAutoItems').checked = cfg.autoItems;
@@ -1295,30 +1297,20 @@ $('settingsSave').onclick = async () => {
 
   const res = await ipcRenderer.invoke('config:set', patch);
   applyAnimations(patch.animations);
-  applyTheme(patch.theme, JSON.parse($('setTheme').dataset.colors || '{}'));
+  applyTheme(loadTheme(patch.theme, themesCache));
   $('settingsHint').textContent = res.ok ? 'Сохранено.' : 'Не удалось сохранить.';
   if (res.ok) setTimeout(() => $('settingsModal').classList.add('hidden'), 900);
 };
 
-// тема: цвета из JSON-файла ложатся на CSS-переменные
-function applyTheme(file, map) {
-  for (const key of ['--bg', '--panel', '--panel-2', '--line', '--pink', '--teal', '--gold', '--text', '--muted']) {
-    document.documentElement.style.removeProperty(key);
-  }
-  if (!file || !map[file]) return;
-  for (const [key, value] of Object.entries(map[file])) {
-    if (key.startsWith('--')) document.documentElement.style.setProperty(key, value);
-  }
-}
-
 // применяем сохранённые настройки при старте
 ipcRenderer.invoke('config:get').then(async (cfg) => {
   applyAnimations(cfg.animations);
-  if (cfg.theme) {
-    const themes = await ipcRenderer.invoke('themes:list');
-    const map = Object.fromEntries((themes || []).map((th) => [th.file, th.colors]));
-    applyTheme(cfg.theme, map);
-  }
+  if (!cfg.theme) return;
+  const themes = (await ipcRenderer.invoke('themes:list')) || [];
+  themesCache = themes;
+  const saved = themes.find((th) => th.file === cfg.theme);
+  if (saved) applyTheme(loadTheme(cfg.theme, themes));
+  else await ipcRenderer.invoke('config:set', { theme: '' }); // файл темы удалили — не висим на битой настройке
 });
 
 // ——— чат-ассистент

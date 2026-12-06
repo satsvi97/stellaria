@@ -56,6 +56,12 @@ test('в background остаются только градиенты и цвет
   assert.deepStrictEqual(r.theme.background, ['#123456', 'linear-gradient(#000, #fff)', 'radial-gradient(red, blue)']);
 });
 
+test('не принимает цвета с хвостом: только целый слой', () => {
+  const r = validateTheme(theme({ background: ['#12345', '#fff;not-css', '#123456', 'linear-gradient(#000, #fff)'] }));
+  assert.strictEqual(r.ok, true);
+  assert.deepStrictEqual(r.theme.background, ['#123456', 'linear-gradient(#000, #fff)']);
+});
+
 test('возвращает только известные цвета, лишние ключи выбрасывает', () => {
   const r = validateTheme(theme({ colors: { ...theme().colors, evil: '#ffffff' }, extra: true }));
   assert.deepStrictEqual(Object.keys(r.theme.colors).sort(), [...THEME_COLORS].sort());

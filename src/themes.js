@@ -4,7 +4,7 @@ const path = require('node:path');
 const THEME_COLORS = ['bg', 'panel', 'panel-2', 'line', 'pink', 'teal', 'gold', 'text', 'muted'];
 
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
-const BACKGROUND = /^(#([0-9a-f]{3}|[0-9a-f]{6})|(linear|radial|conic)-gradient\()/i;
+const BACKGROUND = /^(#([0-9a-f]{3}|[0-9a-f]{6})|(linear|radial|conic)-gradient\(.+\))$/i;
 
 function normalizeColor(value) {
   if (typeof value !== 'string' || !HEX.test(value)) return null;
