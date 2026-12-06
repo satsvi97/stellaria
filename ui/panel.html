@@ -25,7 +25,8 @@
 
     <main>
       <nav class="tabs">
-        <button id="tabBuild" class="active" data-i18n="nav_build">Билд</button>
+        <button id="tabHome" class="active">Главная</button>
+        <button id="tabBuild" data-i18n="nav_build">Билд</button>
         <button id="tabMatches" data-i18n="nav_matches">Мои матчи</button>
         <button id="tabPool" data-i18n="nav_pool">Пул</button>
         <button id="tabRanks" data-i18n="nav_ranks">Ранги</button>
@@ -38,7 +39,9 @@
       <div id="workspace" class="workspace">
         <aside id="rail" class="rail hidden"></aside>
 
-        <div id="viewBuild" class="col">
+        <div id="viewHome" class="col"><div id="dashboard" class="dashboard"></div></div>
+
+        <div id="viewBuild" class="col hidden">
           <section class="card hidden" id="champSelect">
             <h2>Пик</h2>
             <div id="enemyList" class="row enemies"></div>
@@ -169,6 +172,15 @@
             <label class="field">
               <span data-i18n="set_theme">Тема</span>
               <select id="setTheme"><option value="">Stellaria (по умолчанию)</option></select>
+            </label>
+            <label class="field">
+              <span>Колонки дашборда</span>
+              <select id="setDashboardColumns">
+                <option value="1">1 колонка</option>
+                <option value="2">2 колонки</option>
+                <option value="3">3 колонки — центр шире</option>
+                <option value="4">4 колонки</option>
+              </select>
             </label>
             <label class="field">
               <span>Анимации интерфейса</span>

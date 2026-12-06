@@ -13,6 +13,15 @@
       "h": 120
     }
   ],
+  "dashboard": [
+    {
+      "id": "hello",
+      "title": "Hello Stellaria",
+      "entry": "rail/hello.html",
+      "w": 1,
+      "h": 160
+    }
+  ],
   "overlay": [
     {
       "id": "clock",

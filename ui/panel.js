@@ -18,9 +18,9 @@ const perkBase = 'https://ddragon.leagueoflegends.com/cdn/img/';
 // ——— рельс: общая левая колонка. Карточки строятся один раз, renderRail только
 // переставляет и скрывает их — так слушатели на #champSearch и прочих id остаются живыми.
 const { mergeRail } = require('../src/rail');
-const RAIL_VIEWS = ['build', 'matches', 'pool', 'ranks', 'review'];
+const RAIL_VIEWS = ['home', 'build', 'matches', 'pool', 'ranks', 'review', 'aram', 'tft', 'tier'];
 let railIds = [];
-let currentTab = 'build';
+let currentTab = 'home';
 // Виджеты включённых плагинов из state; меняются только вместе с плагинами,
 // поэтому iframe пересобирается при смене набора, а не на каждом поллинге.
 let pluginWidgets = [];
@@ -98,8 +98,7 @@ function railCardSession() {
 }
 
 function renderRail(view) {
-  const builtin = view === 'build' ? ['profile', 'pick', 'session'] : ['profile'];
-  railIds = mergeRail(state.cfg.rail, builtin.concat(pluginRailKeys()));
+  const builtin = view === 'build' ? ['profile', 'pick', 'session'] : ['profile'];  railIds = mergeRail(state.cfg.rail, builtin.concat(pluginRailKeys()));
   const rail = $('rail');
   // порядок из настроек: appendChild двигает готовую карточку, не пересоздавая её
   const order = [...rail.children].map((n) => n.dataset.widget).filter((id) => railIds.includes(id)).join();
@@ -224,10 +223,11 @@ function syncPluginRail() {
     }
   }
   renderRail(currentTab);
+  if (currentTab === 'home') renderDashboard();
 }
 
 function broadcastPluginState() {
-  for (const frame of $('rail').querySelectorAll('iframe.plugin-frame')) postPluginState(frame);
+  for (const frame of document.querySelectorAll('iframe.plugin-frame')) postPluginState(frame);
 }
 
 $('rail').innerHTML = railCardProfile() + railCardPick() + railCardSession();
@@ -358,6 +358,7 @@ function renderCatalog() {
     };
     roles.appendChild(b);
   }
+  if (currentTab === 'home') renderDashboard();
 }
 
 // переключатель источника сборки: про-билды пока без источника
@@ -863,6 +864,7 @@ ipcRenderer.on('state', (_e, s) => {
 
 // ——— вкладки
 const TABS = {
+  home: ['viewHome', 'tabHome'],
   build: ['viewBuild', 'tabBuild'],
   matches: ['viewMatches', 'tabMatches'],
   pool: ['viewPool', 'tabPool'],
@@ -880,6 +882,7 @@ function showTab(which) {
     $(tab).classList.toggle('active', key === which);
   }
   renderRail(which);
+  if (which === 'home') renderDashboard();
   if (which === 'matches') loadMatches();
   if (which === 'pool') loadPool();
   if (which === 'ranks') loadRanks();
@@ -889,6 +892,7 @@ function showTab(which) {
   if (which === 'tier') loadTier();
 }
 
+$('tabHome').onclick = () => showTab('home');
 $('tabBuild').onclick = () => showTab('build');
 $('tabMatches').onclick = () => showTab('matches');
 $('tabPool').onclick = () => showTab('pool');
@@ -898,6 +902,124 @@ $('tabAram').onclick = () => showTab('aram');
 $('tabTft').onclick = () => showTab('tft');
 $('tabTier').onclick = () => showTab('tier');
 $('profileLink').onclick = () => ipcRenderer.invoke('open:profile');
+
+// ——— дашборд: первая вкладка, сетка 1–4 колонок
+function pluginDashboardItems() {
+  const items = [];
+  for (const p of pluginWidgets) {
+    if (!p || typeof p.id !== 'string') continue;
+    const seen = new Set();
+    for (const w of p.dashboard || []) {
+      if (!w || typeof w.id !== 'string' || !WIDGET_ID.test(w.id) || seen.has(w.id)) continue;
+      seen.add(w.id);
+      items.push({
+        key: p.id + ':' + w.id,
+        plugin: p,
+        widget: w,
+        version: p.version || '',
+        title: typeof w.title === 'string' && w.title.trim() ? w.title : t('plugins_widget_frame'),
+        w: clampSize(w.w, 1, 4, 1),
+        h: clampSize(w.h, 80, 800, 220),
+        entry: typeof w.entry === 'string' ? w.entry : '',
+      });
+    }
+  }
+  return items;
+}
+
+function dashboardChampion() {
+  const champs = (state.catalog && state.catalog.champions) || [];
+  if (!champs.length) return null;
+  const day = Math.floor(Date.now() / 86400000);
+  return champs[day % champs.length];
+}
+
+function dashboardPluginCard(item, cols) {
+  const card = document.createElement('section');
+  card.className = 'card dash-card plugin-card';
+  card.dataset.widget = 'dash:' + item.key;
+  card.style.gridColumn = 'span ' + Math.min(item.w, cols);
+  const title = document.createElement('h2');
+  title.className = 'plugin-card-title';
+  title.textContent = item.title;
+  card.appendChild(title);
+  const frame = document.createElement('iframe');
+  frame.className = 'plugin-frame';
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.title = item.title;
+  frame.style.height = item.h + 'px';
+  frame.addEventListener('load', () => postPluginState(frame));
+  frame.src = pluginFileUrl(item.plugin.id, item.entry);
+  card.appendChild(frame);
+  return card;
+}
+
+function renderDashboard() {
+  const box = $('dashboard');
+  if (!box) return;
+  const cols = [1, 2, 3, 4].includes(Number(state.cfg.dashboardColumns)) ? Number(state.cfg.dashboardColumns) : 3;
+  const champ = dashboardChampion();
+  const patch = (state.catalog && state.catalog.patch) || '—';
+  const plugins = pluginDashboardItems();
+  const sig = JSON.stringify([cols, patch, champ && champ.alias, plugins.map((p) => [p.key, p.w, p.h, p.title, p.version, p.entry])]);
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.dataset.cols = String(cols);
+  const art = champ
+    ? `<section class="card dash-card dash-champ">
+        <div class="dash-champ-art" style="background-image:url('https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champ.alias}_0.jpg')"></div>
+        <div class="dash-champ-body">
+          <div class="dash-kicker">Чемпион дня</div>
+          <div class="dash-title">${champ.name}</div>
+          <div class="muted small">${(champ.tags || []).join(' · ')}</div>
+          <button class="primary" id="dashOpenWiki">Открыть в вики</button>
+        </div>
+      </section>`
+    : '';
+  box.innerHTML = `
+    ${art}
+    <section class="card dash-card">
+      <h2>Патч и данные</h2>
+      <div class="mini">Патч: <b>${patch}</b></div>
+      <div class="mini">Билды и винрейты: <b>lolalytics</b></div>
+      <div class="mini">Видео способностей: <b>Riot CDN</b></div>
+      <div class="mini">Гайды: <b>stellaria-guides</b></div>
+    </section>
+    <section class="card dash-card">
+      <h2>Быстрый доступ</h2>
+      <div class="dash-links">
+        <button data-go="tier">Тир-лист</button>
+        <button data-go="matches">Мои матчи</button>
+        <button data-go="pool">Пул</button>
+        <button data-go="wiki">Вики</button>
+      </div>
+    </section>
+    <section class="card dash-card">
+      <h2>Плагины</h2>
+      <div class="muted small">Виджеты плагинов встают сюда, постоянные живут в рельсе слева, оверлейные — поверх игры. Колонки меняются в настройках.</div>
+    </section>`;
+  if (champ) {
+    const btn = $('dashOpenWiki');
+    if (btn) {
+      btn.onclick = () => {
+        document.getElementById('wikiOverlay').classList.remove('hidden');
+        wikiSetTab('champions');
+        openWikiEntry(champ.alias, champ.name);
+      };
+    }
+  }
+  for (const b of box.querySelectorAll('[data-go]')) {
+    b.onclick = () => {
+      const go = b.dataset.go;
+      if (go === 'wiki') {
+        document.getElementById('wikiOverlay').classList.remove('hidden');
+        wikiSetTab('champions');
+      } else showTab(go);
+    };
+  }
+  for (const item of plugins) box.appendChild(dashboardPluginCard(item, cols));
+}
+
 
 // ——— мои матчи
 const QUEUE_NAME = {
@@ -1676,6 +1798,7 @@ for (const input of themeColorInputs()) {
 async function openSettings() {
   const cfg = await ipcRenderer.invoke('config:get');
   $('setAnim').value = cfg.animations ? 'on' : 'off';
+  $('setDashboardColumns').value = String(cfg.dashboardColumns || 3);
   $('setRiotKey').value = '';
   $('setRiotKey').placeholder = cfg.riotKey ? 'ключ сохранён (…' + cfg.riotKeyTail + '), введи новый чтобы заменить' : 'RGAPI-...';
   $('riotKeyState').textContent = cfg.riotKey ? 'сохранён' : 'не задан';
@@ -1769,6 +1892,7 @@ $('settingsSave').onclick = async () => {
     theme: $('setTheme').value,
     aiBaseUrl: $('setAiUrl').value,
     aiModel: $('setAiModel').value,
+    dashboardColumns: Number($('setDashboardColumns').value),
   };
   const overlayW = Number($('setOverlayW').value);
   const overlayH = Number($('setOverlayH').value);
@@ -1788,6 +1912,8 @@ $('settingsSave').onclick = async () => {
     settingsThemeSaved = patch.theme;
     settingsThemeSnapshot = applied;
     themeDraft = null;
+    state.cfg.dashboardColumns = patch.dashboardColumns;
+    renderDashboard();
   }
   $('settingsHint').textContent = res.ok ? 'Сохранено.' : 'Не удалось сохранить.';
   if (res.ok) setTimeout(() => $('settingsModal').classList.add('hidden'), 900);
@@ -1798,6 +1924,7 @@ ipcRenderer.invoke('config:get').then(async (cfg) => {
   applyAnimations(cfg.animations);
   state.cfg = cfg;
   renderRail(currentTab);
+  renderDashboard();
   if (!cfg.theme) return;
   const themes = (await ipcRenderer.invoke('themes:list')) || [];
   themesCache = themes;

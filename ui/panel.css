@@ -1142,7 +1142,6 @@ body.locked { overflow: hidden; }
   border: 1px solid var(--line); background: transparent; color: var(--gold);
 }
 .wiki-related:hover { border-color: var(--pink); }
-
 /* верхнее меню вики — как полоска меты: рамка, воздух и разделители */
 .wiki-tabs {
   display: flex; align-items: center; gap: 0; padding: 4px;
@@ -1263,4 +1262,25 @@ body.locked { overflow: hidden; }
 @media (max-width: 760px) {
   .match-charts { grid-template-columns: 1fr; }
   .skill-row { grid-template-columns: 18px repeat(15, minmax(0, 1fr)); }
+}
+
+/* ——— дашборд (первая вкладка) */
+.dashboard { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.dashboard[data-cols="1"] { grid-template-columns: 1fr; }
+.dashboard[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dashboard[data-cols="3"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+.dashboard[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dash-card { min-width: 0; }
+.dash-champ { padding: 0; overflow: hidden; }
+.dash-champ-art { height: 180px; background-size: cover; background-position: center 18%; }
+.dash-champ-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 16px 16px; }
+.dash-kicker { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+.dash-title { font-family: Cinzel, serif; font-size: 20px; color: var(--text); }
+.dash-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.dash-links button { font-size: 12px; padding: 7px 12px; }
+@media (max-width: 1100px) {
+  .dashboard[data-cols="3"], .dashboard[data-cols="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .dashboard { grid-template-columns: 1fr !important; }
 }

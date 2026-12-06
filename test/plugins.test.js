@@ -362,3 +362,13 @@ test('mergePluginConfig мирится с пустым конфигом и му�
   assert.deepStrictEqual(mergePluginConfig(scanned, 'nope'), { nord: { enabled: true } });
   assert.deepStrictEqual(mergePluginConfig(null, { gone: { enabled: true } }), { gone: { enabled: true } });
 });
+
+test('dashboard: принимает w 1–4 и зажимает границы', () => {
+  const base = manifest({ dashboard: [{ id: 'dash', title: 'Дашборд', entry: 'rail/notes.html', w: 3, h: 200 }] });
+  const ok = validateManifest(base, files);
+  assert.strictEqual(ok.ok, true);
+  assert.strictEqual(ok.manifest.dashboard.length, 1);
+  assert.strictEqual(ok.manifest.dashboard[0].w, 3);
+  const clamped = validateManifest(manifest({ dashboard: [{ id: 'dash', title: 'Дашборд', entry: 'rail/notes.html', w: 9, h: 200 }] }), files);
+  assert.strictEqual(clamped.manifest.dashboard[0].w, 4);
+});

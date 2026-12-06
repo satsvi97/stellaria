@@ -84,11 +84,15 @@ function validateItem(raw, kind, fileSet) {
   if (!fileSet.has(entry)) return { ok: false, error: `файл «${entry}» не найден в папке плагина` };
 
   const item = { id: raw.id, title: raw.title.trim(), entry };
-  const sizes = kind === 'rail' ? [['h', RAIL_H]] : [['w', OVERLAY_W], ['h', OVERLAY_H]];
+  const sizes = kind === 'rail'
+    ? [['h', RAIL_H]]
+    : kind === 'dashboard'
+      ? [['w', 1], ['h', 220]]
+      : [['w', OVERLAY_W], ['h', OVERLAY_H]];
   for (const [field, fallback] of sizes) {
     const size = normalizeSize(raw[field], fallback, `${kind}.${raw.id}.${field}`);
     if (!size.ok) return size;
-    item[field] = size.value;
+    item[field] = kind === 'dashboard' && field === 'w' ? Math.min(4, Math.max(1, Math.round(size.value))) : size.value;
   }
   return { ok: true, item };
 }
@@ -121,12 +125,13 @@ function validateManifest(raw, dirFiles) {
     api: API,
     rail: [],
     overlay: [],
+    dashboard: [],
   };
   for (const field of ['author', 'description', 'homepage']) {
     if (typeof raw[field] === 'string' && raw[field].trim()) manifest[field] = raw[field].trim();
   }
 
-  for (const kind of ['rail', 'overlay']) {
+  for (const kind of ['rail', 'overlay', 'dashboard']) {
     if (raw[kind] === undefined) continue;
     if (!Array.isArray(raw[kind])) return { ok: false, error: `${kind} должен быть массивом` };
     for (const rawItem of raw[kind]) {
