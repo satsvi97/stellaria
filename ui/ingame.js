@@ -329,4 +329,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && window.overlayEdit) ipcRenderer.invoke('overlay:editMode', false);
 });
 
+$('editDone').onclick = () => ipcRenderer.invoke('overlay:editMode', false);
+
 ipcRenderer.on('overlayEdit', (_e, on) => setEditMode(on));

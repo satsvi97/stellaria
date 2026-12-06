@@ -2206,7 +2206,24 @@ function renderOverlayEditor() {
   overlayEditLayout = JSON.parse(JSON.stringify(src));
   stage.style.aspectRatio = overlayEditLayout.w + ' / ' + overlayEditLayout.h;
   $('overlayEditorHint').textContent = '';
+  ipcRenderer.invoke('overlay:bgGet').then((res) => { if (res && res.ok) applyOverlayBg(res.dataUrl); });
   drawOverlayWidgets();
+}
+
+function applyOverlayBg(dataUrl) {
+  const scene = document.querySelector('.overlay-scene');
+  if (!scene) return;
+  scene.style.backgroundImage = 'url("' + dataUrl + '")';
+  scene.style.backgroundSize = 'cover';
+  scene.style.backgroundPosition = 'center';
+}
+
+function clearOverlayBg() {
+  const scene = document.querySelector('.overlay-scene');
+  if (!scene) return;
+  scene.style.backgroundImage = '';
+  scene.style.backgroundSize = '';
+  scene.style.backgroundPosition = '';
 }
 
 function drawOverlayWidgets() {
@@ -2363,6 +2380,7 @@ function closeSettings() {
   themeDraft = null;
   $('themeHint').textContent = '';
   $('settingsModal').classList.add('hidden');
+  ipcRenderer.invoke('overlay:editMode', false).catch(() => {});
 }
 $('settingsClose').onclick = closeSettings;
 $('settingsModal').onclick = (e) => {
@@ -2380,13 +2398,32 @@ $('overlaySaveLayout').onclick = async () => {
   }));
   const res = await ipcRenderer.invoke('overlay:layoutSave', { w: overlayEditLayout.w, h: overlayEditLayout.h, widgets });
   $('overlayEditorHint').textContent = res && res.ok ? 'Сохранено' : 'Не удалось сохранить';
-  if (res && res.ok) state.overlayLayout = res.layout;
+  if (res && res.ok) {
+    state.overlayLayout = res.layout;
+    ipcRenderer.invoke('overlay:editMode', false).catch(() => {});
+  }
 };
 
 $('overlayResetLayout').onclick = () => {
   overlayEditLayout = JSON.parse(JSON.stringify(OVERLAY_DEFAULTS));
   drawOverlayWidgets();
   $('overlayEditorHint').textContent = 'Сброшено — не забудь сохранить';
+};
+
+$('overlayPickBg').onclick = async () => {
+  const res = await ipcRenderer.invoke('overlay:pickBg').catch(() => null);
+  if (res && res.ok) {
+    applyOverlayBg(res.dataUrl);
+    $('overlayEditorHint').textContent = 'Фон загружен';
+  } else {
+    $('overlayEditorHint').textContent = 'Фон не выбран';
+  }
+};
+
+$('overlayClearBg').onclick = async () => {
+  await ipcRenderer.invoke('overlay:bgClear').catch(() => null);
+  clearOverlayBg();
+  $('overlayEditorHint').textContent = 'Фон сброшен';
 };
 
 $('settingsSave').onclick = async () => {  const patch = {
@@ -2420,6 +2457,7 @@ $('settingsSave').onclick = async () => {  const patch = {
     themeDraft = null;
     state.cfg.dashboardColumns = patch.dashboardColumns;
     renderDashboard();
+    ipcRenderer.invoke('overlay:editMode', false).catch(() => {});
   }
   $('settingsHint').textContent = res.ok ? 'Сохранено.' : 'Не удалось сохранить.';
   if (res.ok) setTimeout(() => $('settingsModal').classList.add('hidden'), 900);

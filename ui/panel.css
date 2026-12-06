@@ -1390,3 +1390,22 @@ body.locked { overflow: hidden; }
   background: linear-gradient(135deg, transparent 45%, var(--teal) 45%, var(--teal) 55%, transparent 55%);
 }
 .overlay-editor-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+/* ——— главное меню: крупные кнопки */
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+.tabs button {
+  font-size: 14px; padding: 9px 18px; border-radius: 12px;
+  background: #161022; border: 1px solid var(--line); color: var(--muted);
+}
+.tabs button:hover { color: var(--gold); border-color: rgba(232, 195, 150, 0.45); }
+.tabs button.active {
+  color: var(--text); background: #2a1440; border-color: var(--pink);
+  box-shadow: 0 0 14px rgba(255, 123, 198, 0.18);
+}
+
+.edit-done {
+  position: fixed; right: 18px; top: 18px; z-index: 10; display: none;
+  padding: 8px 16px; border-radius: 10px; font-size: 13px;
+  background: #ff7bc6; border: 1px solid #ff9ad6; color: #2a0b1e; font-weight: 700;
+}
+body.edit-mode .edit-done { display: block; }

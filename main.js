@@ -1,6 +1,6 @@
 const path = require('node:path');
 const fs = require('node:fs');
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol, dialog } = require('electron');
 
 const { LcuClient } = require('./src/lcu');
 const { applyRunes } = require('./src/apply');
@@ -1549,8 +1549,43 @@ ipcMain.handle('overlay:layoutSave', (_e, raw) => {
   return { ok: true, layout: appConfig.overlayLayout };
 });
 
-app.whenReady().then(async () => {
-  app.setAppUserModelId('com.stellaria.app');
+const BG_MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+function overlayBgDataUrl(file) {
+  const mime = BG_MIME[path.extname(String(file || '')).toLowerCase()];
+  if (!mime) return null;
+  try {
+    return 'data:' + mime + ';base64,' + fs.readFileSync(file).toString('base64');
+  } catch {
+    return null;
+  }
+}
+
+ipcMain.handle('overlay:bgGet', () => {
+  const dataUrl = appConfig.overlayBgPath ? overlayBgDataUrl(appConfig.overlayBgPath) : null;
+  return dataUrl ? { ok: true, dataUrl } : { ok: false };
+});
+
+ipcMain.handle('overlay:pickBg', async () => {
+  const res = await dialog.showOpenDialog(panel, {
+    title: 'Фон редактора оверлея',
+    properties: ['openFile'],
+    filters: [{ name: 'Изображения', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+  });
+  if (res.canceled || !res.filePaths[0]) return { ok: false };
+  const dataUrl = overlayBgDataUrl(res.filePaths[0]);
+  if (!dataUrl) return { ok: false };
+  appConfig.overlayBgPath = res.filePaths[0];
+  saveConfig();
+  return { ok: true, dataUrl };
+});
+
+ipcMain.handle('overlay:bgClear', () => {
+  delete appConfig.overlayBgPath;
+  saveConfig();
+  return { ok: true };
+});
+
+app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
   state.appVersion = app.getVersion();
   // миграция старой раскладки оверлея — один раз, чтобы результат не терялся
   appConfig.overlayLayout = migrateLayout(appConfig);

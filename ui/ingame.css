@@ -111,3 +111,20 @@ body {
   -webkit-app-region: drag;
   cursor: move;
 }
+
+.edit-done {
+  position: fixed;
+  right: 18px;
+  top: 18px;
+  z-index: 10;
+  display: none;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: #ff7bc6;
+  border: 1px solid #ff9ad6;
+  color: #2a0b1e;
+  font-weight: 700;
+  -webkit-app-region: no-drag;
+}
+body.edit-mode .edit-done { display: block; }
