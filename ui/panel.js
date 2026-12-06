@@ -1633,6 +1633,177 @@ ipcRenderer.invoke('config:get').then(async (cfg) => {
   else await ipcRenderer.invoke('config:set', { theme: '' }); // файл темы удалили — не висим на битой настройке
 });
 
+// ——— плагины: список, установка, обновление, удаление
+// Имена и источники приходят из чужого JSON (манифест плагина) — в разметку только textContent.
+let pluginsCache = [];
+let pluginsBusy = false;
+
+function pluginsHint(text, isError) {
+  const hint = $('pluginsHint');
+  hint.textContent = text || '';
+  hint.classList.toggle('error', Boolean(isError));
+}
+
+function setPluginsBusy(busy) {
+  pluginsBusy = busy;
+  $('pluginsInstall').disabled = busy || !$('pluginsTrust').checked;
+  $('pluginsOpenFolder').disabled = busy;
+  for (const btn of $('pluginsList').querySelectorAll('button')) btn.disabled = busy;
+}
+
+function pluginMetaText(p) {
+  const parts = [p.source || t('plugins_manual')];
+  if (p.branch) parts.push(p.branch);
+  if (p.subdir) parts.push(p.subdir);
+  return parts.join(' · ');
+}
+
+function renderPlugins(list) {
+  pluginsCache = Array.isArray(list) ? list : [];
+  const box = $('pluginsList');
+  box.innerHTML = '';
+  for (const p of pluginsCache) {
+    const row = document.createElement('div');
+    row.className = 'plugin-row' + (p.broken ? ' broken' : '');
+    row.dataset.id = p.id;
+
+    const main = document.createElement('div');
+    main.className = 'plugin-main';
+    const name = document.createElement('b');
+    name.textContent = p.name || p.id;
+    main.appendChild(name);
+    if (p.version) {
+      const ver = document.createElement('span');
+      ver.className = 'plugin-version';
+      ver.textContent = 'v' + p.version;
+      main.appendChild(ver);
+    }
+    const meta = document.createElement('small');
+    meta.className = 'plugin-meta';
+    meta.textContent = pluginMetaText(p);
+    main.appendChild(meta);
+    if (p.broken) {
+      const broken = document.createElement('small');
+      broken.className = 'plugin-broken';
+      broken.textContent = t('plugins_broken') + ': ' + p.broken;
+      main.appendChild(broken);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'plugin-actions';
+
+    const toggle = document.createElement('input');
+    toggle.type = 'checkbox';
+    toggle.className = 'switch';
+    toggle.checked = p.enabled !== false;
+    toggle.onchange = () => togglePlugin(p.id, toggle.checked);
+    actions.appendChild(toggle);
+
+    const upd = document.createElement('button');
+    upd.type = 'button';
+    upd.textContent = t('plugins_update');
+    upd.disabled = pluginsBusy || !p.canUpdate;
+    if (!p.canUpdate) upd.title = t('plugins_update_hint');
+    upd.onclick = () => updatePlugin(p.id);
+    actions.appendChild(upd);
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = t('plugins_remove');
+    del.disabled = pluginsBusy;
+    del.onclick = () => removePlugin(p.id);
+    actions.appendChild(del);
+
+    row.appendChild(main);
+    row.appendChild(actions);
+    box.appendChild(row);
+  }
+  // Пустой список бывает и при нечитаемой папке — поэтому предупреждение, а не «плагинов нет»
+  const empty = $('pluginsEmpty');
+  empty.textContent = pluginsCache.length ? '' : t('plugins_empty');
+  empty.classList.toggle('hidden', pluginsCache.length > 0);
+}
+
+async function refreshPlugins() {
+  try {
+    renderPlugins(await ipcRenderer.invoke('plugins:list'));
+  } catch (err) {
+    pluginsHint(t('plugins_failed') + err.message, true);
+  }
+}
+
+async function openPlugins() {
+  pluginsHint('');
+  $('pluginsModal').classList.remove('hidden');
+  await refreshPlugins();
+}
+
+async function installPluginFromForm() {
+  if (pluginsBusy) return;
+  const url = $('pluginsUrl').value.trim();
+  if (!url) return pluginsHint(t('plugins_need_url'), true);
+  if (!$('pluginsTrust').checked) return pluginsHint(t('plugins_need_trust'), true);
+  setPluginsBusy(true);
+  pluginsHint(t('plugins_installing'));
+  const res = await ipcRenderer.invoke('plugins:install', { url })
+    .catch((err) => ({ ok: false, error: err.message }));
+  setPluginsBusy(false);
+  if (!res || !res.ok) return pluginsHint(t('plugins_failed') + ((res && res.error) || '—'), true);
+  $('pluginsUrl').value = '';
+  $('pluginsTrust').checked = false;
+  $('pluginsInstall').disabled = true;
+  await refreshPlugins();
+  pluginsHint(t('plugins_installed_ok') + (res.version ? ' v' + res.version : ''));
+}
+
+async function updatePlugin(id) {
+  if (pluginsBusy) return;
+  setPluginsBusy(true);
+  pluginsHint(t('plugins_updating'));
+  const res = await ipcRenderer.invoke('plugins:update', id)
+    .catch((err) => ({ ok: false, error: err.message }));
+  setPluginsBusy(false);
+  if (!res || !res.ok) return pluginsHint(t('plugins_failed') + ((res && res.error) || '—'), true);
+  await refreshPlugins();
+  pluginsHint(res.unchanged ? t('plugins_unchanged') : t('plugins_updated') + (res.version ? ' v' + res.version : ''));
+}
+
+async function removePlugin(id) {
+  if (pluginsBusy) return;
+  if (!window.confirm(t('plugins_remove_ask') + ': ' + id + '?')) return;
+  setPluginsBusy(true);
+  pluginsHint(t('plugins_removing'));
+  const res = await ipcRenderer.invoke('plugins:remove', id)
+    .catch((err) => ({ ok: false, error: err.message }));
+  setPluginsBusy(false);
+  if (!res || !res.ok) return pluginsHint(t('plugins_failed') + ((res && res.error) || '—'), true);
+  await refreshPlugins();
+  pluginsHint(t('plugins_removed'));
+}
+
+// После включения/выключения состав рельса мог измениться — перечитываем список и рисуем заново.
+async function togglePlugin(id, enabled) {
+  const res = await ipcRenderer.invoke('plugins:toggle', id, enabled)
+    .catch((err) => ({ ok: false, error: err.message }));
+  if (!res || !res.ok) pluginsHint(t('plugins_failed') + ((res && res.error) || '—'), true);
+  await refreshPlugins();
+}
+
+$('btnPlugins').onclick = openPlugins;
+$('pluginsClose').onclick = () => $('pluginsModal').classList.add('hidden');
+$('pluginsModal').onclick = (e) => {
+  if (e.target === $('pluginsModal')) $('pluginsModal').classList.add('hidden');
+};
+$('pluginsTrust').onchange = () => {
+  $('pluginsInstall').disabled = pluginsBusy || !$('pluginsTrust').checked;
+};
+$('pluginsInstall').onclick = installPluginFromForm;
+$('pluginsOpenFolder').onclick = async () => {
+  const res = await ipcRenderer.invoke('plugins:openFolder')
+    .catch((err) => ({ ok: false, error: err.message }));
+  if (!res || !res.ok) pluginsHint(t('plugins_failed') + ((res && res.error) || '—'), true);
+};
+
 // ——— чат-ассистент
 const chatHistory = [];
 
@@ -2178,10 +2349,12 @@ ipcRenderer.on('state', (_e, s) => {
 // прокрутка страницы блокируется, пока открыто вики или настройки
 const lockObserver = new MutationObserver(() => {
   const modalOpen = !$('settingsModal').classList.contains('hidden');
+  const pluginsOpen = !$('pluginsModal').classList.contains('hidden');
   const wikiOpen = !$('wikiOverlay').classList.contains('hidden');
   const matchOpen = !$('matchOverlay').classList.contains('hidden');
-  document.body.classList.toggle('locked', modalOpen || wikiOpen || matchOpen);
+  document.body.classList.toggle('locked', modalOpen || pluginsOpen || wikiOpen || matchOpen);
 });
 lockObserver.observe($('settingsModal'), { attributes: true, attributeFilter: ['class'] });
+lockObserver.observe($('pluginsModal'), { attributes: true, attributeFilter: ['class'] });
 lockObserver.observe($('wikiOverlay'), { attributes: true, attributeFilter: ['class'] });
 lockObserver.observe($('matchOverlay'), { attributes: true, attributeFilter: ['class'] });

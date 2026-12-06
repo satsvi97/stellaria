@@ -578,6 +578,32 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after {
 }
 .theme-actions { flex-wrap: wrap; gap: 8px; }
 
+/* плагины: карточки списка, установка и предупреждение */
+#pluginsModal .modal-card { width: min(620px, calc(100vw - 48px)); }
+.plugins-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
+.plugin-row {
+  display: flex; align-items: center; gap: 10px;
+  border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+  background: rgba(18, 12, 30, 0.55);
+}
+.plugin-row.broken { border-color: rgba(255, 123, 198, 0.4); }
+.plugin-main { flex: 1 1 auto; min-width: 0; }
+.plugin-main b { font-size: 13px; }
+.plugin-version { margin-left: 6px; font-size: 11px; color: var(--muted); }
+.plugin-meta {
+  display: block; margin-top: 2px; font-size: 11px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.plugin-broken { display: block; margin-top: 3px; font-size: 11px; color: var(--pink); }
+.plugin-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.plugin-actions button { font-size: 11px; padding: 5px 9px; }
+.plugin-actions .switch { width: 36px; height: 20px; }
+.plugin-actions .switch::after { width: 14px; height: 14px; }
+.plugin-actions .switch:checked::after { transform: translateX(16px); }
+.plugins-empty { margin: 6px 0 4px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+#pluginsHint { margin-top: 10px; }
+#pluginsHint.error { color: var(--pink); }
+
 .header-right { display: flex; align-items: center; gap: 12px; }
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;

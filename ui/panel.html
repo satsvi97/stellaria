@@ -16,6 +16,7 @@
       <div class="header-right">
         <span id="connDot" class="dot" title="…"></span>
         <button id="btnWiki" class="icon-btn" title="Вики по League of Legends">📖</button>
+        <button id="btnPlugins" class="icon-btn" title="Плагины">🧩</button>
         <button id="btnSettings" class="icon-btn" title="Настройки">⚙</button>
         <span id="statusText" class="sr-only">…</span>
       </div>
@@ -297,6 +298,43 @@
           <button id="settingsClose">Закрыть</button>
         </div>
         <div class="muted small" id="settingsHint"></div>
+      </div>
+    </div>
+
+    <div id="pluginsModal" class="modal hidden">
+      <div class="modal-card">
+        <h2 data-i18n="plugins_title">Плагины</h2>
+
+        <div class="set-body">
+          <div class="set-section" data-i18n="plugins_installed">Установленные</div>
+          <div id="pluginsList" class="plugins-list"></div>
+          <div id="pluginsEmpty" class="plugins-empty hidden"></div>
+
+          <div class="set-section" data-i18n="plugins_install">Установить из GitHub</div>
+          <label class="field">
+            <span data-i18n="plugins_url">Ссылка на репозиторий или папку внутри него</span>
+            <input id="pluginsUrl" autocomplete="off" data-i18n-ph="plugins_url_ph" placeholder="https://github.com/owner/repo" />
+          </label>
+          <label class="toggle-row">
+            <span>
+              <b data-i18n="plugins_trust">Я доверяю этому репозиторию</b>
+              <small data-i18n="plugins_trust_hint">Код плагина исполняется на твоей машине</small>
+            </span>
+            <input type="checkbox" id="pluginsTrust" class="switch" />
+          </label>
+
+          <div class="modal-actions">
+            <button type="button" id="pluginsInstall" class="primary" disabled data-i18n="plugins_install_btn">Установить</button>
+            <button type="button" id="pluginsOpenFolder" data-i18n="plugins_open_folder">Открыть папку плагинов</button>
+          </div>
+
+          <div class="set-note" data-i18n="plugins_note">Плагин рисуется в песочнице iframe: отдельное окно без доступа к файлам и Node. Его код при этом исполняется на твоей машине — ставь только то, чему доверяешь.</div>
+          <div class="muted small" id="pluginsHint"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="pluginsClose" data-i18n="btn_close">Закрыть</button>
+        </div>
       </div>
     </div>
 
