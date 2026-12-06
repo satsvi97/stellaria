@@ -23,7 +23,7 @@ let railIds = [];
 let currentTab = 'build';
 
 function railCardProfile() {
-  return `<section class="card rail-card profile-card" data-widget="profile">
+  return `<section class="card rail-card profile-card" draggable="true" data-widget="profile">
     <button id="profileLink" class="profile-link" title="Открыть профиль в op.gg">
       <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
         <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
@@ -38,7 +38,7 @@ function railCardProfile() {
 }
 
 function railCardPick() {
-  return `<section class="card rail-card pick" data-widget="pick">
+  return `<section class="card rail-card pick" draggable="true" data-widget="pick">
     <h2 data-i18n="title_who">Кем играешь</h2>
     <div class="champ-search-wrap">
       <input id="champSearch" autocomplete="off" data-i18n-ph="placeholder_champ" placeholder="Начни вводить имя" />
@@ -51,7 +51,7 @@ function railCardPick() {
 }
 
 function railCardSession() {
-  return `<section class="card rail-card hidden" id="miniSession" data-widget="session">
+  return `<section class="card rail-card hidden" id="miniSession" draggable="true" data-widget="session">
     <h2 data-i18n="title_session">Сессия</h2>
     <div id="miniSessionBody" class="mini"></div>
   </section>`;
@@ -82,6 +82,62 @@ function syncRail() {
 
 $('rail').innerHTML = railCardProfile() + railCardPick() + railCardSession();
 renderRail(currentTab);
+
+// ——— перетаскивание карточек рельса. Карточки в DOM постоянные, поэтому тащим их
+// сами: порядок переставляем insertBefore и сразу сохраняем через rail:save.
+let dragWidget = null;
+
+function railCardOf(el) {
+  return el && el.closest ? el.closest('#rail .rail-card') : null;
+}
+
+function clearRailDrop() {
+  for (const el of $('rail').querySelectorAll('.drop-before, .drop-after')) {
+    el.classList.remove('drop-before', 'drop-after');
+  }
+}
+
+$('rail').addEventListener('dragstart', (e) => {
+  const card = railCardOf(e.target);
+  if (!card || e.target.closest('input, textarea')) return; // не мешаем выделять текст в поиске
+  dragWidget = card.dataset.widget;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragWidget);
+  card.classList.add('dragging');
+});
+
+$('rail').addEventListener('dragover', (e) => {
+  if (!dragWidget) return;
+  const card = railCardOf(e.target);
+  clearRailDrop();
+  // скрытые карточки (pick/session на других вкладках) как цель не подходят
+  if (!card || card.dataset.widget === dragWidget || card.classList.contains('hidden')) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  card.classList.add(e.clientY > card.getBoundingClientRect().top + card.offsetHeight / 2 ? 'drop-after' : 'drop-before');
+});
+
+$('rail').addEventListener('drop', (e) => {
+  if (!dragWidget) return;
+  const target = railCardOf(e.target);
+  if (!target || target.dataset.widget === dragWidget || target.classList.contains('hidden')) return;
+  e.preventDefault();
+  const after = e.clientY > target.getBoundingClientRect().top + target.offsetHeight / 2;
+  const card = $('rail').querySelector('.rail-card[data-widget="' + dragWidget + '"]');
+  if (card) $('rail').insertBefore(card, after ? target.nextSibling : target);
+  dragWidget = null;
+  clearRailDrop();
+  state.cfg.rail = [...$('rail').children].map((n) => n.dataset.widget);
+  renderRail(currentTab);
+  ipcRenderer.invoke('rail:save', state.cfg.rail);
+});
+
+$('rail').addEventListener('dragend', (e) => {
+  dragWidget = null;
+  clearRailDrop();
+  const card = railCardOf(e.target);
+  if (card) card.classList.remove('dragging');
+});
 
 // Осколки характеристик не входят в runesReforged, их иконки и подписи заданы жёстко.
 const STAT_MODS = {

@@ -23,6 +23,7 @@ const { groupByTier } = require('./src/tierlist');
 const { analyzePostGame } = require('./src/postgame');
 const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 const { validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = require('./src/themes');
+const { BUILTIN_RAIL, mergeRail } = require('./src/rail');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -962,6 +963,14 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (typeof patch.autoIngame === 'boolean') appConfig.autoIngame = patch.autoIngame;
   saveConfig();
   return { ok: true };
+});
+
+// порядок карточек рельса: принимаем только известные id, остальное выбрасываем
+ipcMain.handle('rail:save', (_e, order) => {
+  if (!Array.isArray(order)) return { ok: false, error: 'rail: ожидался массив' };
+  appConfig.rail = mergeRail(order.filter((id) => typeof id === 'string'), BUILTIN_RAIL.map((w) => w.id));
+  saveConfig();
+  return { ok: true, rail: appConfig.rail };
 });
 
 ipcMain.handle('tierlist:get', async (_e, role) => {

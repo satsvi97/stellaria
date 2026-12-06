@@ -48,6 +48,11 @@ main {
 .workspace > div { flex: 1; min-width: 0; }
 .rail { flex: 0 0 300px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .rail-card { min-width: 0; }
+/* перетаскивание в рельсе: полоска показывает, куда встанет карточка */
+.rail-card[draggable="true"] { cursor: grab; }
+.rail-card.dragging { opacity: 0.45; cursor: grabbing; }
+.rail-card.drop-before { box-shadow: 0 -3px 0 0 var(--teal), 0 0 14px rgba(255, 123, 198, 0.18); }
+.rail-card.drop-after { box-shadow: 0 3px 0 0 var(--teal), 0 0 14px rgba(255, 123, 198, 0.18); }
 .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
 /* профиль — как в макете: круглый аватар по центру, ник и титул под ним */
