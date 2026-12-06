@@ -25,6 +25,7 @@ const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 const { validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = require('./src/themes');
 const { BUILTIN_RAIL, mergeRail } = require('./src/rail');
 const { migrateLayout, clampWidget } = require('./src/overlay-layout');
+const { scanPlugins, mergePluginConfig } = require('./src/plugins');
 
 let jungleRoute = () => null;
 let defaultRoute = () => null;
@@ -42,6 +43,7 @@ const lcu = new LcuClient(LCU_LOCKFILE);
 const APP_ICON = path.join(__dirname, 'assets', 'icon.png');
 const cacheDir = path.join(app.getPath('userData'), 'cache');
 const themesDir = path.join(app.getPath('userData'), 'themes');
+const pluginsDir = path.join(app.getPath('userData'), 'plugins');
 
 // Riot API подключается, если в конфиге лежит ключ. Без него приложение живёт на локальном клиенте.
 let riot = null;
@@ -1172,6 +1174,8 @@ app.whenReady().then(async () => {
   state.appVersion = app.getVersion();
   // миграция старой раскладки оверлея — один раз, чтобы результат не терялся
   appConfig.overlayLayout = migrateLayout(appConfig);
+  // папка плагинов — источник правды о том, что установлено; конфиг лишь хранит enabled
+  appConfig.plugins = mergePluginConfig(scanPlugins(pluginsDir), appConfig.plugins);
   saveConfig();
   state.overlayLayout = appConfig.overlayLayout;
   createPanel();

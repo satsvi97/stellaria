@@ -1,4 +1,5 @@
 const path = require('node:path');
+const fs = require('node:fs');
 
 const ID = /^[a-z0-9-]{2,32}$/;
 const API = 1;
@@ -175,4 +176,78 @@ function resolvePluginRoot(files, subdir) {
   return shallow.length === 1 ? shallow[0] : null;
 }
 
-module.exports = { parseGithubUrl, validateManifest, resolvePluginRoot };
+// Файлы папки плагина относительно её корня, в POSIX-виде.
+// Симлинки не разыменовываем и не пускаем в список: манифест должен ссылаться только на своё.
+function listFiles(root, prefix = '', depth = 0) {
+  const files = [];
+  // shortcut: глубже 8 уровней плагинов не бывает, при нужде поднять лимит.
+  if (depth > 8) return files;
+  let entries;
+  try {
+    entries = fs.readdirSync(prefix ? path.join(root, prefix) : root, { withFileTypes: true });
+  } catch {
+    return files;
+  }
+  for (const entry of entries) {
+    const rel = prefix ? prefix + '/' + entry.name : entry.name;
+    if (entry.isDirectory()) files.push(...listFiles(root, rel, depth + 1));
+    else if (entry.isFile()) files.push(rel);
+  }
+  return files;
+}
+
+// Обход dir/*/plugin.json. Папка без манифеста — не плагин и в список не попадает.
+function scanPlugins(dir) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  const list = [];
+  const names = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  for (const name of names) {
+    const root = path.join(dir, name);
+    const files = listFiles(root);
+    if (!files.includes('plugin.json')) continue;
+
+    const item = { id: name, manifest: null, dir: root };
+    let raw;
+    try {
+      raw = JSON.parse(fs.readFileSync(path.join(root, 'plugin.json'), 'utf8').replace(/^\uFEFF/, ''));
+    } catch (err) {
+      item.broken = 'битый JSON: ' + err.message;
+      list.push(item);
+      continue;
+    }
+
+    const result = validateManifest(raw, files);
+    if (!result.ok) {
+      item.broken = result.error;
+      list.push(item);
+      continue;
+    }
+    item.id = result.manifest.id;
+    item.manifest = result.manifest;
+    list.push(item);
+  }
+  return list;
+}
+
+function mergePluginConfig(scanned, cfg) {
+  const prev = cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? cfg : {};
+  const merged = {};
+  for (const item of Array.isArray(scanned) ? scanned : []) {
+    if (!item || typeof item.id !== 'string' || !item.id) continue;
+    const old = prev[item.id] && typeof prev[item.id] === 'object' && !Array.isArray(prev[item.id]) ? prev[item.id] : {};
+    // Новые включаются, выключенные остаются выключенными; удалённые в scanned нет — они выпадают.
+    const entry = { ...old, enabled: old.enabled !== false };
+    if (item.broken) entry.broken = String(item.broken);
+    else delete entry.broken;
+    merged[item.id] = entry;
+  }
+  return merged;
+}
+
+module.exports = { parseGithubUrl, validateManifest, resolvePluginRoot, scanPlugins, mergePluginConfig };

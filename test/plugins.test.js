@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseGithubUrl, validateManifest, resolvePluginRoot } = require('../src/plugins');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { parseGithubUrl, validateManifest, resolvePluginRoot, scanPlugins, mergePluginConfig } = require('../src/plugins');
 
 const manifest = (patch = {}) => ({
   id: 'nord',
@@ -190,4 +193,93 @@ test('resolvePluginRoot учитывает заданную подпапку р�
   );
   assert.strictEqual(resolvePluginRoot(['other/plugin.json'], 'plugins/nord'), null);
   assert.strictEqual(resolvePluginRoot(['plugins/nord/plugin.json'], '../plugins/nord'), null);
+});
+
+const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'stellaria-plugins-'));
+
+function put(root, rel, content) {
+  const file = path.join(root, rel);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content), 'utf8');
+}
+
+function scan(root) {
+  return Object.fromEntries(scanPlugins(root).map((p) => [p.id, p]));
+}
+
+test('scanPlugins читает валидный плагин, пропускает папку без манифеста и ловит битый JSON', () => {
+  const dir = tempDir();
+  put(dir, 'nord/plugin.json', manifest());
+  put(dir, 'nord/rail/notes.html', '<p>заметки</p>');
+  put(dir, 'nord/overlay/camps.html', '<p>лагеря</p>');
+  put(dir, 'readme/readme.md', 'не плагин');
+  put(dir, 'junk/plugin.json', '{ не json');
+  put(dir, 'notes.txt', 'файл в корне — не папка плагина');
+
+  const list = scan(dir);
+  assert.deepStrictEqual(Object.keys(list).sort(), ['junk', 'nord']);
+  assert.strictEqual(list.nord.dir, path.join(dir, 'nord'));
+  assert.strictEqual(list.nord.manifest.name, 'Nord');
+  assert.strictEqual(list.nord.manifest.rail[0].entry, 'rail/notes.html');
+  assert.strictEqual(list.nord.broken, undefined);
+  assert.strictEqual(typeof list.junk.broken, 'string');
+  assert.match(list.junk.broken, /JSON/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('scanPlugins проверяет entry по реальным файлам папки и помечает битый манифест', () => {
+  const dir = tempDir();
+  put(dir, 'nofile/plugin.json', manifest());
+  put(dir, 'nofile/rail/notes.html', '<p>заметки</p>');
+  put(dir, 'badid/plugin.json', manifest({ id: 'NORD' }));
+  put(dir, 'badid/rail/notes.html', '<p>заметки</p>');
+  put(dir, 'badid/overlay/camps.html', '<p>лагеря</p>');
+  put(dir, 'escape/plugin.json', manifest({ rail: [{ id: 'notes', title: 'Заметки', entry: '../secret.html' }] }));
+
+  const list = scan(dir);
+  assert.deepStrictEqual(Object.keys(list).sort(), ['badid', 'escape', 'nofile']);
+  assert.match(list.nofile.broken, /не найден/);
+  assert.match(list.badid.broken, /id/);
+  assert.strictEqual(list.escape.broken !== undefined, true);
+  assert.strictEqual(list.nofile.manifest, null);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('scanPlugins на отсутствующей папке возвращает пусто', () => {
+  assert.deepStrictEqual(scanPlugins(path.join(os.tmpdir(), 'stellaria-no-such-plugins-' + Date.now())), []);
+});
+
+test('mergePluginConfig добавляет новые, хранит выключенные и выбрасывает удалённые', () => {
+  const scanned = [
+    { id: 'nord', manifest: { id: 'nord' }, dir: 'C:/p/nord' },
+    { id: 'mino', manifest: { id: 'mino' }, dir: 'C:/p/mino' },
+    { id: 'junk', manifest: null, dir: 'C:/p/junk', broken: 'битый JSON' },
+  ];
+  const cfg = {
+    nord: { enabled: false, source: 'nord/notes', version: '1.0.0' },
+    junk: { enabled: true, source: 'junk/x' },
+    gone: { enabled: true, source: 'old/repo' },
+  };
+
+  const merged = mergePluginConfig(scanned, cfg);
+  assert.deepStrictEqual(Object.keys(merged).sort(), ['junk', 'mino', 'nord']);
+  assert.deepStrictEqual(merged.mino, { enabled: true });
+  assert.deepStrictEqual(merged.nord, { enabled: false, source: 'nord/notes', version: '1.0.0' });
+  assert.deepStrictEqual(merged.junk, { enabled: true, source: 'junk/x', broken: 'битый JSON' });
+  assert.strictEqual(merged.gone, undefined);
+});
+
+test('mergePluginConfig снимает пометку, когда плагин починили', () => {
+  const merged = mergePluginConfig(
+    [{ id: 'junk', manifest: { id: 'junk' }, dir: 'C:/p/junk' }],
+    { junk: { enabled: true, broken: 'битый JSON' } },
+  );
+  assert.deepStrictEqual(merged.junk, { enabled: true });
+});
+
+test('mergePluginConfig мирится с пустым конфигом и мусором', () => {
+  const scanned = [{ id: 'nord', manifest: { id: 'nord' }, dir: 'C:/p/nord' }];
+  assert.deepStrictEqual(mergePluginConfig(scanned, null), { nord: { enabled: true } });
+  assert.deepStrictEqual(mergePluginConfig(scanned, 'nope'), { nord: { enabled: true } });
+  assert.deepStrictEqual(mergePluginConfig(null, { gone: { enabled: true } }), {});
 });
