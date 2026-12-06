@@ -1,5 +1,43 @@
 // ——— вики: чемпионы, предметы, руны, тактика
-const wikiState = { tab: 'champions', data: {}, loaded: {} };
+const WIKI_FAV_KEY = 'stellaria:wiki-fav';
+const wikiState = {
+  tab: 'champions', data: {}, loaded: {},
+  fav: (() => {
+    try {
+      return JSON.parse(localStorage.getItem(WIKI_FAV_KEY) || '[]')
+        .map((f) => (typeof f === 'string' ? { t: 'champions', key: f, name: f, img: '' } : f));
+    } catch { return []; }
+  })(),
+};
+
+function wikiFavHas(tab, key) {
+  return wikiState.fav.some((f) => f.t === tab && String(f.key) === String(key));
+}
+
+function wikiFavSave() {
+  localStorage.setItem(WIKI_FAV_KEY, JSON.stringify(wikiState.fav));
+}
+
+function wikiToggleFav(tab, key, name, img, btn) {
+  if (!key) return;
+  const i = wikiState.fav.findIndex((f) => f.t === tab && String(f.key) === String(key));
+  if (i >= 0) wikiState.fav.splice(i, 1);
+  else wikiState.fav.push({ t: tab, key: String(key), name, img: img || '' });
+  wikiFavSave();
+  if (btn) btn.classList.toggle('on', i < 0);
+  renderWikiList(($('wikiSearch') || {}).value || '');
+}
+
+function favBtnHtml(tab, key, name, img) {
+  const esc = (s) => String(s || '').replace(/"/g, '&quot;');
+  return `<button class="wiki-fav-btn ${wikiFavHas(tab, key) ? 'on' : ''}" data-fav-tab="${tab}" data-fav-key="${esc(key)}" data-fav-name="${esc(name)}" data-fav-img="${esc(img)}" title="В избранное">♥</button>`;
+}
+
+function wikiWireFav(box) {
+  const b = box.querySelector('.wiki-fav-btn');
+  if (!b) return;
+  b.onclick = () => wikiToggleFav(b.dataset.favTab, b.dataset.favKey, b.dataset.favName, b.dataset.favImg, b);
+}
 
 function cdnIcon(iconPath) {
   const clean = String(iconPath || '').toLowerCase().replace('/lol-game-data/assets', '');
@@ -32,6 +70,9 @@ const WIKI_ROLES = [
   ['support', 'Саппорт'],
 ];
 
+// те же иконки позиций, что на главной странице
+const WIKI_ROLE_ICON = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'utility' };
+
 // Data Dragon не отдаёт имена заклинаний призывателя отдельным списком в нашем каталоге,
 // поэтому для карточки билда держим маленькую таблицу.
 const SUMMONERS = {
@@ -56,15 +97,119 @@ function wikiBuildPath(ids) {
   return (ids || []).map(wikiBuildItem).join('<span class="wiki-arrow">›</span>');
 }
 
-function wikiBuildSection(build, role, error) {
+// видео способностей лежит на CDN Riot: /x/videos/champion-abilities/<id>/ability_<id>_<SLOT>1.webm
+const ABILITY_VIDEO_BASE = 'https://lol.dyn.riotcdn.net/x/videos/champion-abilities/';
+function wikiAbilityVideo(key, slot) {
+  const id = String(key || '').padStart(4, '0');
+  return `${ABILITY_VIDEO_BASE}${id}/ability_${id}_${slot}1.webm`;
+}
+
+function wikiAbilitySlots(champInfo) {
+  if (!champInfo || !champInfo.champ) return [];
+  const c = champInfo.champ;
+  const stats = (cd, cost) => {
+    const a = cd && cd.length ? 'КД ' + cd.join(' / ') : '';
+    const b = cost && cost.length ? 'стоимость ' + cost.join(' / ') : '';
+    return [a, b].filter(Boolean).join(' · ');
+  };
+  return [
+    { k: 'P', name: c.passive.name, icon: dd('/img/passive/' + c.passive.image), video: wikiAbilityVideo(c.key, 'P'), desc: c.passive.description, stats: '' },
+    ...(c.spells || []).map((s, i) => ({
+      k: ['Q', 'W', 'E', 'R'][i],
+      name: s.name,
+      icon: dd('/img/spell/' + s.image),
+      video: wikiAbilityVideo(c.key, ['Q', 'W', 'E', 'R'][i]),
+      desc: s.description,
+      stats: stats(s.cooldown, s.cost),
+    })),
+  ];
+}
+
+function wikiAbilityInfo(champInfo) {
+  const slots = wikiAbilitySlots(champInfo);
+  const def = slots[1] || slots[0];
+  return slots.map((s) => `<div class="wiki-ability-info ${s === def ? 'active' : ''}" data-k="${s.k}">
+    <div class="wiki-ability-info-name">${s.name}</div>
+    ${s.stats ? `<div class="wiki-ability-info-stats">${s.stats}</div>` : ''}
+    <div class="wiki-ability-info-desc">${s.desc || ''}</div>
+  </div>`).join('');
+}
+
+function wikiAbilityPanel(champInfo) {
+  const slots = wikiAbilitySlots(champInfo);
+  if (!slots.length) return '';
+  const def = slots[1] || slots[0];
+  return `<div class="wiki-ability" id="wikiAbility">
+    <div class="wiki-ability-list">${slots.map((s) => `<button class="wiki-ability-tab ${s === def ? 'active' : ''}" data-k="${s.k}" data-name="${s.name}" data-video="${s.video}" title="${s.name}"><img src="${s.icon}" alt="${s.k}"><b>${s.k}</b></button>`).join('')}</div>
+    <div class="wiki-ability-video" title="Открыть видео">
+      <video muted loop playsinline preload="metadata" src="${def.video}"></video>
+      <div class="wiki-ability-empty"><img src="${def.icon}" alt=""><span>Видео-превью</span></div>
+      <span class="wiki-ability-zoom"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg></span>
+    </div>
+  </div>`;
+}
+
+function wikiWireAbilities(box) {
+  const panel = box.querySelector('#wikiAbility');
+  if (!panel) return;
+  const video = panel.querySelector('.wiki-ability-video video');
+  const empty = panel.querySelector('.wiki-ability-empty');
+  const videoBox = panel.querySelector('.wiki-ability-video');
+
+  const openVideo = () => {
+    if (!video.src) return;
+    let modal = document.getElementById('wikiVideoModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'wikiVideoModal';
+      modal.className = 'wiki-video-modal';
+      modal.innerHTML = '<div class="wiki-video-modal-inner"><video muted loop playsinline></video><button class="wiki-video-modal-close" title="Закрыть">✕</button></div>';
+      document.body.appendChild(modal);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal || e.target.closest('.wiki-video-modal-close')) wikiCloseVideoModal();
+      });
+    }
+    const mv = modal.querySelector('video');
+    mv.src = video.src;
+    mv.play().catch(() => {});
+    modal.classList.add('on');
+  };
+  videoBox.onclick = openVideo;
+  video.onloadeddata = () => { empty.style.display = 'none'; video.play().catch(() => {}); };
+  video.onerror = () => { empty.style.display = 'flex'; };
+  video.play().catch(() => {});
+
+  const show = (k) => {
+    const tab = panel.querySelector(`.wiki-ability-tab[data-k="${k}"]`);
+    if (!tab) return;
+    for (const b of panel.querySelectorAll('.wiki-ability-tab')) b.classList.toggle('active', b === tab);
+    for (const d of box.querySelectorAll('.wiki-ability-info')) d.classList.toggle('active', d.dataset.k === k);
+    empty.style.display = 'flex';
+    empty.querySelector('img').src = tab.querySelector('img').src;
+    video.src = tab.dataset.video;
+    video.load();
+  };
+  for (const b of panel.querySelectorAll('.wiki-ability-tab')) b.onclick = () => show(b.dataset.k);
+  show('Q');
+}
+
+function wikiCloseVideoModal() {
+  const modal = document.getElementById('wikiVideoModal');
+  if (!modal) return;
+  modal.classList.remove('on');
+  const v = modal.querySelector('video');
+  if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
+}
+
+function wikiBuildSection(build, role, error, champInfo) {
   const roleButtons = WIKI_ROLES
-    .map(([key, label]) => `<button class="wiki-role ${key === role ? 'active' : ''}" data-role="${key}">${label}</button>`)
+    .map(([key, label]) => `<button class="wiki-role ${key === role ? 'active' : ''}" data-role="${key}" title="${label}"><img src="../assets/positions/${WIKI_ROLE_ICON[key]}.png" alt="${label}"></button>`)
     .join('');
+  const roleRow = `<div class="wiki-role-row"><div class="wiki-role-title">Роль:</div><div class="wiki-roles">${roleButtons}</div></div>`;
 
   if (!build) {
     return `
-      <div class="wiki-section">Билд</div>
-      <div class="wiki-roles">${roleButtons}</div>
+      <div class="wiki-build-top">${roleRow}</div>
       <div class="wiki-empty">${error || 'Билд не загрузился'}</div>`;
   }
 
@@ -84,11 +229,15 @@ function wikiBuildSection(build, role, error) {
   const core = expandItemComponents(b.items && b.items.core);
   const later = expandItemComponents(b.items && b.items.later).filter((id) => !core.includes(id));
   const st = b.stats || {};
-  const meta = [
-    st.tier && st.tier !== '?' ? 'тир ' + st.tier : '',
-    st.winrate !== null && st.winrate !== undefined ? 'винрейт ' + st.winrate + ' %' : '',
-    st.pickrate !== null && st.pickrate !== undefined ? 'пикрейт ' + st.pickrate + ' %' : '',
-  ].filter(Boolean).join(' · ');
+  const pctClass = (v) => (Number(v) < 40 ? 'low' : Number(v) > 70 ? 'high' : '');
+  const metaParts = [
+    st.tier && st.tier !== '?' ? `<span>тир ${st.tier}</span>` : '',
+    st.winrate !== null && st.winrate !== undefined ? `<span class="pct ${pctClass(st.winrate)}">винрейт ${st.winrate} %</span>` : '',
+    st.pickrate !== null && st.pickrate !== undefined ? `<span class="pct ${pctClass(st.pickrate)}">пикрейт ${st.pickrate} %</span>` : '',
+  ].filter(Boolean);
+  const metaStrip = metaParts.length
+    ? `<div class="wiki-meta"><span class="meta-star">✦</span><div class="wiki-build-meta-strip">${metaParts.join('<i></i>')}</div><span class="meta-star">✦</span></div>`
+    : '';
 
   const skillRows = (b.skillRows || []).map((row) => `
     <div class="skill-row">
@@ -100,15 +249,24 @@ function wikiBuildSection(build, role, error) {
     </div>`).join('');
 
   return `
-    <div class="wiki-section">Билд <span class="wiki-build-meta">${meta}</span></div>
-    <div class="wiki-roles">${roleButtons}</div>
+    <div class="wiki-build-top">
+      ${roleRow}
+      ${metaStrip}
+    </div>
     <div class="wiki-build">
       <div class="wiki-build-row"><span>Руны</span><div class="row runes">${runes || '<span class="muted small">—</span>'}</div></div>
       <div class="wiki-build-row"><span>Заклинания</span><div class="row">${summoners || '<span class="muted small">—</span>'}</div></div>
       <div class="wiki-build-row"><span>Старт</span><div class="row">${wikiBuildPath(b.items && b.items.start) || '<span class="muted small">—</span>'}</div></div>
       <div class="wiki-build-row"><span>Ядро</span><div class="row">${wikiBuildPath(core) || '<span class="muted small">—</span>'}</div></div>
       <div class="wiki-build-row"><span>Дальше</span><div class="row">${wikiBuildPath(later) || '<span class="muted small">—</span>'}</div></div>
-      ${skillRows ? `<div class="wiki-build-row"><span>Прокачка</span><div class="skill-order wiki-skill-order">${skillRows}</div></div>` : ''}
+      ${skillRows ? `<div class="wiki-build-sep"><span>✦</span></div>
+      <div class="wiki-skills-wrap">
+        <div class="wiki-skills-left">
+          <div class="wiki-build-row"><span>Прокачка</span><div class="skill-order wiki-skill-order">${skillRows}</div></div>
+          ${wikiAbilityInfo(champInfo)}
+        </div>
+        ${wikiAbilityPanel(champInfo)}
+      </div>` : ''}
     </div>`;
 }
 
@@ -165,19 +323,41 @@ function wikiListTactics(query) {
   return items;
 }
 
+async function wikiOpenFav(tab, key, name) {
+  if (tab !== wikiState.tab) {
+    await ensureWikiData(tab);
+    wikiState.tab = tab;
+    for (const b of document.querySelectorAll('.wiki-tabs button')) b.classList.toggle('active', b.dataset.tab === tab);
+    $('wikiSearch').value = '';
+  }
+  openWikiEntry(key, name);
+}
+
 function renderWikiList(query) {
   const box = $('wikiList');
   const map = { champions: wikiListChampions, items: wikiListItems, runes: wikiListRunes, tactics: wikiListTactics };
-  const list = (map[wikiState.tab] || (() => []))(query).slice(0, 400);
-  box.innerHTML = list.map((x) => `
-    <button class="wiki-item" data-key="${x.key}" data-name="${x.name}">
+  const tab = wikiState.tab;
+  const list = (map[tab] || (() => []))(query)
+    .filter((x) => !wikiFavHas(tab, x.key))
+    .slice(0, 400);
+  const itemHtml = (x) => `
+    <button class="wiki-item ${wikiState.pickedKey === x.key ? 'active' : ''}" data-key="${x.key}" data-name="${x.name}">
       ${x.img ? `<img src="${x.img}" alt="">` : '<span class="wiki-dot">✦</span>'}
       <span>${x.name}</span>
-    </button>`).join('') || '<div class="wiki-empty">Ничего не найдено</div>';
+    </button>`;
+  const favHtml = `<div class="wiki-fav-title">Избранное <span>♥</span></div>`
+    + wikiState.fav.map((f) => `
+      <button class="wiki-item ${wikiState.pickedKey === f.key ? 'active' : ''}" data-fav="1" data-tab="${f.t}" data-key="${f.key}" data-name="${f.name}">
+        ${f.img ? `<img src="${f.img}" alt="">` : '<span class="wiki-dot">✦</span>'}
+        <span>${f.name}</span>
+      </button>`).join('')
+    + '<div class="wiki-fav-sep"><span>✦</span></div>';
+  box.innerHTML = favHtml + (list.map(itemHtml).join('') || '<div class="wiki-empty">Ничего не найдено</div>');
   for (const b of box.querySelectorAll('.wiki-item')) {
-    b.onclick = () => {
+    b.onclick = async () => {
       for (const o of box.querySelectorAll('.wiki-item')) o.classList.toggle('active', o === b);
-      openWikiEntry(b.dataset.key, b.dataset.name);
+      if (b.dataset.fav) await wikiOpenFav(b.dataset.tab, b.dataset.key, b.dataset.name);
+      else openWikiEntry(b.dataset.key, b.dataset.name);
     };
   }
 }
@@ -252,6 +432,7 @@ async function wikiChampion(alias, role) {
 
   box.innerHTML = `
     <div class="wiki-hero" style="background-image:url('${splash}')">
+      ${favBtnHtml('champions', alias, c.name, dd('/img/champion/' + c.id + '.png'))}
       <div class="wiki-hero-fade">
         <img class="wiki-hero-icon" src="${dd('/img/champion/' + c.id + '.png')}" alt="">
         <div>
@@ -266,7 +447,7 @@ async function wikiChampion(alias, role) {
       ${wikiStat('броня', c.stats.armor)}
       ${wikiStat('скорость', c.stats.movespeed)}
     </div>
-    ${wikiBuildSection(build, role, buildError)}
+    ${wikiBuildSection(build, role, buildError, { alias, champ: c })}
     <div class="wiki-section">Пассивка</div>
     <div class="wiki-card spell">
       <img src="${dd('/img/passive/' + c.passive.image)}" alt="">
@@ -287,6 +468,8 @@ async function wikiChampion(alias, role) {
   for (const b of box.querySelectorAll('.wiki-role')) {
     b.onclick = () => wikiChampion(alias, b.dataset.role);
   }
+  wikiWireFav(box);
+  wikiWireAbilities(box);
 }
 
 function wikiItem(id) {
@@ -294,9 +477,11 @@ function wikiItem(id) {
   const box = $('wikiDetail');
   if (!it) return;
   const tags = (it.tags || []).map((t) => `<span class="wiki-tag">${t}</span>`).join('');
+  const icon = dd('/img/item/' + (it.image && it.image.full ? it.image.full : id + '.png'));
   box.innerHTML = `
     <div class="wiki-item-hero">
-      <img src="${dd('/img/item/' + (it.image && it.image.full ? it.image.full : id + '.png'))}" alt="">
+      ${favBtnHtml('items', String(id), it.name, icon)}
+      <img src="${icon}" alt="">
       <div>
         <div class="wiki-name">${it.name}</div>
         <div class="wiki-sub">${it.gold && it.gold.total ? it.gold.total + ' золота' : ''}</div>
@@ -305,43 +490,54 @@ function wikiItem(id) {
     <div class="wiki-tags">${tags}</div>
     <div class="wiki-section">Описание</div>
     <div class="wiki-text">${cleanHtml(it.description) || cleanHtml(it.plaintext) || '—'}</div>`;
+  wikiWireFav(box);
 }
 
 function wikiRune(id) {
   const r = (wikiState.data.runes || []).find((x) => String(x.id) === String(id));
   const box = $('wikiDetail');
   if (!r) return;
+  const name = runeName(r.id) || r.name;
+  const icon = cdnIcon(r.icon);
   box.innerHTML = `
     <div class="wiki-item-hero">
-      <img src="${cdnIcon(r.icon)}" alt="">
-      <div><div class="wiki-name">${runeName(r.id) || r.name}</div><div class="wiki-sub">руна</div></div>
+      ${favBtnHtml('runes', String(r.id), name, icon)}
+      <img src="${icon}" alt="">
+      <div><div class="wiki-name">${name}</div><div class="wiki-sub">руна</div></div>
     </div>
     <div class="wiki-section">Что делает</div>
     <div class="wiki-text">${cleanHtml(r.desc) || cleanHtml(r.long) || '—'}</div>`;
+  wikiWireFav(box);
 }
 
 function wikiTactic(name) {
   const text = (wikiState.data.counters || {})[name] || '';
   const champ = state.catalog.champions.find((c) => c.name === name);
   const box = $('wikiDetail');
+  const icon = champ ? dd('/img/champion/' + champ.alias + '.png') : '';
   box.innerHTML = `
     <div class="wiki-item-hero">
-      ${champ ? `<img src="${dd('/img/champion/' + champ.alias + '.png')}" alt="">` : ''}
+      ${favBtnHtml('tactics', 'champ:' + name, name, icon)}
+      ${icon ? `<img src="${icon}" alt="">` : ''}
       <div><div class="wiki-name">${name}</div><div class="wiki-sub">как стоять против</div></div>
     </div>
     <div class="wiki-section">Совет</div>
     <div class="wiki-text">${text || 'Пока нет совета по этому чемпиону.'}</div>`;
+  wikiWireFav(box);
 }
 
 function wikiGeneral(title) {
   const text = (wikiState.data.general || {})[title] || '';
-  $('wikiDetail').innerHTML = `
+  const box = $('wikiDetail');
+  box.innerHTML = `
     <div class="wiki-item-hero">
+      ${favBtnHtml('tactics', 'general:' + title, title, '')}
       <div class="wiki-generic-icon">✦</div>
       <div><div class="wiki-name">${title}</div><div class="wiki-sub">общие знания</div></div>
     </div>
     <div class="wiki-section">Коротко и по делу</div>
     <div class="wiki-text">${text}</div>`;
+  wikiWireFav(box);
 }
 
 async function ensureWikiData(tab) {
@@ -378,7 +574,25 @@ async function ensureWikiData(tab) {
       wikiSetTab(b.dataset.tab);
     };
   }
-  overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add('hidden'); };
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add('hidden'); };
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') wikiCloseVideoModal(); });
+    // Ctrl+ЛКМ по любому элементу вики — отправить его Стелле
+  const detail = document.getElementById('wikiDetail');
+  if (detail) detail.addEventListener('click', (e) => {
+    if (!e.ctrlKey) return;
+    if (e.target.closest('button, input, a, textarea')) return;
+    const host = e.target.closest('.wiki-card, .wiki-stat, .wiki-build-row, .wiki-hero, .wiki-item-hero, .wiki-text, .wiki-tip');
+    if (!host) return;
+    const nameNode = host.querySelector('.wiki-card-name, .wiki-name');
+    const label = (host.getAttribute('title') || (nameNode && nameNode.textContent) || host.textContent || '')
+      .replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!label) return;
+    e.preventDefault();
+    const input = document.getElementById('wikiChatInput');
+    if (!input) return;
+    input.value = 'Расскажи про: ' + label;
+    wikiChatSend();
+  });
 })();
 
 

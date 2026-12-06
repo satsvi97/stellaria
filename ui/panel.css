@@ -946,13 +946,13 @@ body.locked { overflow: hidden; }
 }
 .wiki-card.spell img { width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--line); flex: none; }
 .wiki-card-name { font-weight: 600; margin-bottom: 3px; }
-.wiki-meta { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+.wiki-meta { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 .wiki-text { font-size: 13px; line-height: 1.55; color: var(--text); padding: 0 26px; }
 .wiki-card .wiki-text { padding: 0; }
 .wiki-tips { padding: 0 26px; display: flex; flex-direction: column; gap: 8px; }
 .wiki-tip { font-size: 13px; line-height: 1.5; padding-left: 14px; border-left: 2px solid var(--pink); }
 
-.wiki-item-hero { display: flex; gap: 16px; align-items: center; padding: 24px 26px 10px; }
+.wiki-item-hero { display: flex; gap: 16px; align-items: center; padding: 24px 26px 10px; position: relative; }
 .wiki-item-hero img { width: 84px; height: 84px; border-radius: 16px; border: 2px solid var(--line); background: #0b0714; }
 .wiki-tags { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 26px 0; }
 .wiki-tag {
@@ -981,7 +981,7 @@ body.locked { overflow: hidden; }
   margin: 0 26px 8px; padding: 14px 16px;
   border-radius: 16px; background: rgba(22,16,34,0.75); border: 1px solid var(--line);
 }
-.wiki-build-row { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.wiki-build-row { display: flex; align-items: center; gap: 26px; min-height: 40px; }
 .wiki-build-row > span {
   width: 86px; flex: none; font-size: 10px; letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--muted);
@@ -995,10 +995,126 @@ body.locked { overflow: hidden; }
 .wiki-summoner img { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); }
 .wiki-summoner b { font-size: 12px; font-weight: 500; color: var(--text); }
 .wiki-skill-order { flex: 1; margin-top: 0; gap: 3px; }
-.wiki-skill-order .skill-cell { aspect-ratio: auto; height: 34px; font-size: 12px; }
+.wiki-skill-order .skill-cell { aspect-ratio: auto; height: 40px; font-size: 12px; }
+.wiki-skill-order .skill-row { grid-template-columns: 30px repeat(15, minmax(0, 1fr)); }
+.wiki-skill-order .skill-name { font-size: 16px; }
+
+/* избранное, рейл ролей и плашка билда — как в макете */
+.wiki-head input { margin-left: auto; max-width: 260px; }
+.wiki-fav-title { padding: 2px 8px 8px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+.wiki-fav-title span { color: var(--gold); margin-left: 6px; }
+.wiki-fav-sep { display: flex; align-items: center; gap: 8px; margin: 7px 2px 9px; flex: none; opacity: 0.8; }
+.wiki-fav-sep::before, .wiki-fav-sep::after { content: ""; flex: 1; height: 1px; }
+.wiki-fav-sep::before { background: linear-gradient(90deg, transparent, var(--gold)); }
+.wiki-fav-sep::after { background: linear-gradient(90deg, var(--gold), transparent); }
+.wiki-fav-sep span { color: var(--gold); font-size: 9px; line-height: 1; }
+.wiki-fav-btn {
+  position: absolute; top: 18px; right: 26px; z-index: 2;
+  width: 30px; height: 30px; padding: 0; border: none; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 18px; line-height: 1;
+}
+.wiki-fav-btn:hover { color: var(--pink); }
+.wiki-fav-btn.on { color: var(--pink); text-shadow: 0 0 12px var(--pink); }
+
+.wiki-build-top { display: flex; align-items: center; gap: 18px; padding: 22px 26px 12px; flex-wrap: wrap; }
+.wiki-role-row { display: flex; align-items: center; gap: 10px; }
+.wiki-role-title { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+.wiki-roles { padding: 0; gap: 6px; flex-wrap: nowrap; }
+.wiki-role {
+  width: 46px; height: 36px; padding: 0; display: grid; place-items: center;
+  border-radius: 10px; background: #171024;
+}
+.wiki-role img { width: 26px; height: 26px; object-fit: contain; opacity: 1; }
+.wiki-role.active { border-color: var(--teal); background: #2a1440; }
+
+.wiki-meta { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.wiki-meta .meta-star { color: var(--muted); font-size: 14px; }
+.wiki-build-meta-strip {
+  display: flex; align-items: center; justify-content: center; gap: 22px;
+  padding: 10px 20px;
+  border: 1px solid var(--line); border-radius: 10px;
+  font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold);
+  box-shadow: 0 0 18px rgba(232, 195, 150, 0.12), inset 0 0 22px rgba(232, 195, 150, 0.05);
+}
+.wiki-build-meta-strip .pct.low { color: #ff9ebc; }
+.wiki-build-meta-strip .pct.high { color: #9fe0c8; }
+.wiki-build-meta-strip i { width: 1px; height: 18px; background: var(--line); }
+.wiki-build .wiki-build-row { min-height: 46px; }
+.wiki-build .wiki-build-row > span {
+  width: 96px; font-size: 12px; letter-spacing: 0.1em; color: #b6a6d2;
+}
+.wiki-build .wiki-build-item { width: 38px; height: 38px; }
+
+/* прокачка + видео-превью способностей */
+.wiki-skills-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 560px); gap: 18px; align-items: start; }
+.wiki-skills-left { min-width: 0; }
+.wiki-skill-order .skill-row { grid-template-columns: 26px repeat(15, minmax(22px, 34px)); justify-content: start; }
+.wiki-ability {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr);
+  gap: 8px; align-items: start; margin: 0;
+}
+.wiki-ability-list { display: flex; flex-direction: column; gap: 6px; }
+.wiki-ability-tab {
+  position: relative; width: 36px; height: 36px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 9px; background: #171024; border: 1px solid var(--line);
+}
+.wiki-ability-tab img { width: 30px; height: 30px; border-radius: 7px; flex: none; }
+.wiki-ability-tab b { position: absolute; top: 0; right: 2px; font-size: 8px; color: var(--muted); }
+.wiki-ability-tab.active { border-color: var(--pink); background: #2a1440; }
+.wiki-ability-tab.active b { color: var(--pink); }
+.wiki-ability-video {
+  position: relative; width: 100%; aspect-ratio: 16 / 9;
+  border-radius: 12px; overflow: hidden; border: 1px solid var(--line);
+  background: #0b0714; cursor: zoom-in;
+}
+.wiki-ability-video video { width: 100%; height: 100%; object-fit: cover; }
+.wiki-ability-zoom {
+  position: absolute; right: 10px; bottom: 10px; width: 32px; height: 32px;
+  display: grid; place-items: center; border-radius: 10px;
+  background: rgba(11, 7, 18, 0.7); border: 1px solid var(--line); color: var(--text);
+  opacity: 0; transition: opacity 0.2s;
+}
+.wiki-ability-video:hover .wiki-ability-zoom { opacity: 1; transition-delay: 2s; }
+.wiki-ability-empty {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 8px; font-size: 9px; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--muted);
+  background: radial-gradient(60% 60% at 50% 45%, #2a1440, #0b0714);
+}
+.wiki-ability-empty img { width: 52px; height: 52px; border-radius: 12px; border: 1px solid var(--line); }
+.wiki-ability-info { display: none; }
+.wiki-ability-info.active { display: block; }
+.wiki-skills-left .wiki-ability-info.active { margin-top: 16px; }
+.wiki-ability-info-name { font-family: Cinzel, serif; font-size: 17px; color: var(--gold); }
+.wiki-ability-info-stats { margin-top: 4px; font-size: 14px; color: var(--teal); letter-spacing: 0.02em; }
+.wiki-ability-info-desc { margin-top: 8px; font-size: 13.5px; line-height: 1.55; color: var(--text); }
+.wiki-video-modal {
+  position: fixed; inset: 0; z-index: 200; display: none; place-items: center;
+  background: rgba(4, 2, 8, 0.9); padding: 4vw;
+}
+.wiki-video-modal.on { display: grid; }
+.wiki-video-modal-inner { position: relative; width: min(1100px, 90vw); }
+.wiki-video-modal-inner video { width: 100%; border-radius: 14px; border: 1px solid var(--line); background: #000; }
+.wiki-video-modal-close {
+  position: absolute; top: -14px; right: -14px; width: 34px; height: 34px; border-radius: 50%;
+  background: #171024; border: 1px solid var(--line); color: var(--text);
+}
+@media (max-width: 1500px) {
+  .wiki-skills-wrap { grid-template-columns: 1fr; }
+  .wiki-ability { max-width: 520px; }
+}
+@media (max-width: 1100px) {
+  .wiki-ability { grid-template-columns: 36px minmax(0, 1fr); max-width: none; }
+}
+.wiki-build-sep { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; opacity: 0.8; }
+.wiki-build-sep::before, .wiki-build-sep::after { content: ""; flex: 1; height: 1px; }
+.wiki-build-sep::before { background: linear-gradient(90deg, transparent, var(--gold)); }
+.wiki-build-sep::after { background: linear-gradient(90deg, var(--gold), transparent); }
+.wiki-build-sep span { color: var(--gold); font-size: 10px; line-height: 1; }
 
 /* чат в вики */
-.wiki-body { grid-template-columns: 260px minmax(0, 1fr) 330px; }
+.wiki-body { grid-template-columns: 260px minmax(0, 1fr) 420px; }
 .wiki-chat {
   display: flex; flex-direction: column; min-height: 0;
   border-left: 1px solid var(--line); background: rgba(15,10,24,0.7);
