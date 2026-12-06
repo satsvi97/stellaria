@@ -59,7 +59,7 @@ body {
 .items {
   align-content: flex-start;
   gap: 4px;
-  padding: 4px 6px;
+  padding: 0 6px;
 }
 .items img {
   width: 32px;
