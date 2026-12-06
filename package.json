@@ -6,7 +6,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "dist": "electron-packager . Stellaria --platform=win32 --arch=x64 --out=dist --overwrite --icon=assets/icon.ico --ignore=\"^/(dist|docs|design|examples|test|\\.git|\\.superpowers|img/bg\\.jpg|cache)\""
+    "dist": "electron-packager . Stellaria --platform=win32 --arch=x64 --out=dist --overwrite --icon=assets/icon.ico --ignore=\"^/(dist|docs|design|examples|test|\\.git|\\.superpowers|cache)\""
   },
   "dependencies": {
     "electron": "^39.8.10"
