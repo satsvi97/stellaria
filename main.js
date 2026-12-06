@@ -23,7 +23,7 @@ const { groupByTier } = require('./src/tierlist');
 const { analyzePostGame } = require('./src/postgame');
 const { RiotApi, loadMatches, mapTftMatch, withCache } = require('./src/riot');
 const { validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = require('./src/themes');
-const { BUILTIN_RAIL, mergeRail } = require('./src/rail');
+const { BUILTIN_RAIL, mergeRailOrder } = require('./src/rail');
 const { migrateLayout, clampWidget, clampCanvasSize } = require('./src/overlay-layout');
 const { scanPlugins, mergePluginConfig, parseGithubUrl } = require('./src/plugins');
 const { pluginFilePath } = require('./src/plugin-file');
@@ -783,10 +783,13 @@ async function buildTierList(role) {
   tierJobs.delete(role);
 }
 
-// force — явное действие игрока (настройки, порядок рельса, установка плагина): только оно
-// может записать конфиг, если стартовое чтение не удалось. Иначе рабочий файл затрётся пустым.
-function saveConfig(force) {
-  if (!configLoaded && !force) return;
+// Конфиг, который не прочитался, не пишем никогда: appConfig пуст, и запись съест ключи
+// и порядок рельса в рабочем файле. Живём в памяти до конца сессии, configError висит в UI.
+function saveConfig() {
+  if (!configLoaded) {
+    console.warn('[config] не сохраняю: файл не прочитан —', configError);
+    return false;
+  }
   try {
     const body = JSON.stringify(appConfig, null, 2);
     const tmp = CONFIG_PATH + '.tmp';
@@ -800,8 +803,10 @@ function saveConfig(force) {
     }
     configLoaded = true;
     configError = null;
+    return true;
   } catch (e) {
     console.error('[config] не сохранился:', e.message);
+    return false;
   }
 }
 
@@ -1150,7 +1155,7 @@ ipcMain.handle('plugins:install', async (_e, payload) => {
     // Переустановка не включает выключенный плагин.
     enabled: prev ? prev.enabled !== false : true,
   };
-  saveConfig(true);
+  saveConfig();
   refreshPluginWidgets();
   return { ok: true, id: result.id, version: result.version, replaced: result.replaced };
 });
@@ -1184,7 +1189,7 @@ ipcMain.handle('plugins:update', async (_e, id) => {
     url: result.url,
     enabled: cfg.enabled !== false,
   };
-  saveConfig(true);
+  saveConfig();
   refreshPluginWidgets();
   return { ok: true, id: result.id, version: result.version, unchanged: cfg.version === result.version, replaced: result.replaced };
 });
@@ -1198,7 +1203,7 @@ ipcMain.handle('plugins:remove', (_e, id) => {
     return { ok: false, error: 'папка плагина не удаляется: ' + err.message };
   }
   if (appConfig.plugins) delete appConfig.plugins[id];
-  saveConfig(true);
+  saveConfig();
   refreshPluginWidgets();
   return { ok: true };
 });
@@ -1209,7 +1214,7 @@ ipcMain.handle('plugins:toggle', (_e, id, enabled) => {
   const on = enabled === true;
   appConfig.plugins = appConfig.plugins || {};
   appConfig.plugins[id] = { ...(appConfig.plugins[id] || {}), enabled: on };
-  saveConfig(true);
+  saveConfig();
   refreshPluginWidgets();
   return { ok: true, enabled: on };
 });
@@ -1281,35 +1286,18 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (typeof patch.autoRunes === 'boolean') appConfig.autoRunes = patch.autoRunes;
   if (typeof patch.autoItems === 'boolean') appConfig.autoItems = patch.autoItems;
   if (typeof patch.autoIngame === 'boolean') appConfig.autoIngame = patch.autoIngame;
-  saveConfig(true);
+  // Конфиг не прочитан — писать нечего: говорим «не сохранилось», а не «Сохранено».
+  const saved = saveConfig();
+  if (!saved) return { ok: false, error: configError || 'config.json не записался' };
   return { ok: true };
 });
-
-// Порядок приходит только по видимым карточкам: выключенного плагина нет в DOM.
-// Возвращаем такие id на их прежние места, а видимые расставляем в новом порядке.
-function mergeRailOrder(order, previous, available) {
-  const known = new Set(available);
-  const incoming = [];
-  for (const id of order) {
-    if (typeof id === 'string' && known.has(id) && !incoming.includes(id)) incoming.push(id);
-  }
-  const visible = new Set(incoming);
-  const result = [];
-  let next = 0;
-  for (const id of mergeRail(previous, available)) {
-    if (visible.has(id) && next < incoming.length) result.push(incoming[next++]);
-    else result.push(id);
-  }
-  while (next < incoming.length) result.push(incoming[next++]);
-  return result;
-}
 
 // порядок карточек рельса: принимаем только известные id, остальное выбрасываем
 ipcMain.handle('rail:save', (_e, order) => {
   if (!Array.isArray(order)) return { ok: false, error: 'rail: ожидался массив' };
   const available = BUILTIN_RAIL.map((w) => w.id).concat(pluginRailAllIds);
   appConfig.rail = mergeRailOrder(order, appConfig.rail || [], available);
-  saveConfig(true);
+  saveConfig();
   return { ok: true, rail: appConfig.rail };
 });
 
@@ -1409,7 +1397,7 @@ ipcMain.handle('overlay:layoutSave', (_e, raw) => {
   }
   appConfig.overlayLayout = { w: base.w, h: base.h, widgets };
   state.overlayLayout = appConfig.overlayLayout;
-  saveConfig(true);
+  saveConfig();
   send('overlayLayout', appConfig.overlayLayout);
   return { ok: true, layout: appConfig.overlayLayout };
 });

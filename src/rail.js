@@ -29,4 +29,23 @@ function mergeRail(order, available) {
   return result;
 }
 
-module.exports = { BUILTIN_RAIL, mergeRail, widgetId };
+// Порядок приходит только по видимым карточкам: выключенного плагина нет в DOM.
+// Возвращаем такие id на их прежние места, а видимые расставляем в новом порядке.
+function mergeRailOrder(order, previous, available) {
+  const known = new Set(available);
+  const incoming = [];
+  for (const id of Array.isArray(order) ? order : []) {
+    if (typeof id === 'string' && known.has(id) && !incoming.includes(id)) incoming.push(id);
+  }
+  const visible = new Set(incoming);
+  const result = [];
+  let next = 0;
+  for (const id of mergeRail(previous, available)) {
+    if (visible.has(id) && next < incoming.length) result.push(incoming[next++]);
+    else result.push(id);
+  }
+  while (next < incoming.length) result.push(incoming[next++]);
+  return result;
+}
+
+module.exports = { BUILTIN_RAIL, mergeRail, mergeRailOrder, widgetId };
