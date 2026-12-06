@@ -1,0 +1,68 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { DEFAULT_LAYOUT, migrateLayout, clampWidget, upsertWidget, removeWidget } = require('../src/overlay-layout');
+
+test('старый конфиг без раскладки не теряет таймеры', () => {
+  const l = migrateLayout({ overlayTimers: true, overlayStats: true });
+  assert.deepStrictEqual(l.widgets.map((w) => w.id), ['clock', 'stats', 'items', 'timers']);
+});
+
+test('выключенные статы не попадают в раскладку', () => {
+  assert.ok(!migrateLayout({ overlayTimers: true, overlayStats: false }).widgets.some((w) => w.id === 'stats'));
+});
+
+test('координаты клампятся в холст', () => {
+  const l = { w: 640, h: 480, widgets: [] };
+  assert.deepStrictEqual(clampWidget({ id: 'x', x: 700, y: -20, w: 100, h: 40 }, l), { id: 'x', x: 540, y: 0, w: 100, h: 40 });
+});
+
+test('выключенный stats уносит и items, а выключенные таймеры — только timers', () => {
+  const noStats = migrateLayout({ overlayTimers: true, overlayStats: false });
+  assert.deepStrictEqual(noStats.widgets.map((w) => w.id), ['clock', 'timers']);
+  const noTimers = migrateLayout({ overlayTimers: false, overlayStats: true });
+  assert.deepStrictEqual(noTimers.widgets.map((w) => w.id), ['clock', 'stats', 'items']);
+});
+
+test('пустой конфиг даёт дефолтную раскладку', () => {
+  assert.deepStrictEqual(migrateLayout({}), {
+    w: DEFAULT_LAYOUT.w,
+    h: DEFAULT_LAYOUT.h,
+    widgets: DEFAULT_LAYOUT.widgets,
+  });
+  assert.deepStrictEqual(migrateLayout(undefined).widgets.map((w) => w.id), ['clock', 'stats', 'items', 'timers']);
+});
+
+test('сохранённая раскладка не пересобирается из флагов', () => {
+  const saved = {
+    w: 800,
+    h: 600,
+    widgets: [{ id: 'clock', x: 10, y: 10, w: 120, h: 48 }, { id: 'nord:notes', x: 20, y: 80, w: 200, h: 60 }],
+  };
+  assert.deepStrictEqual(migrateLayout({ overlayLayout: saved, overlayTimers: false, overlayStats: false }), saved);
+});
+
+test('виджет не меньше 10×10 и не вылезает за холст, если он больше холста', () => {
+  const l = { w: 300, h: 300, widgets: [] };
+  assert.deepStrictEqual(clampWidget({ id: 'x', x: 5, y: 5, w: 4, h: 4 }, l), { id: 'x', x: 5, y: 5, w: 10, h: 10 });
+  assert.deepStrictEqual(clampWidget({ id: 'x', x: 50, y: 50, w: 400, h: 400 }, l), { id: 'x', x: 0, y: 0, w: 400, h: 400 });
+});
+
+test('upsert добавляет и заменяет без дублей, не трогая исходную раскладку', () => {
+  const base = { w: 640, h: 480, widgets: [{ id: 'clock', x: 16, y: 16, w: 120, h: 48 }] };
+  const added = upsertWidget(base, { id: 'timers', x: 700, y: 700, w: 280, h: 180 });
+  assert.deepStrictEqual(added.widgets.map((w) => w.id), ['clock', 'timers']);
+  assert.deepStrictEqual(added.widgets[1], { id: 'timers', x: 360, y: 300, w: 280, h: 180 });
+  const moved = upsertWidget(added, { id: 'clock', x: 40, y: 40, w: 120, h: 48 });
+  assert.deepStrictEqual(moved.widgets.map((w) => w.id), ['clock', 'timers']);
+  assert.strictEqual(moved.widgets[0].x, 40);
+  assert.strictEqual(base.widgets.length, 1);
+  assert.strictEqual(base.widgets[0].x, 16);
+});
+
+test('remove убирает только указанный виджет', () => {
+  const base = migrateLayout({});
+  const next = removeWidget(base, 'stats');
+  assert.deepStrictEqual(next.widgets.map((w) => w.id), ['clock', 'items', 'timers']);
+  assert.deepStrictEqual(base.widgets.map((w) => w.id), ['clock', 'stats', 'items', 'timers']);
+  assert.deepStrictEqual(removeWidget(base, 'nope'), base);
+});
