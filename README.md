@@ -153,6 +153,6 @@ test/               node:test, 188 тестов
 
 ## Лицензия
 
-MIT. Делай что хочешь, только не продавай и не выдавай за своё.
+MIT.
 
 Stellaria — личный проект, не связанный с Riot Games и не одобренный ими. League of Legends и Riot Games — товарные знаки Riot Games, Inc.
