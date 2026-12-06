@@ -224,6 +224,7 @@ function syncPluginRail() {
   }
   renderRail(currentTab);
   if (currentTab === 'home') renderDashboard();
+  renderFloating();
 }
 
 function broadcastPluginState() {
@@ -1140,6 +1141,158 @@ function wireDashboardCards(box, cols) {
 }
 
 
+function floatingItems() {
+  const items = [];
+  for (const p of pluginWidgets) {
+    if (!p || typeof p.id !== 'string') continue;
+    const seen = new Set();
+    for (const w of p.floating || []) {
+      if (!w || typeof w.id !== 'string' || !WIDGET_ID.test(w.id) || seen.has(w.id)) continue;
+      seen.add(w.id);
+      items.push({
+        key: p.id + ':' + w.id,
+        plugin: p,
+        title: w.title || p.name || 'Плагин',
+        icon: typeof w.icon === 'string' ? w.icon : '✦',
+        action: w.action === 'link' ? 'link' : 'panel',
+        entry: typeof w.entry === 'string' ? w.entry : '',
+        url: typeof w.url === 'string' ? w.url : '',
+        w: clampSize(w.w, 200, 900, 340),
+        h: clampSize(w.h, 160, 900, 420),
+      });
+    }
+  }
+  return items;
+}
+
+let floatSig = '';
+let floatOpenKey = '';
+
+function renderFloating() {
+  const dock = $('floatingDock');
+  if (!dock) return;
+  const items = floatingItems();
+  const sig = JSON.stringify(items.map((i) => [i.key, i.title, i.icon, i.action, i.entry, i.url, i.w, i.h]));
+  if (sig === floatSig) return;
+  floatSig = sig;
+  for (const el of [...dock.children]) el.remove();
+  closeFloatPanel();
+  const pos = state.cfg.floatingPositions || {};
+  items.forEach((item, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'float-btn';
+    btn.title = item.title;
+    btn.dataset.key = item.key;
+    if (/[\/\\.]/.test(item.icon)) {
+      const img = document.createElement('img');
+      img.src = pluginFileUrl(item.plugin.id, item.icon);
+      img.alt = '';
+      btn.appendChild(img);
+    } else {
+      btn.textContent = item.icon;
+    }
+    const p = pos[item.key] || { x: window.innerWidth - 62, y: window.innerHeight - 84 - idx * 54 };
+    btn.style.left = Math.max(8, Math.min(window.innerWidth - 56, p.x)) + 'px';
+    btn.style.top = Math.max(8, Math.min(window.innerHeight - 56, p.y)) + 'px';
+    dock.appendChild(btn);
+    wireFloatButton(btn, item);
+  });
+}
+
+function saveFloatPositions() {
+  const pos = {};
+  for (const b of $('floatingDock').children) {
+    pos[b.dataset.key] = { x: Math.round(parseFloat(b.style.left) || 0), y: Math.round(parseFloat(b.style.top) || 0) };
+  }
+  state.cfg.floatingPositions = pos;
+  ipcRenderer.invoke('config:set', { floatingPositions: pos });
+}
+
+function wireFloatButton(btn, item) {
+  let drag = null;
+  let moved = false;
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { x: e.clientX, y: e.clientY, left: parseFloat(btn.style.left) || 0, top: parseFloat(btn.style.top) || 0 };
+    moved = false;
+    btn.setPointerCapture(e.pointerId);
+  });
+  btn.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+    if (!moved) return;
+    btn.style.left = Math.max(8, Math.min(window.innerWidth - 56, drag.left + dx)) + 'px';
+    btn.style.top = Math.max(8, Math.min(window.innerHeight - 56, drag.top + dy)) + 'px';
+  });
+  btn.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const wasMoved = moved;
+    drag = null;
+    if (wasMoved) {
+      saveFloatPositions();
+      btn.dataset.skipClick = '1';
+      setTimeout(() => delete btn.dataset.skipClick, 0);
+    }
+  });
+  btn.addEventListener('click', () => {
+    if (btn.dataset.skipClick) return;
+    if (item.action === 'link') ipcRenderer.invoke('open:external', item.url);
+    else openFloatPanel(item, btn);
+  });
+}
+
+function openFloatPanel(item, btn) {
+  const panel = $('floatPanel');
+  const iframe = panel.querySelector('iframe');
+  if (panel.classList.contains('on') && floatOpenKey === item.key) {
+    closeFloatPanel();
+    return;
+  }
+  floatOpenKey = item.key;
+  panel.style.width = item.w + 'px';
+  panel.style.height = item.h + 'px';
+  panel.querySelector('.float-panel-title').textContent = item.title;
+  iframe.src = pluginFileUrl(item.plugin.id, item.entry);
+  iframe.onload = () => postPluginState(iframe);
+  const r = btn.getBoundingClientRect();
+  let x = r.left - item.w - 12;
+  if (x < 8) x = r.right + 12;
+  x = Math.max(8, Math.min(x, window.innerWidth - item.w - 8));
+  const y = Math.max(8, Math.min(r.top, window.innerHeight - item.h - 8));
+  panel.style.left = x + 'px';
+  panel.style.top = y + 'px';
+  panel.classList.add('on');
+}
+
+function closeFloatPanel() {
+  const panel = $('floatPanel');
+  if (!panel) return;
+  panel.classList.remove('on');
+  const iframe = panel.querySelector('iframe');
+  if (iframe) iframe.src = 'about:blank';
+  floatOpenKey = '';
+}
+
+$('floatPanel').querySelector('.float-panel-close').onclick = closeFloatPanel;
+document.addEventListener('click', (e) => {
+  const panel = $('floatPanel');
+  if (!panel.classList.contains('on')) return;
+  if (e.target.closest('#floatPanel') || e.target.closest('.float-btn')) return;
+  closeFloatPanel();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeFloatPanel();
+});
+window.addEventListener('resize', () => {
+  for (const b of $('floatingDock').children) {
+    b.style.left = Math.max(8, Math.min(window.innerWidth - 56, parseFloat(b.style.left) || 0)) + 'px';
+    b.style.top = Math.max(8, Math.min(window.innerHeight - 56, parseFloat(b.style.top) || 0)) + 'px';
+  }
+});
+
 // ——— мои матчи
 const QUEUE_NAME = {
   400: 'Обычная',
@@ -2044,6 +2197,7 @@ ipcRenderer.invoke('config:get').then(async (cfg) => {
   state.cfg = cfg;
   renderRail(currentTab);
   renderDashboard();
+  renderFloating();
   if (!cfg.theme) return;
   const themes = (await ipcRenderer.invoke('themes:list')) || [];
   themesCache = themes;

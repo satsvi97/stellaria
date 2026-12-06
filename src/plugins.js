@@ -97,6 +97,51 @@ function validateItem(raw, kind, fileSet) {
   return { ok: true, item };
 }
 
+function validateFloatingItem(raw, fileSet) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: 'элемент floating должен быть объектом' };
+  }
+  if (typeof raw.id !== 'string' || !ID.test(raw.id)) {
+    return { ok: false, error: `неверный id элемента floating: ${JSON.stringify(raw.id)}` };
+  }
+  if (typeof raw.title !== 'string' || !raw.title.trim()) {
+    return { ok: false, error: `у элемента floating.${raw.id} нет названия` };
+  }
+  const iconRaw = typeof raw.icon === 'string' ? raw.icon.trim() : '';
+  if (!iconRaw) return { ok: false, error: `у floating.${raw.id} нет иконки` };
+  let icon = '';
+  const iconPath = safeEntry(iconRaw);
+  if (iconPath && fileSet.has(iconPath) && /\.(svg|png|jpe?g|webp)$/i.test(iconPath)) icon = iconPath;
+  else if (!/[\/\\.]/.test(iconRaw) && [...iconRaw].length <= 4) icon = iconRaw;
+  else return { ok: false, error: `иконка floating.${raw.id} не найдена в папке плагина: ${iconRaw}` };
+
+  const base = { id: raw.id, title: raw.title.trim(), icon };
+  if (raw.url !== undefined) {
+    if (typeof raw.url !== 'string' || !/^https?:\/\//i.test(raw.url)) {
+      return { ok: false, error: `floating.${raw.id}.url должен быть http(s)-ссылкой` };
+    }
+    return { ok: true, item: { ...base, action: 'link', url: raw.url } };
+  }
+
+  const entry = safeEntry(raw.entry);
+  if (!entry) return { ok: false, error: `entry floating.${raw.id} ведёт за пределы папки плагина: ${raw.entry}` };
+  if (!fileSet.has(entry)) return { ok: false, error: `файл «${entry}» не найден в папке плагина` };
+  const w = normalizeSize(raw.w, 340, `floating.${raw.id}.w`);
+  if (!w.ok) return w;
+  const h = normalizeSize(raw.h, 420, `floating.${raw.id}.h`);
+  if (!h.ok) return h;
+  return {
+    ok: true,
+    item: {
+      ...base,
+      action: 'panel',
+      entry,
+      w: Math.min(900, Math.max(200, Math.round(w.value))),
+      h: Math.min(900, Math.max(160, Math.round(h.value))),
+    },
+  };
+}
+
 function validateManifest(raw, dirFiles) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'манифест должен быть объектом' };
 
@@ -126,6 +171,7 @@ function validateManifest(raw, dirFiles) {
     rail: [],
     overlay: [],
     dashboard: [],
+    floating: [],
   };
   for (const field of ['author', 'description', 'homepage']) {
     if (typeof raw[field] === 'string' && raw[field].trim()) manifest[field] = raw[field].trim();
@@ -138,6 +184,15 @@ function validateManifest(raw, dirFiles) {
       const result = validateItem(rawItem, kind, fileSet);
       if (!result.ok) return { ok: false, error: result.error };
       manifest[kind].push(result.item);
+    }
+  }
+
+  if (raw.floating !== undefined) {
+    if (!Array.isArray(raw.floating)) return { ok: false, error: 'floating должен быть массивом' };
+    for (const rawItem of raw.floating) {
+      const result = validateFloatingItem(rawItem, fileSet);
+      if (!result.ok) return { ok: false, error: result.error };
+      manifest.floating.push(result.item);
     }
   }
 

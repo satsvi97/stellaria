@@ -1302,3 +1302,23 @@ body.locked { overflow: hidden; }
 @media (max-width: 760px) {
   .dashboard { grid-template-columns: 1fr !important; }
 }
+
+/* ——— плавающие кнопки плагинов (как в SillyTavern) */
+.floating-dock { position: fixed; inset: 0; z-index: 120; pointer-events: none; }
+.float-btn {
+  position: fixed; width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; pointer-events: auto; cursor: grab;
+  background: #171024; border: 1px solid var(--line);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); touch-action: none;
+}
+.float-btn img { width: 28px; height: 28px; object-fit: contain; }
+.float-btn:hover { border-color: var(--pink); box-shadow: 0 0 14px rgba(255, 123, 198, 0.35); }
+.float-panel {
+  position: fixed; z-index: 121; display: none; flex-direction: column;
+  background: #161022; border: 1px solid var(--line); border-radius: 14px;
+  overflow: hidden; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+.float-panel.on { display: flex; }
+.float-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.float-panel-title { font-size: 12px; color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
+.float-panel iframe { width: 100%; flex: 1; border: 0; background: #0b0714; }

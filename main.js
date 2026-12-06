@@ -1356,6 +1356,7 @@ ipcMain.handle('config:get', () => {
     rail: appConfig.rail || [],
     dashboardColumns: [1, 2, 3, 4].includes(appConfig.dashboardColumns) ? appConfig.dashboardColumns : 3,
     dashboardLayout: Array.isArray(appConfig.dashboardLayout) ? appConfig.dashboardLayout : [],
+    floatingPositions: appConfig.floatingPositions && typeof appConfig.floatingPositions === 'object' ? appConfig.floatingPositions : {},
   };
 });
 
@@ -1404,6 +1405,15 @@ ipcMain.handle('config:set', (_e, patch) => {
         if (Number.isFinite(x.h) && x.h >= 120 && x.h <= 2000) out.h = Math.round(x.h);
         return out;
       });
+  }
+  if (patch.floatingPositions && typeof patch.floatingPositions === 'object') {
+    const clean = {};
+    for (const [key, pos] of Object.entries(patch.floatingPositions)) {
+      if (typeof key !== 'string' || key.length > 120 || !pos || typeof pos !== 'object') continue;
+      if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) continue;
+      clean[key] = { x: Math.round(pos.x), y: Math.round(pos.y) };
+    }
+    appConfig.floatingPositions = clean;
   }
   // Конфиг не прочитан — писать нечего: говорим «не сохранилось», а не «Сохранено».
   const saved = saveConfig();
@@ -1479,11 +1489,21 @@ ipcMain.handle('tft:get', async () => {
   }
 });
 
-ipcMain.handle('open:profile', () => {
-  const s = state.summoner;
+ipcMain.handle('open:profile', () => {  const s = state.summoner;
   if (!s) return false;
   shell.openExternal(`https://www.op.gg/summoners/ru/${encodeURIComponent(s.gameName + '-' + s.tagLine)}`);
   return true;
+});
+
+ipcMain.handle('open:external', (_e, raw) => {
+  try {
+    const url = new URL(String(raw));
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return { ok: false };
+    shell.openExternal(url.toString());
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
 });
 
 ipcMain.handle('window:ingame', () => {

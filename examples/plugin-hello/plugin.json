@@ -22,6 +22,16 @@
       "h": 160
     }
   ],
+  "floating": [
+    {
+      "id": "hello",
+      "title": "Hello Stellaria",
+      "icon": "floating/wand.svg",
+      "entry": "rail/hello.html",
+      "w": 320,
+      "h": 220
+    }
+  ],
   "overlay": [
     {
       "id": "clock",

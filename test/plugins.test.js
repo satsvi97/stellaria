@@ -372,3 +372,21 @@ test('dashboard: принимает w 1–4 и зажимает границы',
   const clamped = validateManifest(manifest({ dashboard: [{ id: 'dash', title: 'Дашборд', entry: 'rail/notes.html', w: 9, h: 200 }] }), files);
   assert.strictEqual(clamped.manifest.dashboard[0].w, 4);
 });
+
+test('floating: панель с иконкой и ссылка проходят проверку', () => {
+  const filesWithIcon = files.concat(['floating/wand.svg']);
+  const panel = validateManifest(manifest({ floating: [{ id: 'notes', title: 'Заметки', icon: 'floating/wand.svg', entry: 'rail/notes.html', w: 320, h: 240 }] }), filesWithIcon);
+  assert.strictEqual(panel.ok, true);
+  assert.strictEqual(panel.manifest.floating[0].action, 'panel');
+  const link = validateManifest(manifest({ floating: [{ id: 'site', title: 'Сайт', icon: '✦', url: 'https://example.com' }] }), filesWithIcon);
+  assert.strictEqual(link.ok, true);
+  assert.strictEqual(link.manifest.floating[0].action, 'link');
+});
+
+test('floating: битая иконка или не-http ссылка отклоняются', () => {
+  const filesWithIcon = files.concat(['floating/wand.svg']);
+  const badIcon = validateManifest(manifest({ floating: [{ id: 'x', title: 'X', icon: 'floating/nope.svg', entry: 'rail/notes.html' }] }), filesWithIcon);
+  assert.strictEqual(badIcon.ok, false);
+  const badUrl = validateManifest(manifest({ floating: [{ id: 'x', title: 'X', icon: '✦', url: 'javascript:alert(1)' }] }), filesWithIcon);
+  assert.strictEqual(badUrl.ok, false);
+});
