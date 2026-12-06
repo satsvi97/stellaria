@@ -1188,6 +1188,7 @@ function renderFloating() {
       const img = document.createElement('img');
       img.src = pluginFileUrl(item.plugin.id, item.icon);
       img.alt = '';
+      img.draggable = false;
       btn.appendChild(img);
     } else {
       btn.textContent = item.icon;
@@ -1210,32 +1211,31 @@ function saveFloatPositions() {
 }
 
 function wireFloatButton(btn, item) {
-  let drag = null;
   let moved = false;
   btn.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    drag = { x: e.clientX, y: e.clientY, left: parseFloat(btn.style.left) || 0, top: parseFloat(btn.style.top) || 0 };
+    e.preventDefault();
+    const start = { x: e.clientX, y: e.clientY, left: parseFloat(btn.style.left) || 0, top: parseFloat(btn.style.top) || 0 };
     moved = false;
-    btn.setPointerCapture(e.pointerId);
-  });
-  btn.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x;
-    const dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
-    if (!moved) return;
-    btn.style.left = Math.max(8, Math.min(window.innerWidth - 56, drag.left + dx)) + 'px';
-    btn.style.top = Math.max(8, Math.min(window.innerHeight - 56, drag.top + dy)) + 'px';
-  });
-  btn.addEventListener('pointerup', () => {
-    if (!drag) return;
-    const wasMoved = moved;
-    drag = null;
-    if (wasMoved) {
-      saveFloatPositions();
-      btn.dataset.skipClick = '1';
-      setTimeout(() => delete btn.dataset.skipClick, 0);
-    }
+    const move = (ev) => {
+      const dx = ev.clientX - start.x;
+      const dy = ev.clientY - start.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      if (!moved) return;
+      btn.style.left = Math.max(8, Math.min(window.innerWidth - 56, start.left + dx)) + 'px';
+      btn.style.top = Math.max(8, Math.min(window.innerHeight - 56, start.top + dy)) + 'px';
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      if (moved) {
+        saveFloatPositions();
+        btn.dataset.skipClick = '1';
+        setTimeout(() => delete btn.dataset.skipClick, 0);
+      }
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
   });
   btn.addEventListener('click', () => {
     if (btn.dataset.skipClick) return;
