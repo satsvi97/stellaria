@@ -230,6 +230,26 @@ test('installPlugin ставит плагин из zip и убирает вре�
   cleanup(root);
 });
 
+test('посторонний файл в %TEMP% рядом с рабочей папкой не срывает установку', async () => {
+  const root = tempRoot();
+  // root играет роль %TEMP%: чужой файл лежит рядом с tmpDir, как его создал бы другой процесс.
+  const foreign = path.join(root, 'foreign-' + Date.now() + '.tmp');
+  fs.writeFileSync(foreign, 'чужое', 'utf8');
+  const tmpDir = path.join(root, 'stellaria-plugin-hello-worker');
+  const result = await installPlugin({
+    url: 'https://github.com/nord/hello/tree/main',
+    rootDir: path.join(root, 'plugins'),
+    tmpDir,
+    fetchFn: fakeFetch(happyZip()),
+  });
+
+  assert.strictEqual(result.ok, true);
+  assert.strictEqual(fs.existsSync(foreign), true);
+  assert.strictEqual(fs.existsSync(path.join(root, 'plugins', 'hello', 'plugin.json')), true);
+  assert.strictEqual(fs.existsSync(tmpDir), false);
+  cleanup(root);
+});
+
 test('installPlugin ставит плагин из подпапки репозитория', async () => {
   const root = tempRoot();
   const zipBytes = makeZip([

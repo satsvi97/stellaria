@@ -274,18 +274,19 @@ async function installPlugin({ url, rootDir, tmpDir, fetchFn = fetch, expectedId
 
     fs.rmSync(tmpDir, { recursive: true, force: true });
     fs.mkdirSync(tmpDir, { recursive: true });
-    const zipPath = path.join(tmpDir, 'plugin.zip');
+    // Всё распакованное живёт на уровень глубже: граница — наш tmpDir, а не общий %TEMP%.
+    const work = path.join(tmpDir, 'work');
+    const zipPath = path.join(work, 'plugin.zip');
     await downloadZip(zipUrl(ref, branch), zipPath, fetchFn);
 
     // Отказ до распаковки: файл с «..» или диском не должен даже появиться на диске.
     checkZipEntries(listZipEntries(zipPath));
 
-    const unpacked = path.join(tmpDir, 'unpacked');
-    const parent = path.dirname(tmpDir);
-    const before = new Set(fs.readdirSync(parent));
+    const unpacked = path.join(work, 'unpacked');
+    const before = new Set(fs.readdirSync(tmpDir));
     extractZip(zipPath, unpacked);
-    // Вторая линия: всё, что появилось рядом с рабочей папкой, — побег из архива.
-    const escaped = fs.readdirSync(parent).filter((name) => name !== path.basename(tmpDir) && !before.has(name));
+    // Вторая линия: в нашей папке не должно появиться ничего, кроме work.
+    const escaped = fs.readdirSync(tmpDir).filter((name) => name !== 'work' && !before.has(name));
     if (escaped.length) throw new Error('архив распаковался за пределы временной папки: ' + escaped.join(', '));
 
     const files = checkUnpacked(unpacked);

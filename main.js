@@ -1090,7 +1090,7 @@ ipcMain.handle('plugins:update', async (_e, id) => {
   const result = await installPlugin({
     url,
     rootDir: pluginsDir,
-    tmpDir: path.join(app.getPath('temp'), `stellaria-plugin-${id}-${Date.now().toString(36)}`),
+    tmpDir: path.join(app.getPath('temp'), `stellaria-plugin-${id}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`),
     fetchFn: fetch,
     // Подмена id на стороне репозитория не должна оставить старую папку с новым содержимым.
     expectedId: id,
