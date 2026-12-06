@@ -349,7 +349,7 @@ async function autoImportForChampSelect() {
     if (blocks.length) {
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
-          await applyItemSet(lcu, state.summoner.summonerId, cs.myChampionId, 'stellaria: ' + champ.name, blocks);
+          await applyItemSet(lcu, state.summoner.summonerId, cs.myChampionId, 'STELLARIA · ' + champ.name, blocks);
           break;
         } catch (err) {
           console.error('[auto-items] попытка ' + attempt + ':', err.message);

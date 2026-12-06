@@ -51,8 +51,10 @@
 
           <section class="card pick">
             <h2 data-i18n="title_who">Кем играешь</h2>
-            <input id="champSearch" list="champions" data-i18n-ph="placeholder_champ" placeholder="Начни вводить имя" />
-            <datalist id="champions"></datalist>
+            <div class="champ-search-wrap">
+              <input id="champSearch" autocomplete="off" data-i18n-ph="placeholder_champ" placeholder="Начни вводить имя" />
+              <div id="champSuggest" class="champ-suggest hidden"></div>
+            </div>
             <div class="row roles" id="roles"></div>
             <div class="chip" id="chipInfo">Патч — · позиция не выбрана</div>
             <div class="muted small" id="source"></div>

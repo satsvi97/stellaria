@@ -13,7 +13,7 @@ function buildItemSet(championId, name, blocks) {
     map: 'any',
     mode: 'any',
     uid: newUid(),
-    sortrank: 1000,
+    sortrank: 10079,
     startedFrom: 'blank',
     preferredItemSlots: [],
     associatedChampions: [championId],
@@ -59,6 +59,12 @@ async function applyItemSet(lcu, summonerId, championId, name, blocks) {
     next[index] = set;
     await lcu.put(path, { itemSets: next });
     return { setId: name, replaced: true };
+  }
+  // старые наборы с прежним именем («stellaria: ...») убираем, иначе в магазине две копии
+  const legacy = (s) => /^stellaria:/i.test(s.title || '');
+  if (sets.some(legacy)) {
+    await lcu.put(path, { itemSets: [...sets.filter((s) => !legacy(s)), set] });
+    return { setId: name, replaced: false };
   }
   await lcu.post(path, set);
   return { setId: name, replaced: false };

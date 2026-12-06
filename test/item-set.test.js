@@ -36,6 +36,19 @@ test('applyItemSet replaces set with the same title instead of duplicating', asy
   assert.strictEqual(calls[0][2].itemSets.filter((s) => s.title === 'stellaria: Тристана').length, 1);
 });
 
+test('applyItemSet drops legacy lowercase sets when renaming', async () => {
+  const calls = [];
+  const fakeLcu = {
+    get: async () => ({ itemSets: [{ title: 'stellaria: Тристана', blocks: [] }, { title: 'Porofessor', blocks: [] }] }),
+    put: async (path, body) => { calls.push(['PUT', path, body]); return {}; },
+    post: async (path, body) => { calls.push(['POST', path, body]); return {}; },
+  };
+  const r = await applyItemSet(fakeLcu, 1, 18, 'STELLARIA · Тристана', []);
+  assert.strictEqual(r.replaced, false);
+  const titles = calls[0][2].itemSets.map((s) => s.title);
+  assert.deepStrictEqual(titles, ['Porofessor', 'STELLARIA · Тристана']);
+});
+
 test('applyItemSet posts when set does not exist yet', async () => {
   const calls = [];
   const fakeLcu = {

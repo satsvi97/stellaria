@@ -69,14 +69,6 @@ function expandItemComponents(ids) {
 }
 
 function renderCatalog() {
-  const dl = $('champions');
-  dl.innerHTML = '';
-  for (const c of state.catalog.champions) {
-    const opt = document.createElement('option');
-    opt.value = c.name;
-    dl.appendChild(opt);
-  }
-
   const roles = $('roles');
   roles.innerHTML = '';
   const ICON_FILE = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'utility' };
@@ -431,6 +423,44 @@ async function loadBuild() {
 
 $('champSearch').addEventListener('change', loadBuild);
 
+// поиск чемпиона: свой список вместо нативного datalist — тот светится белым на тёмном фоне
+function renderChampSuggest() {
+  const box = $('champSuggest');
+  const q = $('champSearch').value.trim().toLowerCase();
+  if (!q) return box.classList.add('hidden');
+  const list = state.catalog.champions
+    .filter((c) => c.name.toLowerCase().includes(q) || String(c.alias).toLowerCase().includes(q))
+    .slice(0, 8);
+  if (!list.length) return box.classList.add('hidden');
+  box.innerHTML = list.map((c) =>
+    `<button class="champ-suggest-item" data-name="${c.name}"><img src="${champIcon(c.alias)}" alt=""><span>${c.name}</span></button>`).join('');
+  box.classList.remove('hidden');
+}
+
+function pickSuggestion(name) {
+  $('champSearch').value = name;
+  $('champSuggest').classList.add('hidden');
+  loadBuild();
+}
+
+$('champSearch').addEventListener('input', renderChampSuggest);
+$('champSearch').addEventListener('focus', () => { if ($('champSearch').value.trim()) renderChampSuggest(); });
+$('champSearch').addEventListener('blur', () => setTimeout(() => $('champSuggest').classList.add('hidden'), 120));
+$('champSearch').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const first = $('champSuggest').querySelector('.champ-suggest-item');
+  if (first) {
+    e.preventDefault();
+    pickSuggestion(first.dataset.name);
+  }
+});
+$('champSuggest').addEventListener('mousedown', (e) => {
+  const btn = e.target.closest('.champ-suggest-item');
+  if (!btn) return;
+  e.preventDefault();
+  pickSuggestion(btn.dataset.name);
+});
+
 $('btnRunes').onclick = async () => {
   if (!currentBuild) return;
   const res = await ipcRenderer.invoke('apply:runes', {
@@ -461,10 +491,12 @@ $('btnItems').onclick = async () => {
   ].filter((b) => b.items.length);
   const res = await ipcRenderer.invoke('apply:items', {
     championId: champ ? champ.id : 0,
-    name: 'stellaria: ' + (champ ? champ.name : currentBuild.championKey),
+    name: 'STELLARIA · ' + (champ ? champ.name : currentBuild.championKey),
     blocks,
   });
-  $('notice').textContent = res.ok ? 'Сборка добавлена в магазин.' : 'Ошибка: ' + res.error;
+  $('notice').textContent = res.ok
+    ? 'Сборка записана в клиент. В магазине она появится со следующей игры: наборы он читает на старте матча.'
+    : 'Ошибка: ' + res.error;
 };
 
 // Лобби говорит за игрока: позиция и выбранный чемпион подтягиваются из клиента сами.
