@@ -1052,24 +1052,28 @@ ipcMain.handle('plugins:install', async (_e, payload) => {
   const url = payload && payload.url;
   const ref = parseGithubUrl(url);
   const slug = (ref ? ref.repo : 'plugin').replace(/[^a-z0-9-]/gi, '').toLowerCase().slice(0, 32) || 'plugin';
+  // Случайный хвост: параллельная установка не должна снести чужую рабочую папку.
+  const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const result = await installPlugin({
     url,
     rootDir: pluginsDir,
-    tmpDir: path.join(app.getPath('temp'), 'stellaria-plugin-' + slug),
+    tmpDir: path.join(app.getPath('temp'), `stellaria-plugin-${slug}-${suffix}`),
     fetchFn: fetch,
   });
   if (!result.ok) return result;
   appConfig.plugins = appConfig.plugins || {};
+  const prev = appConfig.plugins[result.id];
   appConfig.plugins[result.id] = {
     source: result.source,
     version: result.version,
     branch: result.branch,
     subdir: result.subdir,
     url: result.url,
-    enabled: true,
+    // Переустановка не включает выключенный плагин.
+    enabled: prev ? prev.enabled !== false : true,
   };
   saveConfig();
-  return { ok: true, id: result.id, version: result.version, updated: result.updated };
+  return { ok: true, id: result.id, version: result.version, replaced: result.replaced };
 });
 
 ipcMain.handle('plugins:update', async (_e, id) => {
@@ -1086,8 +1090,10 @@ ipcMain.handle('plugins:update', async (_e, id) => {
   const result = await installPlugin({
     url,
     rootDir: pluginsDir,
-    tmpDir: path.join(app.getPath('temp'), 'stellaria-plugin-' + id),
+    tmpDir: path.join(app.getPath('temp'), `stellaria-plugin-${id}-${Date.now().toString(36)}`),
     fetchFn: fetch,
+    // Подмена id на стороне репозитория не должна оставить старую папку с новым содержимым.
+    expectedId: id,
   });
   if (!result.ok) return result;
   appConfig.plugins = appConfig.plugins || {};
@@ -1100,7 +1106,7 @@ ipcMain.handle('plugins:update', async (_e, id) => {
     enabled: cfg.enabled !== false,
   };
   saveConfig();
-  return { ok: true, id: result.id, version: result.version, unchanged: cfg.version === result.version && result.updated };
+  return { ok: true, id: result.id, version: result.version, unchanged: cfg.version === result.version, replaced: result.replaced };
 });
 
 ipcMain.handle('plugins:remove', (_e, id) => {
