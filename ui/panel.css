@@ -1341,3 +1341,52 @@ body.locked { overflow: hidden; }
 .float-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .float-panel-title { font-size: 12px; color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
 .float-panel iframe { width: 100%; flex: 1; border: 0; background: #0b0714; }
+
+/* ——— визуальный редактор оверлея в настройках */
+.overlay-editor { margin: 16px 0 6px; }
+.overlay-editor-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.overlay-stage {
+  position: relative; width: 100%; max-width: 640px;
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #0b0714;
+}
+.overlay-scene {
+  position: absolute; inset: 0;
+  background-color: #101826;
+  background-image: url('../img/ingame.jpg'), url('../img/bg.jpg');
+  background-position: center;
+  background-size: cover;
+}
+.overlay-scene::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(rgba(6, 8, 14, 0.3), rgba(6, 8, 14, 0.55));
+}
+.scene-score {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 1;
+  padding: 4px 14px; background: rgba(6, 8, 14, 0.75); border: 1px solid rgba(232, 195, 150, 0.25);
+  border-radius: 8px; color: #e8c396; font-size: 12px; letter-spacing: 0.1em;
+}
+.scene-timer { position: absolute; top: 16px; left: calc(50% + 70px); z-index: 1; color: #cfd6e6; font-size: 11px; }
+.scene-minimap {
+  position: absolute; right: 3%; bottom: 5%; z-index: 1; width: 16%; aspect-ratio: 1;
+  background: rgba(6, 8, 14, 0.7); border: 1px solid rgba(232, 195, 150, 0.3); border-radius: 6px;
+}
+.scene-bar {
+  position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); z-index: 1;
+  width: 28%; height: 5%; background: rgba(6, 8, 14, 0.65);
+  border: 1px solid rgba(232, 195, 150, 0.25); border-radius: 6px;
+}
+.overlay-stage-widgets { position: absolute; inset: 0; z-index: 2; }
+.overlay-widget {
+  position: absolute; border: 1px dashed rgba(92, 225, 230, 0.7);
+  background: rgba(92, 225, 230, 0.08); border-radius: 6px; cursor: grab; touch-action: none;
+}
+.overlay-widget-label {
+  position: absolute; left: 0; top: 0; padding: 1px 5px; pointer-events: none;
+  font-size: 9px; color: var(--teal); background: rgba(6, 4, 10, 0.75);
+  border-radius: 0 0 6px 0; white-space: nowrap;
+}
+.overlay-widget-resize {
+  position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 45%, var(--teal) 45%, var(--teal) 55%, transparent 55%);
+}
+.overlay-editor-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }

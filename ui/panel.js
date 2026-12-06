@@ -2180,6 +2180,107 @@ for (const input of themeColorInputs()) {
   };
 }
 
+const OVERLAY_DEFAULTS = {
+  w: 640,
+  h: 480,
+  widgets: [
+    { id: 'clock', x: 16, y: 16, w: 120, h: 48 },
+    { id: 'stats', x: 16, y: 72, w: 260, h: 40 },
+    { id: 'items', x: 16, y: 120, w: 320, h: 40 },
+    { id: 'timers', x: 16, y: 168, w: 280, h: 180 },
+  ],
+};
+
+let overlayEditLayout = null;
+
+function overlayWidgetTitle(id) {
+  const names = { clock: 'Часы', stats: 'Статы', items: 'Предметы', timers: 'Таймеры' };
+  if (names[id]) return names[id];
+  return String(id).startsWith('plugin:') ? String(id).slice(7) : String(id);
+}
+
+function renderOverlayEditor() {
+  const stage = $('overlayStage');
+  if (!stage) return;
+  const src = state.overlayLayout && Array.isArray(state.overlayLayout.widgets) ? state.overlayLayout : OVERLAY_DEFAULTS;
+  overlayEditLayout = JSON.parse(JSON.stringify(src));
+  stage.style.aspectRatio = overlayEditLayout.w + ' / ' + overlayEditLayout.h;
+  $('overlayEditorHint').textContent = '';
+  drawOverlayWidgets();
+}
+
+function drawOverlayWidgets() {
+  const stage = $('overlayStage');
+  const box = $('overlayStageWidgets');
+  if (!stage || !box || !overlayEditLayout) return;
+  const layout = overlayEditLayout;
+  const scale = Math.max(0.1, stage.clientWidth / layout.w);
+  box.innerHTML = '';
+  for (const w of layout.widgets) {
+    const el = document.createElement('div');
+    el.className = 'overlay-widget';
+    el.style.left = w.x * scale + 'px';
+    el.style.top = w.y * scale + 'px';
+    el.style.width = w.w * scale + 'px';
+    el.style.height = w.h * scale + 'px';
+    const label = document.createElement('span');
+    label.className = 'overlay-widget-label';
+    label.textContent = overlayWidgetTitle(w.id);
+    el.appendChild(label);
+    const grip = document.createElement('span');
+    grip.className = 'overlay-widget-resize';
+    el.appendChild(grip);
+    box.appendChild(el);
+    wireOverlayWidget(el, w, grip, scale);
+  }
+}
+
+function wireOverlayWidget(el, w, grip, scale) {
+  const layout = overlayEditLayout;
+  const clamp = () => {
+    w.w = Math.max(20, Math.round(w.w));
+    w.h = Math.max(16, Math.round(w.h));
+    w.x = Math.round(Math.max(0, Math.min(w.x, layout.w - w.w)));
+    w.y = Math.round(Math.max(0, Math.min(w.y, layout.h - w.h)));
+    el.style.left = w.x * scale + 'px';
+    el.style.top = w.y * scale + 'px';
+    el.style.width = w.w * scale + 'px';
+    el.style.height = w.h * scale + 'px';
+  };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.overlay-widget-resize')) return;
+    e.preventDefault();
+    const start = { x: e.clientX, y: e.clientY, wx: w.x, wy: w.y };
+    const move = (ev) => {
+      w.x = Math.round(start.wx + (ev.clientX - start.x) / scale);
+      w.y = Math.round(start.wy + (ev.clientY - start.y) / scale);
+      clamp();
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const start = { x: e.clientX, y: e.clientY, ww: w.w, wh: w.h };
+    const move = (ev) => {
+      w.w = Math.round(start.ww + (ev.clientX - start.x) / scale);
+      w.h = Math.round(start.wh + (ev.clientY - start.y) / scale);
+      clamp();
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+}
+
 async function openSettings() {
   const cfg = await ipcRenderer.invoke('config:get');
   $('setAnim').value = cfg.animations ? 'on' : 'off';
@@ -2210,6 +2311,7 @@ async function openSettings() {
   $('setOverlayEditHint').textContent = '';
   showSettingsTab(settingsTab);
   $('settingsModal').classList.remove('hidden');
+  requestAnimationFrame(() => renderOverlayEditor());
 }
 
 function applyAnimations(on) {
@@ -2267,8 +2369,27 @@ $('settingsModal').onclick = (e) => {
   if (e.target === $('settingsModal')) closeSettings();
 };
 
-$('settingsSave').onclick = async () => {
-  const patch = {
+$('overlaySaveLayout').onclick = async () => {
+  if (!overlayEditLayout) return;
+  const widgets = overlayEditLayout.widgets.map((w) => ({
+    id: w.id,
+    x: Math.round(w.x),
+    y: Math.round(w.y),
+    w: Math.round(w.w),
+    h: Math.round(w.h),
+  }));
+  const res = await ipcRenderer.invoke('overlay:layoutSave', { w: overlayEditLayout.w, h: overlayEditLayout.h, widgets });
+  $('overlayEditorHint').textContent = res && res.ok ? 'Сохранено' : 'Не удалось сохранить';
+  if (res && res.ok) state.overlayLayout = res.layout;
+};
+
+$('overlayResetLayout').onclick = () => {
+  overlayEditLayout = JSON.parse(JSON.stringify(OVERLAY_DEFAULTS));
+  drawOverlayWidgets();
+  $('overlayEditorHint').textContent = 'Сброшено — не забудь сохранить';
+};
+
+$('settingsSave').onclick = async () => {  const patch = {
     animations: $('setAnim').value === 'on',
     autoRunes: $('setAutoRunes').checked,
     autoItems: $('setAutoItems').checked,
