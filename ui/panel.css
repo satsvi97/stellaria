@@ -907,7 +907,13 @@ body.locked { overflow: hidden; }
 .wiki-item img { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); }
 .wiki-dot { color: var(--pink); width: 34px; text-align: center; }
 
-.wiki-detail { padding: 0 0 48px; max-width: none; }
+.wiki-detail {
+  padding: 0 0 48px; max-width: none;
+  background-image: linear-gradient(rgba(11, 7, 18, 0.9), rgba(11, 7, 18, 0.9)), url('../img/bg.jpg');
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
 .wiki-empty { color: var(--muted); font-size: 13px; padding: 22px 26px; }
 
 .wiki-hero {
