@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { margin: 0; font: 13px/1.4 system-ui, sans-serif; color: #ece6f7; background: transparent; }
+      .box { padding: 10px 12px; border-radius: 10px; border: 1px solid #3a2450; background: #171024; }
+      .label { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: #9d8fb8; }
+      .time { margin: 2px 0; font-size: 26px; color: #e8c396; font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <div class="box">
+      <div class="label">Игровое время</div>
+      <div class="time" id="time">—</div>
+      <div class="label" id="note">матч ещё не начался</div>
+    </div>
+    <script>
+      // Приложение присылает состояние через postMessage: { type: 'state', state }. Ничего не запрашиваем сами.
+      function mmss(seconds) {
+        const s = Math.max(0, Math.round(seconds));
+        return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      }
+
+      window.addEventListener('message', (event) => {
+        const msg = event.data;
+        if (!msg || msg.type !== 'state' || !msg.state) return;
+        const game = msg.state.ingame;
+        document.getElementById('time').textContent = game ? mmss(game.gameTime) : '—';
+        document.getElementById('note').textContent = game
+          ? (game.gameMode || 'в игре')
+          : 'матч ещё не начался';
+      });
+    </script>
+  </body>
+</html>

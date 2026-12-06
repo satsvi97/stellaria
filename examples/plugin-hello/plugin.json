@@ -1,0 +1,25 @@
+{
+  "id": "hello",
+  "name": "Hello Stellaria",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "stellaria",
+  "description": "Минимальный пример плагина: игровое время в рельсе и в оверлее.",
+  "rail": [
+    {
+      "id": "clock",
+      "title": "Игровое время",
+      "entry": "rail/hello.html",
+      "h": 120
+    }
+  ],
+  "overlay": [
+    {
+      "id": "clock",
+      "title": "Игровое время",
+      "entry": "overlay/hello.html",
+      "w": 200,
+      "h": 64
+    }
+  ]
+}

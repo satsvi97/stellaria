@@ -1796,7 +1796,8 @@ function setPluginsBusy(busy) {
   pluginsBusy = busy;
   $('pluginsInstall').disabled = busy || !$('pluginsTrust').checked;
   $('pluginsOpenFolder').disabled = busy;
-  for (const btn of $('pluginsList').querySelectorAll('button')) btn.disabled = busy;
+  // canUpdate — свойство плагина, а не занятости: «Обновить» не включается после снятия busy
+  for (const btn of $('pluginsList').querySelectorAll('button')) btn.disabled = busy || btn.dataset.canUpdate === '0';
 }
 
 function pluginMetaText(p) {
@@ -1851,6 +1852,7 @@ function renderPlugins(list) {
     upd.type = 'button';
     upd.textContent = t('plugins_update');
     upd.disabled = pluginsBusy || !p.canUpdate;
+    upd.dataset.canUpdate = p.canUpdate ? '1' : '0';
     if (!p.canUpdate) upd.title = t('plugins_update_hint');
     upd.onclick = () => updatePlugin(p.id);
     actions.appendChild(upd);
@@ -1866,7 +1868,7 @@ function renderPlugins(list) {
     row.appendChild(actions);
     box.appendChild(row);
   }
-  // Пустой список бывает и при нечитаемой папке — поэтому предупреждение, а не «плагинов нет»
+  // Пустой список — это и «ничего не стоит», и «папка не читается»: текст нейтральный, про установку
   const empty = $('pluginsEmpty');
   empty.textContent = pluginsCache.length ? '' : t('plugins_empty');
   empty.classList.toggle('hidden', pluginsCache.length > 0);
@@ -1882,6 +1884,9 @@ async function refreshPlugins() {
 
 async function openPlugins() {
   pluginsHint('');
+  // доверие даётся на одну установку — каждое открытие начинается с пустого чекбокса
+  $('pluginsTrust').checked = false;
+  $('pluginsInstall').disabled = true;
   $('pluginsModal').classList.remove('hidden');
   await refreshPlugins();
 }
@@ -1901,7 +1906,7 @@ async function installPluginFromForm() {
   $('pluginsTrust').checked = false;
   $('pluginsInstall').disabled = true;
   await refreshPlugins();
-  pluginsHint(t('plugins_installed_ok') + (res.version ? ' v' + res.version : ''));
+  pluginsHint(t('plugins_installed_ok') + (res.version ? ' v' + res.version : '') + (res.replaced ? ' ' + t('plugins_replaced') : ''));
 }
 
 async function updatePlugin(id) {
@@ -1913,7 +1918,11 @@ async function updatePlugin(id) {
   setPluginsBusy(false);
   if (!res || !res.ok) return pluginsHint(t('plugins_failed') + ((res && res.error) || '—'), true);
   await refreshPlugins();
-  pluginsHint(res.unchanged ? t('plugins_unchanged') : t('plugins_updated') + (res.version ? ' v' + res.version : ''));
+  pluginsHint(
+    res.unchanged
+      ? t('plugins_unchanged')
+      : t('plugins_updated') + (res.version ? ' v' + res.version : '') + (res.replaced ? ' ' + t('plugins_replaced') : ''),
+  );
 }
 
 async function removePlugin(id) {
