@@ -1098,6 +1098,41 @@ ipcMain.handle('wiki:champion', async (_e, alias) => {
   }
 });
 
+// Роль по умолчанию — самая частая позиция чемпиона (Meraki), а не всегда «мид».
+const ROLE_KEYS = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'middle', BOTTOM: 'bottom', SUPPORT: 'support', UTILITY: 'support' };
+
+ipcMain.handle('wiki:default-role', async (_e, alias) => {
+  if (!alias) return { ok: false, role: 'middle' };
+  const dir = path.join(cacheDir, 'roles');
+  const file = path.join(dir, alias + '.json');
+  try {
+    const st = fs.statSync(file);
+    if (Date.now() - st.mtimeMs < 7 * 24 * 60 * 60 * 1000) {
+      return { ok: true, role: JSON.parse(fs.readFileSync(file, 'utf8')).role || 'middle' };
+    }
+  } catch {}
+  try {
+    const url = 'https://cdn.merakianalytics.com/riot/lol/resources/latest/en-US/champions/' + encodeURIComponent(alias) + '.json';
+    const body = await new Promise((resolve, reject) => {
+      require('node:https').get(url, { timeout: 10000 }, (res) => {
+        let d = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => (d += c));
+        res.on('end', () => {
+          if (res.statusCode >= 400) return reject(new Error('meraki ' + res.statusCode));
+          resolve(d);
+        });
+      }).on('error', reject);
+    });
+    const role = ROLE_KEYS[(JSON.parse(body).positions || [])[0]] || 'middle';
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ role }), 'utf8');
+    return { ok: true, role };
+  } catch {
+    return { ok: false, role: 'middle' };
+  }
+});
+
 const GUIDES_URL = 'https://raw.githubusercontent.com/satsvi97/stellaria-guides/main/guides.json';
 const GUIDES_TTL_MS = 6 * 60 * 60 * 1000;
 

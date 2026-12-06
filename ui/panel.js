@@ -683,7 +683,15 @@ async function renderBuild(build) {
 async function loadBuild() {
   const champ = state.catalog.champions.find((c) => c.name === $('champSearch').value.trim());
   if (!champ) return;
+  const prevAlias = state.pick.alias;
   state.pick.alias = champ.alias;
+  if (prevAlias !== champ.alias) {
+    const roleRes = await ipcRenderer.invoke('wiki:default-role', champ.alias).catch(() => null);
+    if (roleRes && roleRes.ok && roleRes.role) {
+      state.pick.role = roleRes.role;
+      renderCatalog();
+    }
+  }
   savePick();
   $('notice').textContent = 'Загружаю билд…';
   setBuildVisible(true);

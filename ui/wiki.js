@@ -231,7 +231,7 @@ function wikiBuildSection(build, role, error, champInfo) {
   const st = b.stats || {};
   const pctClass = (v) => (Number(v) < 40 ? 'low' : Number(v) > 70 ? 'high' : '');
   const metaParts = [
-    st.tier && st.tier !== '?' ? `<span>тир ${st.tier}</span>` : '',
+    st.tier ? `<span>тир ${st.tier === '?' ? '—' : st.tier}</span>` : '',
     st.winrate !== null && st.winrate !== undefined ? `<span class="pct ${pctClass(st.winrate)}">винрейт ${st.winrate} %</span>` : '',
     st.pickrate !== null && st.pickrate !== undefined ? `<span class="pct ${pctClass(st.pickrate)}">пикрейт ${st.pickrate} %</span>` : '',
   ].filter(Boolean);
@@ -411,13 +411,16 @@ async function wikiChampion(alias, role) {
   const box = $('wikiDetail');
   box.innerHTML = '<div class="wiki-empty">Загружаю…</div>';
 
-  // роль: из пика, если открыт этот же чемпион, иначе мид
+  // роль: из пика, если открыт этот же чемпион, иначе — самая частая позиция
   if (!role) {
     const pick = (lastState && lastState.champSelect) || {};
     const picked = pick.myChampionId ? champById(pick.myChampionId) : null;
     if (picked && picked.alias === alias && pick.myRole) role = pick.myRole;
     else if (state.pick.alias === alias && state.pick.role) role = state.pick.role;
-    else role = 'middle';
+    else {
+      const res = await ipcRenderer.invoke('wiki:default-role', alias).catch(() => null);
+      role = res && res.ok ? res.role : 'middle';
+    }
   }
 
   const [res, buildRes] = await Promise.all([
