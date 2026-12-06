@@ -1,0 +1,71 @@
+{
+  "updatedAt": "2026-12-06",
+  "guides": [
+    {
+      "id": "akali-mid-hachatryan",
+      "champion": "Akali",
+      "role": "middle",
+      "topic": "basics",
+      "title": "ГАЙД на АКАЛИ на МИДУ за 4 минуты",
+      "author": "Hachatryan",
+      "channelUrl": "https://www.youtube.com/@hachatryan_lol",
+      "videoId": "mgRGMdPJ5r8",
+      "summary": "Быстрый разбор: руны, стартовые предметы и первые уровни на линии."
+    },
+    {
+      "id": "akali-mid-kunain",
+      "champion": "Akali",
+      "role": "middle",
+      "topic": "matchups",
+      "title": "The Only Akali Midlane Guide You Need: lane and midgame",
+      "author": "Kunain",
+      "channelUrl": "https://www.youtube.com/@KunainYT",
+      "videoId": "0_QiRMlENwk",
+      "summary": "Подробный гайд грандмастера: лейнинг, трейд-паттерны и мидгейм."
+    },
+    {
+      "id": "ahri-mid-alakir",
+      "champion": "Ahri",
+      "role": "middle",
+      "topic": "basics",
+      "title": "Быстрый гайд на Ари",
+      "author": "Alakir",
+      "channelUrl": "https://www.youtube.com/@Alakir",
+      "videoId": "a9xBigY3fmg",
+      "summary": "Коротко: комбо, руны и базовый план на игру."
+    },
+    {
+      "id": "ahri-mid-summonersinc",
+      "champion": "Ahri",
+      "role": "middle",
+      "topic": "macro",
+      "title": "Мейнеры Ари от железа до претендента — разбор",
+      "author": "Корпорация Призывателей",
+      "channelUrl": "https://www.youtube.com/@SummonersInc",
+      "videoId": "x2EVaW767ho",
+      "summary": "Разбор игр мейнеров Ари: ошибки, макро и принятие решений."
+    },
+    {
+      "id": "ambessa-top-ej",
+      "champion": "Ambessa",
+      "role": "top",
+      "topic": "basics",
+      "title": "Новый персонаж Амбесса и как её трогать",
+      "author": "Еж Сатана",
+      "channelUrl": "https://www.youtube.com/@ej_satana",
+      "videoId": "VMKYMxn8b30",
+      "summary": "Обзор чемпиона: в чём сила и как против неё играть."
+    },
+    {
+      "id": "ambessa-top-3min",
+      "champion": "Ambessa",
+      "role": "top",
+      "topic": "basics",
+      "title": "3 Minute Ambessa Guide",
+      "author": "3 Minute League of Legends",
+      "channelUrl": "https://www.youtube.com/@3MinuteLeagueofLegends",
+      "videoId": "DMDmITIpRzk",
+      "summary": "Трёхминутный гайд: способности, комбо и основные предметы."
+    }
+  ]
+}

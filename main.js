@@ -28,6 +28,7 @@ const { migrateLayout, clampWidget, clampCanvasSize } = require('./src/overlay-l
 const { scanPlugins, mergePluginConfig, parseGithubUrl } = require('./src/plugins');
 const { pluginFilePath } = require('./src/plugin-file');
 const { installPlugin, targetDir, githubUrl } = require('./src/plugin-install');
+const { normalizeGuides, guidesFor } = require('./src/guides');
 
 // Схема для файлов плагинов: без привилегии standard iframe не отрисует её содержимое.
 // Регистрация — строго до app.whenReady.
@@ -1070,6 +1071,52 @@ ipcMain.handle('wiki:champion', async (_e, alias) => {
     return { ok: true, champion: await wikiChampion(alias) };
   } catch (err) {
     return { ok: false, error: err.message };
+  }
+});
+
+const GUIDES_URL = 'https://raw.githubusercontent.com/satsvi97/stellaria-guides/main/guides.json';
+const GUIDES_TTL_MS = 6 * 60 * 60 * 1000;
+
+async function loadGuides() {
+  const cacheFile = path.join(cacheDir, 'guides-cache.json');
+  let cached = null;
+  try { cached = JSON.parse(fs.readFileSync(cacheFile, 'utf8')); } catch {}
+  if (cached && cached.savedAt && Date.now() - cached.savedAt < GUIDES_TTL_MS) {
+    return { guides: normalizeGuides(cached), source: 'cache' };
+  }
+  try {
+    const body = await new Promise((resolve, reject) => {
+      require('node:https').get(GUIDES_URL, { timeout: 10000 }, (res) => {
+        let d = '';
+        res.setEncoding('utf8');
+        res.on('data', (c) => (d += c));
+        res.on('end', () => {
+          if (res.statusCode >= 400) return reject(new Error('guides ' + res.statusCode));
+          resolve(d);
+        });
+      }).on('error', reject);
+    });
+    const guides = normalizeGuides(JSON.parse(body));
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(cacheFile, JSON.stringify({ savedAt: Date.now(), guides }), 'utf8');
+    return { guides, source: 'remote' };
+  } catch {}
+  if (cached) return { guides: normalizeGuides(cached), source: 'cache' };
+  try {
+    const bundled = fs.readFileSync(path.join(__dirname, 'data', 'guides.json'), 'utf8');
+    return { guides: normalizeGuides(JSON.parse(bundled)), source: 'bundled' };
+  } catch {
+    return { guides: [], source: 'bundled' };
+  }
+}
+
+ipcMain.handle('guides:get', async (_e, args) => {
+  try {
+    const { guides } = await loadGuides();
+    const alias = args && args.alias;
+    return { ok: true, guides: alias ? guidesFor(guides, alias, args.role) : guides };
+  } catch (err) {
+    return { ok: false, error: err.message, guides: [] };
   }
 });
 

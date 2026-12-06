@@ -458,6 +458,7 @@ async function wikiChampion(alias, role) {
     </div>
     <div class="wiki-section">Способности</div>
     ${spells}
+    <div id="wikiGuides"></div>
     <div class="wiki-section">Советы за него</div>
     ${tips(c.allytips)}
     <div class="wiki-section">Как играть против</div>
@@ -470,6 +471,65 @@ async function wikiChampion(alias, role) {
   }
   wikiWireFav(box);
   wikiWireAbilities(box);
+  wikiRenderGuides(alias, role);
+}
+
+const GUIDE_ROLE_LABEL = { top: 'Топ', jungle: 'Лес', middle: 'Мид', bottom: 'Бот', support: 'Саппорт' };
+
+function escHtml(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+}
+
+async function wikiRenderGuides(alias, role) {
+  const box = $('wikiGuides');
+  if (!box) return;
+  const res = await ipcRenderer.invoke('guides:get', { alias, role }).catch(() => ({ guides: [] }));
+  const guides = (res && res.guides) || [];
+  if (!guides.length) { box.remove(); return; }
+  box.innerHTML = `
+    <div class="wiki-section">Гайды и видео</div>
+    <div class="wiki-guides">
+      ${guides.map((g) => `<button class="wiki-guide" data-id="${escHtml(g.videoId)}" data-title="${escHtml(g.title)}" data-url="${escHtml(g.channelUrl)}">
+        <span class="wiki-guide-thumb"><img src="https://i.ytimg.com/vi/${escHtml(g.videoId)}/hqdefault.jpg" alt="" loading="lazy"><span class="wiki-guide-play">▶</span></span>
+        <span class="wiki-guide-title">${escHtml(g.title)}</span>
+        <span class="wiki-guide-meta">${escHtml(g.author || 'YouTube')}${g.role ? ' · ' + (GUIDE_ROLE_LABEL[g.role] || g.role) : ''}</span>
+      </button>`).join('')}
+    </div>
+    <div class="wiki-guides-note">Видео принадлежат авторам — мы только ссылаемся.</div>`;
+  for (const b of box.querySelectorAll('.wiki-guide')) {
+    b.onclick = () => wikiOpenYouTube(b.dataset.id, b.dataset.title, b.dataset.url);
+  }
+}
+
+function wikiOpenYouTube(id, title, channelUrl) {
+  let modal = document.getElementById('wikiYtModal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'wikiYtModal';
+    modal.className = 'wiki-video-modal';
+    modal.innerHTML = `<div class="wiki-video-modal-inner">
+      <iframe title="Видео-гайд" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+      <div class="wiki-yt-bar"><span class="wiki-yt-title"></span><a class="wiki-yt-open" target="_blank" rel="noopener">Открыть на YouTube</a></div>
+      <button class="wiki-video-modal-close" title="Закрыть">✕</button>
+    </div>`;
+    document.body.appendChild(modal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal || e.target.closest('.wiki-video-modal-close')) wikiCloseYouTube();
+    });
+  }
+  modal.querySelector('iframe').src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&rel=0`;
+  modal.querySelector('.wiki-yt-title').textContent = title || '';
+  modal.querySelector('.wiki-yt-open').href = channelUrl || 'https://www.youtube.com';
+  modal.classList.add('on');
+}
+
+function wikiCloseYouTube() {
+  const modal = document.getElementById('wikiYtModal');
+  if (!modal) return;
+  modal.classList.remove('on');
+  modal.querySelector('iframe').src = 'about:blank';
 }
 
 function wikiItem(id) {
@@ -575,7 +635,7 @@ async function ensureWikiData(tab) {
     };
   }
     overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add('hidden'); };
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') wikiCloseVideoModal(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { wikiCloseVideoModal(); wikiCloseYouTube(); } });
     // Ctrl+ЛКМ по любому элементу вики — отправить его Стелле
   const detail = document.getElementById('wikiDetail');
   if (detail) detail.addEventListener('click', (e) => {
