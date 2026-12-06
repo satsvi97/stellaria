@@ -6,12 +6,14 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "dist": "electron-packager . Stellaria --platform=win32 --arch=x64 --out=dist --overwrite --icon=assets/icon.ico --ignore=\"^/(dist|docs|design|test|\\.git|\\.superpowers|img/bg\\.jpg)\""
+    "dist": "electron-packager . Stellaria --platform=win32 --arch=x64 --out=dist --overwrite --icon=assets/icon.ico --ignore=\"^/(dist|docs|design|test|\\.git|\\.superpowers|img/bg\\.jpg|cache)\""
   },
   "dependencies": {
     "electron": "^39.8.10"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1"
-  }
+  },
+  "description": "Персональный помощник для League of Legends: билды, руны, тир-лист, разбор игр и ассистент",
+  "license": "MIT"
 }
