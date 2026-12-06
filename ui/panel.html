@@ -179,106 +179,124 @@
       <div class="modal-card">
         <h2>Настройки</h2>
 
-        <div class="set-section">Импорт в клиент</div>
-        <label class="toggle-row">
-          <span><b>Авто-импорт рун</b><small>Когда ты пикаешь чемпиона, страница рун обновляется сама</small></span>
-          <input type="checkbox" id="setAutoRunes" class="switch" />
-        </label>
-        <label class="toggle-row">
-          <span><b>Авто-импорт предметов</b><small>Сборка кладётся в магазин без нажатий</small></span>
-          <input type="checkbox" id="setAutoItems" class="switch" />
-        </label>
-        <label class="toggle-row">
-          <span><b>Показывать окно в игре</b><small>Таймеры и статы появляются сами при старте матча</small></span>
-          <input type="checkbox" id="setAutoIngame" class="switch" />
-        </label>
+        <nav class="set-tabs">
+          <button type="button" class="set-tab active" data-tab="general" data-i18n="set_tab_general">Общее</button>
+          <button type="button" class="set-tab" data-tab="client" data-i18n="set_tab_client">Клиент</button>
+          <button type="button" class="set-tab" data-tab="ingame" data-i18n="set_tab_ingame">В игре</button>
+          <button type="button" class="set-tab" data-tab="data" data-i18n="set_tab_data">Данные</button>
+          <button type="button" class="set-tab" data-tab="assistant" data-i18n="set_tab_assistant">Ассистент</button>
+          <button type="button" class="set-tab" data-tab="themes" data-i18n="set_tab_themes">Темы</button>
+        </nav>
 
-        <div class="set-section">Оверлей в игре</div>
-        <label class="toggle-row">
-          <span><b>Включить оверлей</b><small>Отдельное окно поверх игры. Сейчас выключен — пока не отполируем</small></span>
-          <input type="checkbox" id="setOverlayEnabled" class="switch" />
-        </label>
-        <label class="toggle-row">
-          <span><b>Таймеры объектов</b><small>Дракон, барон, глашатай, грифы</small></span>
-          <input type="checkbox" id="setOverlayTimers" class="switch" />
-        </label>
-        <label class="toggle-row">
-          <span><b>Статистика</b><small>KDA, CS, уровень и предметы</small></span>
-          <input type="checkbox" id="setOverlayStats" class="switch" />
-        </label>
-        <div class="muted small">Комментатор по событиям появится позже — ему нужен ключ AI.</div>
-
-        <div class="set-section">Интерфейс</div>
-        <label class="field">
-          <span data-i18n="set_lang">Язык</span>
-          <select id="setLang"></select>
-        </label>
-        <label class="field">
-          <span data-i18n="set_theme">Тема</span>
-          <select id="setTheme"><option value="">Stellaria (по умолчанию)</option></select>
-        </label>
-        <label class="field">
-          <span>Клик по предмету или руне</span>
-          <select id="setPickMod">
-            <option value="Control">Ctrl + ЛКМ — отправить Стелле</option>
-            <option value="Shift">Shift + ЛКМ — отправить Стелле</option>
-            <option value="Alt">Alt + ЛКМ — отправить Стелле</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>Анимации интерфейса</span>
-          <select id="setAnim">
-            <option value="on">включены</option>
-            <option value="off">выключены (статично)</option>
-          </select>
-        </label>
-
-        <div class="set-section">Источники данных</div>
-        <label class="field">
-          <span>База статистики</span>
-          <select id="setStatsSource">
-            <option value="lolalytics">lolalytics — работает</option>
-            <option value="ugg" disabled>u.gg — закрыто (403)</option>
-            <option value="opgg" disabled>op.gg — данные рисуются скриптами</option>
-            <option value="riot">Riot API — только твоя история</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>Riot API ключ <small id="riotKeyState" class="muted"></small></span>
-          <input id="setRiotKey" placeholder="RGAPI-..." />
-        </label>
-
-        <label class="field">
-          <span>AI: провайдер</span>
-          <select id="setAiPreset">
-            <option value="">выбери провайдера</option>
-            <option value="openai">OpenAI</option>
-            <option value="gemini">Google Gemini</option>
-            <option value="openrouter">OpenRouter</option>
-            <option value="groq">Groq</option>
-            <option value="deepseek">DeepSeek</option>
-            <option value="ollama">Ollama (локально)</option>
-            <option value="custom">Свой адрес</option>
-          </select>
-        </label>
-        <label class="field">
-          <span>AI: ключ</span>
-          <input id="setAiKey" placeholder="ключ провайдера" />
-        </label>
-        <label class="field">
-          <span>AI: адрес API</span>
-          <input id="setAiUrl" placeholder="https://api.openai.com/v1" />
-        </label>
-        <label class="field">
-          <span>AI: модель <small id="modelState" class="muted"></small></span>
-          <div class="row">
-            <input id="setAiModel" list="aiModels" placeholder="например, gpt-4o-mini" />
-            <button id="loadModels" type="button">загрузить</button>
+        <div class="set-body">
+          <div class="set-pane active" data-pane="general">
+            <label class="field">
+              <span data-i18n="set_lang">Язык</span>
+              <select id="setLang"></select>
+            </label>
+            <label class="field">
+              <span data-i18n="set_theme">Тема</span>
+              <select id="setTheme"><option value="">Stellaria (по умолчанию)</option></select>
+            </label>
+            <label class="field">
+              <span>Анимации интерфейса</span>
+              <select id="setAnim">
+                <option value="on">включены</option>
+                <option value="off">выключены (статично)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Клик по предмету или руне</span>
+              <select id="setPickMod">
+                <option value="Control">Ctrl + ЛКМ — отправить Стелле</option>
+                <option value="Shift">Shift + ЛКМ — отправить Стелле</option>
+                <option value="Alt">Alt + ЛКМ — отправить Стелле</option>
+              </select>
+            </label>
           </div>
-          <datalist id="aiModels"></datalist>
-        </label>
 
-        <div class="set-note">Оверлея поверх игры нет и не будет: он невозможен без инъекции в процесс, а это бан Vanguard. Всё, что у нас есть — отдельное окно поверх игры в режиме «Оконный без рамки».</div>
+          <div class="set-pane" data-pane="client">
+            <label class="toggle-row">
+              <span><b>Авто-импорт рун</b><small>Когда ты пикаешь чемпиона, страница рун обновляется сама</small></span>
+              <input type="checkbox" id="setAutoRunes" class="switch" />
+            </label>
+            <label class="toggle-row">
+              <span><b>Авто-импорт предметов</b><small>Сборка кладётся в магазин без нажатий</small></span>
+              <input type="checkbox" id="setAutoItems" class="switch" />
+            </label>
+            <label class="toggle-row">
+              <span><b>Показывать окно в игре</b><small>Таймеры и статы появляются сами при старте матча</small></span>
+              <input type="checkbox" id="setAutoIngame" class="switch" />
+            </label>
+          </div>
+
+          <div class="set-pane" data-pane="ingame">
+            <label class="toggle-row">
+              <span><b>Включить оверлей</b><small>Отдельное окно поверх игры. Сейчас выключен — пока не отполируем</small></span>
+              <input type="checkbox" id="setOverlayEnabled" class="switch" />
+            </label>
+            <label class="toggle-row">
+              <span><b>Таймеры объектов</b><small>Дракон, барон, глашатай, грифы</small></span>
+              <input type="checkbox" id="setOverlayTimers" class="switch" />
+            </label>
+            <label class="toggle-row">
+              <span><b>Статистика</b><small>KDA, CS, уровень и предметы</small></span>
+              <input type="checkbox" id="setOverlayStats" class="switch" />
+            </label>
+            <div class="muted small">Комментатор по событиям появится позже — ему нужен ключ AI.</div>
+            <div class="set-note">Оверлея поверх игры нет и не будет: он невозможен без инъекции в процесс, а это бан Vanguard. Всё, что у нас есть — отдельное окно поверх игры в режиме «Оконный без рамки».</div>
+          </div>
+
+          <div class="set-pane" data-pane="data">
+            <label class="field">
+              <span>База статистики</span>
+              <select id="setStatsSource">
+                <option value="lolalytics">lolalytics — работает</option>
+                <option value="ugg" disabled>u.gg — закрыто (403)</option>
+                <option value="opgg" disabled>op.gg — данные рисуются скриптами</option>
+                <option value="riot">Riot API — только твоя история</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Riot API ключ <small id="riotKeyState" class="muted"></small></span>
+              <input id="setRiotKey" placeholder="RGAPI-..." />
+            </label>
+          </div>
+
+          <div class="set-pane" data-pane="assistant">
+            <label class="field">
+              <span>AI: провайдер</span>
+              <select id="setAiPreset">
+                <option value="">выбери провайдера</option>
+                <option value="openai">OpenAI</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="groq">Groq</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="ollama">Ollama (локально)</option>
+                <option value="custom">Свой адрес</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>AI: ключ</span>
+              <input id="setAiKey" placeholder="ключ провайдера" />
+            </label>
+            <label class="field">
+              <span>AI: адрес API</span>
+              <input id="setAiUrl" placeholder="https://api.openai.com/v1" />
+            </label>
+            <label class="field">
+              <span>AI: модель <small id="modelState" class="muted"></small></span>
+              <div class="row">
+                <input id="setAiModel" list="aiModels" placeholder="например, gpt-4o-mini" />
+                <button id="loadModels" type="button">загрузить</button>
+              </div>
+              <datalist id="aiModels"></datalist>
+            </label>
+          </div>
+
+          <div class="set-pane" data-pane="themes" id="themePane"></div>
+        </div>
 
         <div class="modal-actions">
           <button id="settingsSave" class="primary">Сохранить</button>

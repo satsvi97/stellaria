@@ -1190,6 +1190,15 @@ async function loadTier() {
 }
 
 // ——— настройки
+let settingsTab = 'general';
+
+function showSettingsTab(name) {
+  settingsTab = name;
+  for (const btn of document.querySelectorAll('.set-tab')) btn.classList.toggle('active', btn.dataset.tab === name);
+  for (const pane of document.querySelectorAll('.set-pane')) pane.classList.toggle('active', pane.dataset.pane === name);
+}
+for (const btn of document.querySelectorAll('.set-tab')) btn.onclick = () => showSettingsTab(btn.dataset.tab);
+
 async function openSettings() {
   const cfg = await ipcRenderer.invoke('config:get');
   $('setAnim').value = cfg.animations ? 'on' : 'off';
@@ -1219,6 +1228,7 @@ async function openSettings() {
   $('setAutoItems').checked = cfg.autoItems;
   $('setAutoIngame').checked = cfg.autoIngame;
   $('settingsHint').textContent = '';
+  showSettingsTab(settingsTab);
   $('settingsModal').classList.remove('hidden');
 }
 
