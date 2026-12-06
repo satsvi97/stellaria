@@ -47,10 +47,12 @@ function slugFromName(name) {
 }
 
 function themeFile(dir, file) {
-  const base = String(file || '');
+  let base = String(file || '');
   if (!base || base !== path.basename(base) || base === '.' || base === '..') {
     throw new Error(`недопустимое имя файла темы: ${base}`);
   }
+  // Без .json файл не попадёт в readThemes и тема молча исчезнет из списка.
+  if (!base.endsWith('.json')) base += '.json';
   return path.join(dir, base);
 }
 

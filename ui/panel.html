@@ -296,7 +296,35 @@
             </label>
           </div>
 
-          <div class="set-pane" data-pane="themes" id="themePane"></div>
+          <div class="set-pane" data-pane="themes" id="themePane">
+            <div class="set-section" data-i18n="theme_list">Мои темы</div>
+            <div class="theme-list" id="themeList"></div>
+
+            <label class="field">
+              <span data-i18n="theme_name">Название темы</span>
+              <input id="themeName" placeholder="Ночная таверна" />
+            </label>
+
+            <div class="theme-colors" id="themeColors">
+              <label class="theme-color"><span data-i18n="theme_c_bg">фон</span><input type="color" data-color="bg" /></label>
+              <label class="theme-color"><span data-i18n="theme_c_panel">панель</span><input type="color" data-color="panel" /></label>
+              <label class="theme-color"><span data-i18n="theme_c_panel2">панель 2</span><input type="color" data-color="panel-2" /></label>
+              <label class="theme-color"><span data-i18n="theme_c_line">границы</span><input type="color" data-color="line" /></label>
+              <label class="theme-color"><span data-i18n="theme_c_pink">розовый</span><input type="color" data-color="pink" /></label>
+              <label class="theme-color"><span data-i18n="theme_c_teal">бирюзовый</span><input type="color" data-color="teal" /></label>
+              <label class="theme-color"><span data-i18n="theme_c_gold">золото</span><input type="color" data-color="gold" /></label>
+              <label class="theme-color"><span data-i18n="theme_c_text">текст</span><input type="color" data-color="text" /></label>
+              <label class="theme-color"><span data-i18n="theme_c_muted">приглушённый</span><input type="color" data-color="muted" /></label>
+            </div>
+
+            <div class="row theme-actions">
+              <button type="button" id="themeNew" data-i18n="theme_new">Новая</button>
+              <button type="button" id="themeSave" class="primary" data-i18n="theme_save">Сохранить</button>
+              <button type="button" id="themeCancel" data-i18n="theme_cancel">Отменить</button>
+              <button type="button" id="themeOpenFolder" data-i18n="theme_open_folder">Открыть папку</button>
+            </div>
+            <div class="muted small" id="themeHint"></div>
+          </div>
         </div>
 
         <div class="modal-actions">

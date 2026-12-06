@@ -1192,13 +1192,192 @@ async function loadTier() {
 // ——— настройки
 let settingsTab = 'general';
 let themesCache = [];
+let themeDraft = null; // что сейчас в редакторе: файл, имя, цвета
+let settingsThemeSaved = ''; // тема до открытия настроек — к ней возвращаемся по «Закрыть»
+let settingsThemeSnapshot = null;
 
 function showSettingsTab(name) {
   settingsTab = name;
   for (const btn of document.querySelectorAll('.set-tab')) btn.classList.toggle('active', btn.dataset.tab === name);
   for (const pane of document.querySelectorAll('.set-pane')) pane.classList.toggle('active', pane.dataset.pane === name);
+  if (name === 'themes') renderThemePane();
 }
 for (const btn of document.querySelectorAll('.set-tab')) btn.onclick = () => showSettingsTab(btn.dataset.tab);
+
+// ——— темы: список, редактор и предпросмотр
+function themeColorInputs() {
+  return $('themeColors').querySelectorAll('input[data-color]');
+}
+
+function fullHex(value, fallback) {
+  const v = String(value || '').trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(v)) return v;
+  if (/^#[0-9a-f]{3}$/.test(v)) return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+  return fallback;
+}
+
+// цвета той темы, что сейчас стоит на странице: девять CSS-переменных
+function currentThemeColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const colors = {};
+  for (const input of themeColorInputs()) colors[input.dataset.color] = fullHex(cs.getPropertyValue('--' + input.dataset.color), '#000000');
+  return colors;
+}
+
+function themeFromEditor() {
+  const colors = {};
+  for (const input of themeColorInputs()) colors[input.dataset.color] = input.value;
+  return {
+    file: themeDraft ? themeDraft.file : null,
+    name: $('themeName').value.trim(),
+    colors,
+    background: (themeDraft && themeDraft.background) || [],
+  };
+}
+
+function fillThemeEditor(theme) {
+  $('themeName').value = (theme && theme.name) || '';
+  for (const input of themeColorInputs()) input.value = fullHex((theme.colors || {})[input.dataset.color], '#000000');
+}
+
+function loadThemesCache() {
+  return ipcRenderer.invoke('themes:list').then((list) => {
+    themesCache = list || [];
+    return themesCache;
+  });
+}
+
+function fillThemeSelect() {
+  $('setTheme').innerHTML = `<option value="">${escapeHtml(t('theme_builtin'))}</option>` +
+    themesCache.map((th) => `<option value="${escapeHtml(th.file)}">` +
+      escapeHtml(th.broken ? `${th.file} · ${t('theme_broken')}` : th.name) + '</option>').join('');
+}
+
+function fillThemeList() {
+  const list = $('themeList');
+  list.innerHTML = '';
+  const rows = [{ file: '', name: t('theme_builtin') }, ...themesCache];
+  for (const th of rows) {
+    const row = document.createElement('div');
+    row.className = 'theme-row' +
+      (!(themeDraft && themeDraft.isNew) && th.file === $('setTheme').value ? ' active' : '') +
+      (th.broken ? ' broken' : '');
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'theme-pick';
+    pick.textContent = th.broken ? `${th.file} · ${t('theme_broken')}` : th.name;
+    pick.disabled = Boolean(th.broken);
+    pick.onclick = () => selectTheme(th.file);
+    row.appendChild(pick);
+    if (th.file) {
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'theme-del';
+      del.title = t('theme_delete');
+      del.textContent = '×';
+      del.onclick = () => deleteThemeFile(th.file);
+      row.appendChild(del);
+    }
+    list.appendChild(row);
+  }
+}
+
+// выбор темы = предпросмотр: применяем сразу, сохранение выбора — кнопкой «Сохранить» в настройках
+function selectTheme(file) {
+  const theme = loadTheme(file, themesCache);
+  $('setTheme').value = theme ? file : '';
+  applyTheme(theme);
+  themeDraft = theme
+    ? { file, name: theme.name, colors: { ...theme.colors }, background: theme.background }
+    : { file: null, name: '', colors: currentThemeColors(), background: [] };
+  fillThemeEditor(themeDraft);
+  fillThemeList();
+  $('themeHint').textContent = '';
+}
+
+async function renderThemePane() {
+  const current = (themeDraft && themeDraft.file) || '';
+  await loadThemesCache();
+  fillThemeSelect();
+  $('setTheme').value = current;
+  fillThemeList();
+}
+
+async function deleteThemeFile(file) {
+  if (!window.confirm(`${t('theme_delete_ask')}: ${file}?`)) return;
+  const res = await ipcRenderer.invoke('themes:delete', file);
+  if (!res.ok) {
+    $('themeHint').textContent = res.error || t('theme_delete');
+    return;
+  }
+  const current = $('setTheme').value;
+  await loadThemesCache();
+  fillThemeSelect();
+  // удалили ту тему, что стояла до открытия настроек — откатываться некуда
+  if (current === file) {
+    settingsThemeSaved = '';
+    settingsThemeSnapshot = null;
+  }
+  selectTheme(current === file ? '' : current);
+}
+
+$('themeNew').onclick = () => {
+  const base = themeDraft || { name: '', colors: currentThemeColors(), background: [] };
+  themeDraft = {
+    file: null, // копия текущей темы, имя файла даст main по названию
+    isNew: true,
+    name: (base.name || t('theme_builtin')) + ' — ' + t('theme_copy'),
+    colors: { ...base.colors },
+    background: base.background || [],
+  };
+  $('setTheme').value = '';
+  fillThemeEditor(themeDraft);
+  fillThemeList();
+  $('themeHint').textContent = '';
+  $('themeName').focus();
+  $('themeName').select();
+};
+
+$('themeSave').onclick = async () => {
+  const draft = themeFromEditor();
+  if (!draft.name) {
+    $('themeHint').textContent = t('theme_name');
+    $('themeName').focus();
+    return;
+  }
+  const res = await ipcRenderer.invoke('themes:save', {
+    file: draft.file || undefined,
+    name: draft.name,
+    colors: draft.colors,
+    background: draft.background,
+  });
+  if (!res.ok) {
+    $('themeHint').textContent = res.error;
+    return;
+  }
+  await loadThemesCache();
+  fillThemeSelect();
+  const file = res.file && themesCache.some((th) => th.file === res.file)
+    ? res.file
+    : ((themesCache.find((th) => th.name === draft.name) || {}).file || '');
+  selectTheme(file);
+  // перезаписали тему, которая стояла до открытия настроек, — при «Закрыть» показываем новую версию
+  if (file && file === settingsThemeSaved) settingsThemeSnapshot = loadTheme(file, themesCache);
+  $('themeHint').textContent = t('theme_saved');
+};
+
+$('themeCancel').onclick = () => selectTheme($('setTheme').value);
+$('themeOpenFolder').onclick = async () => {
+  const res = await ipcRenderer.invoke('themes:openFolder');
+  if (!res.ok) $('themeHint').textContent = res.error || t('theme_open_folder');
+};
+
+for (const input of themeColorInputs()) {
+  input.oninput = () => {
+    themeDraft = themeFromEditor();
+    applyTheme(themeDraft); // цвет виден сразу, на диск — только по «Сохранить»
+  };
+}
 
 async function openSettings() {
   const cfg = await ipcRenderer.invoke('config:get');
@@ -1218,13 +1397,12 @@ async function openSettings() {
   $('setOverlayTimers').checked = cfg.overlayTimers;
   $('setOverlayStats').checked = cfg.overlayStats;
 
-  const themes = await ipcRenderer.invoke('themes:list');
-  const sel = $('setTheme');
-  themesCache = themes || [];
-  sel.innerHTML = '<option value="">Stellaria (по умолчанию)</option>' +
-    themes.map((th) => `<option value="${th.file}">${th.name}</option>`).join('');
-  sel.value = cfg.theme || '';
-  sel.onchange = () => applyTheme(loadTheme(sel.value, themesCache)); // предпросмотр, сохранение — в settingsSave
+  await loadThemesCache();
+  fillThemeSelect();
+  settingsThemeSaved = cfg.theme || '';
+  settingsThemeSnapshot = loadTheme(settingsThemeSaved, themesCache);
+  selectTheme(settingsThemeSaved);
+  $('setTheme').onchange = () => selectTheme($('setTheme').value);
   $('setAutoRunes').checked = cfg.autoRunes;
   $('setPickMod').value = pickModifier;
   $('setAutoItems').checked = cfg.autoItems;
@@ -1272,9 +1450,17 @@ $('setAiPreset').onchange = () => {
   if (preset.url) $('setAiUrl').value = preset.url;
   if (preset.model) $('setAiModel').value = preset.model;
 };
-$('settingsClose').onclick = () => $('settingsModal').classList.add('hidden');
+// «Закрыть» без сохранения возвращает тему, что была до открытия настроек
+function closeSettings() {
+  $('setTheme').value = settingsThemeSaved;
+  applyTheme(settingsThemeSnapshot);
+  themeDraft = null;
+  $('themeHint').textContent = '';
+  $('settingsModal').classList.add('hidden');
+}
+$('settingsClose').onclick = closeSettings;
 $('settingsModal').onclick = (e) => {
-  if (e.target === $('settingsModal')) $('settingsModal').classList.add('hidden');
+  if (e.target === $('settingsModal')) closeSettings();
 };
 
 $('settingsSave').onclick = async () => {
@@ -1297,7 +1483,14 @@ $('settingsSave').onclick = async () => {
 
   const res = await ipcRenderer.invoke('config:set', patch);
   applyAnimations(patch.animations);
-  applyTheme(loadTheme(patch.theme, themesCache));
+  const applied = loadTheme(patch.theme, themesCache);
+  applyTheme(applied);
+  if (res.ok) {
+    // выбор сохранён — «Закрыть» после этого не должен откатывать тему
+    settingsThemeSaved = patch.theme;
+    settingsThemeSnapshot = applied;
+    themeDraft = null;
+  }
   $('settingsHint').textContent = res.ok ? 'Сохранено.' : 'Не удалось сохранить.';
   if (res.ok) setTimeout(() => $('settingsModal').classList.add('hidden'), 900);
 };

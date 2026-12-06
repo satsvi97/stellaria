@@ -120,3 +120,15 @@ test('writeTheme не даёт выйти за пределы папки тем'
   assert.throws(() => writeTheme(dir, theme(), 'a/b.json'), /недопустим/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('имя файла без .json получает расширение и остаётся в списке тем', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stellaria-themes-'));
+  writeTheme(dir, theme(), 'noch');
+  const list = readThemes(dir);
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(list[0].file, 'noch.json');
+  assert.strictEqual(list[0].name, 'Ночь');
+  deleteTheme(dir, 'noch');
+  assert.deepStrictEqual(readThemes(dir), []);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
