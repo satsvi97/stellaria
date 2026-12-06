@@ -167,7 +167,7 @@ test('resolvePluginRoot возвращает null при неоднозначн�
   assert.strictEqual(resolvePluginRoot(['a/plugin.json', 'b/plugin.json']), null);
   assert.strictEqual(resolvePluginRoot(['readme.md', 'index.html']), null);
   assert.strictEqual(resolvePluginRoot([]), null);
-  assert.strictEqual(resolvePluginRoot(['a/b/plugin.json']), 'a/b');
+  assert.strictEqual(resolvePluginRoot(['a/b/plugin.json']), null);
   assert.strictEqual(resolvePluginRoot(['a/b/plugin.json', 'c/d/plugin.json']), null);
 });
 
@@ -179,7 +179,12 @@ test('resolvePluginRoot не доверяет точкам, дискам и ~ в
   // Процентная и Unicode-формы — литералы имён папок, а не обход; декодирование и realpath — забота Task 16.
   assert.strictEqual(resolvePluginRoot(['%2e%2e/plugin.json']), '%2e%2e');
   assert.strictEqual(resolvePluginRoot(['\uff0e\uff0e/plugin.json']), '\uff0e\uff0e');
-  assert.strictEqual(resolvePluginRoot(['repo-main/nord/plugin.json', 'repo-main/nord/rail/x.html']), 'repo-main/nord');
+  assert.strictEqual(resolvePluginRoot(['repo-main/nord/plugin.json', 'repo-main/nord/rail/x.html']), null);
+});
+
+test('resolvePluginRoot не принимает пример плагина глубоко в чужом репозитории', () => {
+  assert.strictEqual(resolvePluginRoot(['README.md', 'src/index.js', 'examples/plugin-hello/plugin.json']), null);
+  assert.strictEqual(resolvePluginRoot(['examples/plugin-hello/plugin.json']), null);
 });
 
 test('resolvePluginRoot учитывает заданную подпапку репозитория', () => {

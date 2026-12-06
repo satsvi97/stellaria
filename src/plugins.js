@@ -161,12 +161,22 @@ function resolvePluginRoot(files, subdir) {
   for (const file of list) {
     if (!file.startsWith(scope)) continue;
     const rel = file.slice(scope.length);
-    if (rel === 'plugin.json') candidates.add(prefix);
-    else if (rel.endsWith('/plugin.json')) candidates.add(scope + rel.slice(0, -'/plugin.json'.length));
+    if (rel === 'plugin.json') {
+      candidates.add(prefix);
+      continue;
+    }
+    if (!rel.endsWith('/plugin.json')) continue;
+    const dir = rel.slice(0, -'/plugin.json'.length);
+    // Без явной подпапки принимаем только корень архива и один уровень вглубь:
+    // это либо сам репозиторий, либо папка-плагин в нём.
+    // Глубже — например examples/plugin-hello внутри чужого репозитория — ставить нельзя.
+    if (!prefix && dir.includes('/')) continue;
+    if (prefix && dir.includes('/')) continue;
+    candidates.add(scope + dir);
   }
 
-  // Манифест в корне важнее вложенных копий; иначе побеждает самый верхний уровень,
-  // а равная глубина двух кандидатов — уже неоднозначность.
+  // Манифест в корне важнее вложенных копий; иначе побеждает единственный кандидат,
+  // а два кандидата на одном уровне — уже неоднозначность.
   if (candidates.has(prefix)) return prefix || '.';
   const roots = [...candidates];
   if (!roots.length) return null;

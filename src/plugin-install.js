@@ -90,7 +90,7 @@ async function defaultBranch(owner, repo, fetchFn) {
   if (res.status === 403) {
     throw new Error('GitHub ограничил запросы (403) — попробуйте позже или укажите ветку в ссылке: /tree/<ветка>');
   }
-  if (res.status === 404) throw new Error(`репозиторий ${owner}/${repo} не найден`);
+  if (res.status === 404) throw new Error(`репозиторий ${owner}/${repo} не найден. Если это папка на диске, скопируй её в папку плагинов — кнопка «Открыть папку плагинов» в окне плагинов`);
   if (!res.ok) throw new Error(`GitHub ответил ${res.status} на запрос репозитория ${owner}/${repo}`);
   const data = await res.json();
   if (!data || typeof data.default_branch !== 'string' || !data.default_branch) {
@@ -302,7 +302,7 @@ async function installPlugin({ url, rootDir, tmpDir, fetchFn = fetch, expectedId
     const scope = ref.subdir ? `${top}/${ref.subdir}` : top;
     const root = resolvePluginRoot(files, scope);
     if (!root) {
-      return { ok: false, error: ref.subdir ? `в архиве нет plugin.json по пути «${ref.subdir}»` : 'в архиве не нашёлся plugin.json' };
+      return { ok: false, error: ref.subdir ? `в архиве нет plugin.json по пути «${ref.subdir}»` : 'в архиве не нашёлся plugin.json — он должен быть в корне репозитория или в папке, указанной через /tree/<ветка>/<папка>' };
     }
 
     const prefix = root === '.' ? '' : root + '/';
