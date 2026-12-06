@@ -410,6 +410,7 @@ async function loadBuild() {
   const champ = state.catalog.champions.find((c) => c.name === $('champSearch').value.trim());
   if (!champ) return;
   state.pick.alias = champ.alias;
+  savePick();
   $('notice').textContent = 'Загружаю билд…';
   setBuildVisible(true);
   const res = await ipcRenderer.invoke('build:get', { alias: champ.alias, role: state.pick.role });
@@ -500,6 +501,28 @@ $('btnItems').onclick = async () => {
 };
 
 // Лобби говорит за игрока: позиция и выбранный чемпион подтягиваются из клиента сами.
+function savePick() {
+  try {
+    localStorage.setItem('stellaria:pick', JSON.stringify({ alias: state.pick.alias, role: state.pick.role }));
+  } catch {}
+}
+
+// После перезапуска приложения чемпион не должен теряться: последний пик лежит в localStorage
+function restorePick() {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem('stellaria:pick') || 'null');
+  } catch {}
+  if (!saved || !saved.alias) return;
+  const champ = state.catalog.champions.find((c) => c.alias === saved.alias);
+  if (!champ) return;
+  state.pick.alias = champ.alias;
+  if (saved.role) state.pick.role = saved.role;
+  $('champSearch').value = champ.name;
+  renderCatalog();
+  loadBuild();
+}
+
 function syncFromClient(s) {
   if (!s) return;
   const cs = s.champSelect || {};
@@ -521,6 +544,7 @@ function syncFromClient(s) {
     }
   }
   if (changed) {
+    savePick();
     renderCatalog();
     if (state.pick.alias) loadBuild();
   }
@@ -546,6 +570,7 @@ ipcRenderer.on('state', (_e, s) => {
   renderCatalog();
   renderStatus(s);
   syncFromClient(s); // если приложение запустили прямо во время пика
+  if (!state.pick.alias) restorePick(); // иначе поднимаем последний пик — он не должен теряться при перезапуске
 })();
 
 // ——— вкладки
