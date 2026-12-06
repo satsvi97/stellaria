@@ -30,8 +30,9 @@ let pluginSig = '';
 const WIDGET_ID = /^[a-z0-9-]{1,32}$/;
 
 function clampSize(value, min, max, fallback) {
-  const n = Math.round(Number(value));
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  // null/строка/NaN из чужого манифеста — это «не задано», а не ноль
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
 }
 
 // Собранные rail-виджеты: дедуп по id внутри плагина, высота зажата в разумные рамки.
@@ -142,7 +143,13 @@ function postPluginState(frame) {
   if (!win) return;
   try {
     win.postMessage({ type: 'state', state: pluginPayload() }, '*');
-  } catch {}
+  } catch (err) {
+    // лог один раз: опрос иначе засыпал бы консоль одинаковой ошибкой
+    if (!postPluginState.warned) {
+      postPluginState.warned = true;
+      console.error('[plugins] state не ушёл в виджет:', err && err.message);
+    }
+  }
 }
 
 function railCardPlugin(item) {

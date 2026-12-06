@@ -59,8 +59,9 @@ function renderContent(ingame) {
 const WIDGET_ID = /^[a-z0-9-]{1,32}$/;
 
 function clampSize(value, min, max, fallback) {
-  const n = Math.round(Number(value));
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  // null/строка/NaN из чужого манифеста — это «не задано», а не ноль
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
 }
 
 // Каталог Data Dragon и прочий state виджетам не нужен — шлём только игровые данные.
@@ -76,7 +77,8 @@ function pluginPayload() {
 }
 
 function pluginWidgetsFromState() {
-  return Array.isArray(lastState.plugins) ? lastState.plugins : [];
+  const s = lastState || {};
+  return Array.isArray(s.plugins) ? s.plugins : [];
 }
 
 // overlay-виджеты: дедуп по id внутри плагина, мусорные id пропускаем
@@ -103,7 +105,13 @@ function postPluginState(frame) {
   if (!win) return;
   try {
     win.postMessage({ type: 'state', state: pluginPayload() }, '*');
-  } catch {}
+  } catch (err) {
+    // лог один раз: опрос иначе засыпал бы консоль одинаковой ошибкой
+    if (!postPluginState.warned) {
+      postPluginState.warned = true;
+      console.error('[plugins] state не ушёл в виджет:', err && err.message);
+    }
+  }
 }
 
 // Нет записи в раскладке — берём размеры из манифеста (зажав их) и ставим в правый нижний угол.
@@ -113,6 +121,12 @@ function defaultPluginRect(widget) {
   const canvasW = Number(layout.w) || 0;
   const canvasH = Number(layout.h) || 0;
   return { x: Math.max(0, canvasW - w - 16), y: Math.max(0, canvasH - h - 16), w, h };
+}
+
+// Отпечаток overlay-виджета из манифеста: заголовок и размеры правятся на месте,
+// смена entry — другой URL, такую карточку собираем заново.
+function overlaySig(widget) {
+  return [widget.title || '', widget.w, widget.h, widget.entry || ''].join('|');
 }
 
 function createPluginBlock(item) {
@@ -130,7 +144,12 @@ function createPluginBlock(item) {
   block.appendChild(frame);
 
   $('pluginWidgets').appendChild(block);
-  const entry = { block, frame };
+  const entry = {
+    block,
+    frame,
+    sig: overlaySig(item.widget),
+    entry: typeof item.widget.entry === 'string' ? item.widget.entry : '',
+  };
   pluginFrames.set(item.key, entry);
   return entry;
 }
@@ -145,7 +164,34 @@ function renderPluginWidgets(byId) {
     pluginFrames.delete(key);
   }
   for (const item of want) {
-    const entry = pluginFrames.get(item.key) || createPluginBlock(item);
+    const entryPath = typeof item.widget.entry === 'string' ? item.widget.entry : '';
+    let entry = pluginFrames.get(item.key);
+    if (entry && entry.entry !== entryPath) {
+      entry.block.remove();
+      pluginFrames.delete(item.key);
+      entry = null;
+    }
+    if (!entry) entry = createPluginBlock(item);
+
+    const sig = overlaySig(item.widget);
+    if (entry.sig !== sig) {
+      // манифест поменялся: заголовок и размер из манифеста, iframe живёт дальше
+      entry.sig = sig;
+      entry.entry = entryPath;
+      entry.frame.title = item.widget.title || '';
+      const current = byId.get(item.key);
+      if (current) {
+        const w = clampSize(item.widget.w, 40, 1280, current.w);
+        const h = clampSize(item.widget.h, 30, 800, current.h);
+        if (w !== current.w || h !== current.h) {
+          layout = upsertWidget(layout, { id: item.key, x: current.x, y: current.y, w, h });
+          byId.set(item.key, layout.widgets.find((x) => x.id === item.key));
+          // иначе следующий опрос принесёт старый размер из сохранённой раскладки
+          saveLayout();
+        }
+      }
+    }
+
     if (!byId.has(item.key)) {
       layout = upsertWidget(layout, { id: item.key, ...defaultPluginRect(item.widget) });
       byId.set(item.key, layout.widgets.find((w) => w.id === item.key));
