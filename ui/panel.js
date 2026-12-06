@@ -938,7 +938,8 @@ function dashboardPluginCard(item, cols) {
   const card = document.createElement('section');
   card.className = 'card dash-card plugin-card';
   card.dataset.widget = 'dash:' + item.key;
-  card.style.gridColumn = 'span ' + Math.min(item.w, cols);
+  card.dataset.dashId = 'plugin:' + item.key;
+  card.dataset.dashW = String(item.w);
   const title = document.createElement('h2');
   title.className = 'plugin-card-title';
   title.textContent = item.title;
@@ -961,12 +962,12 @@ function renderDashboard() {
   const champ = dashboardChampion();
   const patch = (state.catalog && state.catalog.patch) || '—';
   const plugins = pluginDashboardItems();
-  const sig = JSON.stringify([cols, patch, champ && champ.alias, plugins.map((p) => [p.key, p.w, p.h, p.title, p.version, p.entry])]);
+  const sig = JSON.stringify([cols, patch, champ && champ.alias, plugins.map((p) => [p.key, p.w, p.h, p.title, p.version, p.entry]), state.cfg.dashboardLayout || []]);
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   box.dataset.cols = String(cols);
   const art = champ
-    ? `<section class="card dash-card dash-champ">
+    ? `<section class="card dash-card dash-champ" data-dash-id="champ" data-dash-w="1">
         <div class="dash-champ-art" style="background-image:url('https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${champ.alias}_0.jpg')"></div>
         <div class="dash-champ-body">
           <div class="dash-kicker">Чемпион дня</div>
@@ -978,14 +979,14 @@ function renderDashboard() {
     : '';
   box.innerHTML = `
     ${art}
-    <section class="card dash-card">
+    <section class="card dash-card" data-dash-id="data" data-dash-w="1">
       <h2>Патч и данные</h2>
       <div class="mini">Патч: <b>${patch}</b></div>
       <div class="mini">Билды и винрейты: <b>lolalytics</b></div>
       <div class="mini">Видео способностей: <b>Riot CDN</b></div>
       <div class="mini">Гайды: <b>stellaria-guides</b></div>
     </section>
-    <section class="card dash-card">
+    <section class="card dash-card" data-dash-id="links" data-dash-w="1">
       <h2>Быстрый доступ</h2>
       <div class="dash-links">
         <button data-go="tier">Тир-лист</button>
@@ -994,9 +995,9 @@ function renderDashboard() {
         <button data-go="wiki">Вики</button>
       </div>
     </section>
-    <section class="card dash-card">
+    <section class="card dash-card" data-dash-id="plugins" data-dash-w="1">
       <h2>Плагины</h2>
-      <div class="muted small">Виджеты плагинов встают сюда, постоянные живут в рельсе слева, оверлейные — поверх игры. Колонки меняются в настройках.</div>
+      <div class="muted small">Виджеты плагинов встают сюда, постоянные живут в рельсе слева, оверлейные — поверх игры. Карточки можно двигать и растягивать.</div>
     </section>`;
   if (champ) {
     const btn = $('dashOpenWiki');
@@ -1018,6 +1019,124 @@ function renderDashboard() {
     };
   }
   for (const item of plugins) box.appendChild(dashboardPluginCard(item, cols));
+  applyDashboardLayout(box, cols);
+  wireDashboardCards(box, cols);
+}
+
+function applyDashboardLayout(box, cols) {
+  const layout = Array.isArray(state.cfg.dashboardLayout) ? state.cfg.dashboardLayout : [];
+  const cards = [...box.children].filter((c) => c.dataset && c.dataset.dashId);
+  const byId = new Map(cards.map((c) => [c.dataset.dashId, c]));
+  const order = [];
+  for (const e of layout) {
+    const card = byId.get(e.id);
+    if (card && !order.includes(card)) order.push(card);
+  }
+  for (const c of cards) if (!order.includes(c)) order.push(c);
+  for (const c of order) box.appendChild(c);
+  const sizes = new Map(layout.map((e) => [e.id, e]));
+  for (const card of order) {
+    const e = sizes.get(card.dataset.dashId) || {};
+    const w = Math.min(cols, Math.max(1, Number(e.w || card.dataset.dashW) || 1));
+    card.dataset.dashW = String(w);
+    card.style.gridColumn = 'span ' + w;
+    if (e.h) {
+      card.style.height = e.h + 'px';
+      card.dataset.dashH = String(e.h);
+      card.classList.add('dash-fixed');
+    }
+  }
+}
+
+function saveDashboardLayout() {
+  const layout = [...$('dashboard').children]
+    .filter((c) => c.dataset && c.dataset.dashId)
+    .map((c) => {
+      const item = { id: c.dataset.dashId };
+      const w = Number(c.dataset.dashW);
+      const h = Number(c.dataset.dashH);
+      if (w) item.w = w;
+      if (h) item.h = h;
+      return item;
+    });
+  state.cfg.dashboardLayout = layout;
+  ipcRenderer.invoke('config:set', { dashboardLayout: layout });
+}
+
+function wireDashboardCards(box, cols) {
+  let dragCard = null;
+  for (const card of box.children) {
+    if (!card.dataset || !card.dataset.dashId) continue;
+    const drag = document.createElement('button');
+    drag.type = 'button';
+    drag.className = 'dash-drag';
+    drag.title = 'Перетащить';
+    drag.textContent = '⠿';
+    drag.addEventListener('mousedown', () => { card.draggable = true; });
+    drag.addEventListener('mouseup', () => { card.draggable = false; });
+    card.appendChild(drag);
+
+    const resize = document.createElement('span');
+    resize.className = 'dash-resize';
+    resize.title = 'Изменить размер';
+    card.appendChild(resize);
+
+    card.addEventListener('dragstart', (e) => {
+      if (!card.draggable) { e.preventDefault(); return; }
+      dragCard = card;
+      card.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', card.dataset.dashId);
+    });
+    card.addEventListener('dragend', () => {
+      card.classList.remove('dragging');
+      card.draggable = false;
+      dragCard = null;
+    });
+    card.addEventListener('dragover', (e) => {
+      if (!dragCard || dragCard === card) return;
+      e.preventDefault();
+      card.classList.add('drag-over');
+    });
+    card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+    card.addEventListener('drop', (e) => {
+      e.preventDefault();
+      card.classList.remove('drag-over');
+      if (!dragCard || dragCard === card) return;
+      const r = card.getBoundingClientRect();
+      const after = e.clientX - r.left > r.width / 2;
+      box.insertBefore(dragCard, after ? card.nextSibling : card);
+      saveDashboardLayout();
+    });
+
+    resize.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      resize.setPointerCapture(e.pointerId);
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startW = card.offsetWidth;
+      const startH = card.offsetHeight;
+      const colW = (box.clientWidth - 14 * (cols - 1)) / cols;
+      const move = (ev) => {
+        const span = Math.min(cols, Math.max(1, Math.round((startW + (ev.clientX - startX)) / (colW + 14))));
+        card.dataset.dashW = String(span);
+        card.style.gridColumn = 'span ' + span;
+        const h = Math.max(120, Math.round(startH + (ev.clientY - startY)));
+        card.dataset.dashH = String(h);
+        card.style.height = h + 'px';
+        card.classList.add('dash-fixed');
+      };
+      const up = () => {
+        resize.removeEventListener('pointermove', move);
+        resize.removeEventListener('pointerup', up);
+        saveDashboardLayout();
+        renderDashboard();
+      };
+      resize.addEventListener('pointermove', move);
+      resize.addEventListener('pointerup', up);
+    });
+  }
 }
 
 

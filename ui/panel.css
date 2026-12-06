@@ -1270,7 +1270,25 @@ body.locked { overflow: hidden; }
 .dashboard[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dashboard[data-cols="3"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
 .dashboard[data-cols="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.dash-card { min-width: 0; }
+.dash-card { min-width: 0; position: relative; }
+.dash-card.dash-fixed { overflow: auto; }
+.dash-card.dragging { opacity: 0.45; }
+.dash-card.drag-over { outline: 2px dashed var(--pink); outline-offset: -2px; }
+.dash-drag {
+  position: absolute; top: 8px; right: 8px; z-index: 3;
+  width: 24px; height: 24px; padding: 0; border-radius: 6px;
+  background: rgba(11, 7, 18, 0.6); border: 1px solid var(--line);
+  color: var(--muted); font-size: 13px; line-height: 1; cursor: grab;
+  opacity: 0; transition: opacity 0.15s;
+}
+.dash-card:hover .dash-drag { opacity: 1; }
+.dash-resize {
+  position: absolute; right: 2px; bottom: 2px; z-index: 3;
+  width: 16px; height: 16px; cursor: nwse-resize; opacity: 0;
+  background: linear-gradient(135deg, transparent 46%, var(--line) 46%, var(--line) 54%, transparent 54%,
+    transparent 66%, var(--line) 66%, var(--line) 74%, transparent 74%);
+}
+.dash-card:hover .dash-resize { opacity: 1; }
 .dash-champ { padding: 0; overflow: hidden; }
 .dash-champ-art { height: 180px; background-size: cover; background-position: center 18%; }
 .dash-champ-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 16px 16px; }

@@ -1355,6 +1355,7 @@ ipcMain.handle('config:get', () => {
     animations: appConfig.animations !== false,
     rail: appConfig.rail || [],
     dashboardColumns: [1, 2, 3, 4].includes(appConfig.dashboardColumns) ? appConfig.dashboardColumns : 3,
+    dashboardLayout: Array.isArray(appConfig.dashboardLayout) ? appConfig.dashboardLayout : [],
   };
 });
 
@@ -1394,6 +1395,16 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (typeof patch.autoItems === 'boolean') appConfig.autoItems = patch.autoItems;
   if (typeof patch.autoIngame === 'boolean') appConfig.autoIngame = patch.autoIngame;
   if ([1, 2, 3, 4].includes(patch.dashboardColumns)) appConfig.dashboardColumns = patch.dashboardColumns;
+  if (Array.isArray(patch.dashboardLayout)) {
+    appConfig.dashboardLayout = patch.dashboardLayout
+      .filter((x) => x && typeof x.id === 'string' && x.id.length <= 120)
+      .map((x) => {
+        const out = { id: x.id };
+        if ([1, 2, 3, 4].includes(x.w)) out.w = x.w;
+        if (Number.isFinite(x.h) && x.h >= 120 && x.h <= 2000) out.h = Math.round(x.h);
+        return out;
+      });
+  }
   // Конфиг не прочитан — писать нечего: говорим «не сохранилось», а не «Сохранено».
   const saved = saveConfig();
   if (!saved) return { ok: false, error: configError || 'config.json не записался' };
