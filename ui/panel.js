@@ -2290,23 +2290,29 @@ function drawOverlayWidgets() {
 
 function wireOverlayWidget(el, w, grip, scale) {
   const layout = overlayEditLayout;
+  const currentScale = () => {
+    const stage = $('overlayStage');
+    return stage && layout ? Math.max(0.1, stage.clientWidth / layout.w) : scale;
+  };
   const clamp = () => {
     w.w = Math.max(20, Math.round(w.w));
     w.h = Math.max(16, Math.round(w.h));
     w.x = Math.round(Math.max(0, Math.min(w.x, layout.w - w.w)));
     w.y = Math.round(Math.max(0, Math.min(w.y, layout.h - w.h)));
-    el.style.left = w.x * scale + 'px';
-    el.style.top = w.y * scale + 'px';
-    el.style.width = w.w * scale + 'px';
-    el.style.height = w.h * scale + 'px';
+    const s = currentScale();
+    el.style.left = w.x * s + 'px';
+    el.style.top = w.y * s + 'px';
+    el.style.width = w.w * s + 'px';
+    el.style.height = w.h * s + 'px';
   };
   el.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.overlay-widget-resize')) return;
     e.preventDefault();
     const start = { x: e.clientX, y: e.clientY, wx: w.x, wy: w.y };
     const move = (ev) => {
-      w.x = Math.round(start.wx + (ev.clientX - start.x) / scale);
-      w.y = Math.round(start.wy + (ev.clientY - start.y) / scale);
+      const s = currentScale();
+      w.x = Math.round(start.wx + (ev.clientX - start.x) / s);
+      w.y = Math.round(start.wy + (ev.clientY - start.y) / s);
       clamp();
     };
     const up = () => {
@@ -2321,8 +2327,9 @@ function wireOverlayWidget(el, w, grip, scale) {
     e.stopPropagation();
     const start = { x: e.clientX, y: e.clientY, ww: w.w, wh: w.h };
     const move = (ev) => {
-      w.w = Math.round(start.ww + (ev.clientX - start.x) / scale);
-      w.h = Math.round(start.wh + (ev.clientY - start.y) / scale);
+      const s = currentScale();
+      w.w = Math.round(start.ww + (ev.clientX - start.x) / s);
+      w.h = Math.round(start.wh + (ev.clientY - start.y) / s);
       clamp();
     };
     const up = () => {

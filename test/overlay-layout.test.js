@@ -123,3 +123,16 @@ test('remove убирает только указанный виджет', () =>
   assert.deepStrictEqual(base.widgets.map((w) => w.id), ['clock', 'stats', 'items', 'timers']);
   assert.deepStrictEqual(removeWidget(base, 'nope'), base);
 });
+
+test('migrateLayout растягивает старую раскладку 640×480 на холст 1920×1080', () => {
+  const cfg = { overlayLayout: { w: 1920, h: 1080, widgets: [
+    { id: 'clock', x: 16, y: 12, w: 120, h: 48 },
+    { id: 'timers', x: 172, y: 244, w: 280, h: 180 },
+  ] } };
+  const layout = migrateLayout(cfg);
+  assert.strictEqual(layout.widgets[0].x, 48);
+  assert.strictEqual(layout.widgets[0].y, 27);
+  assert.strictEqual(layout.widgets[1].x, 516);
+  assert.strictEqual(layout.widgets[1].y, 549);
+  assert.strictEqual(layout.widgets[1].w, 840);
+});

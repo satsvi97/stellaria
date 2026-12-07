@@ -57,9 +57,26 @@ function migrateLayout(cfg) {
   if (isLayout(config.overlayLayout)) {
     const saved = config.overlayLayout;
     const layout = clampCanvasSize(saved.w, saved.h);
-    const widgets = saved.widgets
+    let widgets = saved.widgets
       .filter((w) => w && w.id !== undefined)
       .map((w) => clampWidget(w, layout));
+    // Старый баг: холст увеличили до 1920×1080, а координаты виджетов остались
+    // в системе 640×480. Если все виджеты теснятся в левом верхнем углу — растягиваем.
+    if (layout.w >= 1280 && layout.h >= 720 && widgets.length) {
+      const maxRight = Math.max(...widgets.map((w) => w.x + w.w));
+      const maxBottom = Math.max(...widgets.map((w) => w.y + w.h));
+      if (maxRight <= 700 && maxBottom <= 540) {
+        const sx = layout.w / 640;
+        const sy = layout.h / 480;
+        widgets = widgets.map((w) => clampWidget({
+          ...w,
+          x: Math.round(w.x * sx),
+          y: Math.round(w.y * sy),
+          w: Math.max(10, Math.round(w.w * sx)),
+          h: Math.max(10, Math.round(w.h * sy)),
+        }, layout));
+      }
+    }
     return { w: layout.w, h: layout.h, widgets };
   }
   // Руками сломанный холст: берём дефолтный размер, а сохранённые блоки зажимаем в него.
