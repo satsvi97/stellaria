@@ -2527,15 +2527,43 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-async function checkUpdates() {
-  const res = await ipcRenderer.invoke('update:check').catch(() => null);
-  if (!res || !res.ok || !res.available) return;
+function showUpdateBanner(res, force) {
+  if (!res || !res.ok || !res.available) return false;
   updateRemoteCommit = res.remote || '';
-  if ($('updateBanner').dataset.dismissed === updateRemoteCommit) return;
+  if (!force && $('updateBanner').dataset.dismissed === updateRemoteCommit) return false;
   const when = res.updatedAt ? new Date(res.updatedAt).toLocaleString('ru-RU') : '';
   $('updateText').textContent = 'Доступна новая тестовая сборка' + (when ? ' от ' + when : '');
   $('updateBanner').classList.remove('hidden');
+  return true;
 }
+
+async function checkUpdates() {
+  const res = await ipcRenderer.invoke('update:check').catch(() => null);
+  showUpdateBanner(res, false);
+}
+
+$('checkUpdatesBtn').onclick = async () => {
+  const btn = $('checkUpdatesBtn');
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Проверяю…';
+  const res = await ipcRenderer.invoke('update:check').catch(() => null);
+  if (showUpdateBanner(res, true)) {
+    btn.textContent = 'Есть обновление';
+  } else if (res && res.ok && !res.available) {
+    btn.textContent = 'Обновлений нет';
+  } else if (res && res.reason === 'not-nightly') {
+    btn.textContent = 'Только в nightly';
+  } else {
+    btn.textContent = 'Не удалось';
+  }
+  setTimeout(() => {
+    btn.textContent = label;
+    btn.disabled = false;
+  }, 2500);
+};
+
+$('openDebugBtn').onclick = () => ipcRenderer.invoke('debug:open');
 
 checkUpdates();
 setInterval(checkUpdates, 30 * 60 * 1000);
