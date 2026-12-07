@@ -85,10 +85,8 @@ test('ranks counters by matchup effect, not raw winrate', () => {
   ];
   const c = rankCounters(rows, 53);
   assert.strictEqual(c.strong[0].name, 'Low');
-  // у «High» самый высокий сырой винрейт, но эффект отрицательный — база соперника выше
-  const high = [...c.strong, ...c.weak].find((r) => r.name === 'High');
-  assert.strictEqual(high.wr, 57);
-  assert.ok(high.effect < 0);
+  // у «High» самый высокий сырой винрейт, но эффект отрицательный — в хорошие он не попадает
+  assert.ok(!c.strong.some((r) => r.name === 'High'));
   // 48% против соперника, который в среднем обыгрывает всех (52%), — худший матчап
   assert.strictEqual(c.weak[0].name, 'D');
 });
@@ -131,4 +129,13 @@ test('accepts a complete parsed build', () => {
   const { validateBuild } = require('../src/stats-source');
   const b = parseBuild(html);
   assert.strictEqual(validateBuild(b), true);
+});
+
+test('rankCounters не показывает одного чемпиона и в хороших, и в плохих', () => {
+  const c = rankCounters([
+    { name: 'Good', wr: 54, base: 50, games: 5000 },
+    { name: 'Bad', wr: 47, base: 50, games: 5000 },
+  ], 50);
+  assert.deepStrictEqual(c.strong.map((r) => r.name), ['Good']);
+  assert.deepStrictEqual(c.weak.map((r) => r.name), ['Bad']);
 });

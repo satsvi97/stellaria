@@ -411,7 +411,10 @@ function renderStatus(s) {
     $('connDot').className = connected ? 'dot' : 'dot off';
     $('connDot').title = statusText;
   }
-  $('btnRunes').disabled = !connected;
+  $('btnRunes').disabled = !connected || !(s.champSelect && s.champSelect.active);
+  $('btnRunes').title = $('btnRunes').disabled
+    ? 'Руны можно вставить только во время выбора чемпиона'
+    : 'Вставить руны в клиент';
   $('btnItems').disabled = !connected;
 }
 

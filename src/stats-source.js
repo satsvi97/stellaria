@@ -206,8 +206,13 @@ function rankCounters(rows, ownWr) {
       effect: ownWr && row.base ? matchupEffect(row.wr, ownWr, 100 - row.base) : row.wr - 50,
     }))
     .sort((x, y) => y.effect - x.effect);
-  // сильнее всех играет = переигрывает ожидание, тяжелее = недобирает
-  return { strong: scored.slice(0, 3), weak: scored.slice(-3).reverse() };
+  // сильнее всех играет = переигрывает ожидание, тяжелее = недобирает.
+  // Списки делим по знаку эффекта, иначе при малом числе строк один чемпион
+  // попадал и в хорошие, и в плохие.
+  return {
+    strong: scored.filter((row) => row.effect > 0).slice(0, 3),
+    weak: scored.filter((row) => row.effect < 0).slice(-3).reverse(),
+  };
 }
 
 function parseCounters(html) {
