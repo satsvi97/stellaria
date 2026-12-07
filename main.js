@@ -4,7 +4,7 @@ const os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol, dialog } = require('electron');
 
-const { LcuClient } = require('./src/lcu');
+const { LcuClient, findLeagueLockfile } = require('./src/lcu');
 const { applyRunes } = require('./src/apply');
 const { applyItemSet, expandComponents } = require('./src/item-set');
 const { fetchBuild, cachedBuild } = require('./src/stats-source');
@@ -49,8 +49,7 @@ try {
   // модуль появится позже
 }
 
-const LCU_LOCKFILE = 'H:\\Game\\Riot Games\\League of Legends\\lockfile';
-const lcu = new LcuClient(LCU_LOCKFILE);
+const lcu = new LcuClient(findLeagueLockfile);
 
 const APP_ICON = path.join(__dirname, 'assets', 'icon.png');
 const cacheDir = path.join(app.getPath('userData'), 'cache');

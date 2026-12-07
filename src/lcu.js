@@ -1,5 +1,7 @@
 const fs = require('node:fs');
+const path = require('node:path');
 const https = require('node:https');
+const { execFileSync } = require('node:child_process');
 
 function parseLockfile(text) {
   const parts = String(text).trim().split(':');
@@ -17,10 +19,12 @@ class LcuClient {
   }
 
   // Порт и пароль меняются при каждом перезапуске клиента — читаем lockfile на каждый запрос.
+  // Путь может быть функцией: League у всех установлена в разном месте.
   readLock() {
     let raw;
     try {
-      raw = fs.readFileSync(this.lockfilePath, 'utf8');
+      const file = typeof this.lockfilePath === 'function' ? this.lockfilePath() : this.lockfilePath;
+      raw = fs.readFileSync(file, 'utf8');
     } catch {
       throw new Error('Клиент Лиги не запущен');
     }
@@ -95,4 +99,53 @@ class LcuClient {
   }
 }
 
-module.exports = { parseLockfile, LcuClient };
+const LOCK_CANDIDATES = ['C', 'D', 'E', 'F', 'G', 'H'];
+const LOCK_RELS = [
+  'Riot Games\\League of Legends\\lockfile',
+  'Game\\Riot Games\\League of Legends\\lockfile',
+];
+let cachedLockfile = '';
+let lastProcessCheck = 0;
+
+function leagueClientPath() {
+  for (const name of ['LeagueClientUx.exe', 'LeagueClient.exe']) {
+    try {
+      const out = execFileSync('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-Command',
+        `(Get-CimInstance Win32_Process -Filter "Name='${name}'" | Select-Object -First 1 -ExpandProperty ExecutablePath)`,
+      ], { encoding: 'utf8', windowsHide: true, timeout: 5000 }).trim();
+      if (out) return out;
+    } catch {}
+  }
+  return '';
+}
+
+// League может стоять на любом диске; ищем lockfile по типовым путям, а потом по процессу.
+function findLeagueLockfile() {
+  const env = process.env.STELLARIA_LCU_LOCKFILE;
+  if (env && fs.existsSync(env)) return env;
+  if (cachedLockfile && fs.existsSync(cachedLockfile)) return cachedLockfile;
+  for (const drive of LOCK_CANDIDATES) {
+    for (const rel of LOCK_RELS) {
+      const candidate = `${drive}:\\${rel}`;
+      if (fs.existsSync(candidate)) {
+        cachedLockfile = candidate;
+        return candidate;
+      }
+    }
+  }
+  if (Date.now() - lastProcessCheck > 15000) {
+    lastProcessCheck = Date.now();
+    const exe = leagueClientPath();
+    if (exe) {
+      const candidate = path.join(path.dirname(exe), 'lockfile');
+      if (fs.existsSync(candidate)) {
+        cachedLockfile = candidate;
+        return candidate;
+      }
+    }
+  }
+  return 'C:\\Riot Games\\League of Legends\\lockfile';
+}
+
+module.exports = { parseLockfile, LcuClient, findLeagueLockfile };
