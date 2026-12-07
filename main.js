@@ -2,7 +2,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol, dialog, clipboard, globalShortcut } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol, dialog, clipboard, globalShortcut, screen } = require('electron');
 
 const { LcuClient, findLeagueLockfile } = require('./src/lcu');
 const { applyRunes } = require('./src/apply');
@@ -214,7 +214,7 @@ let ingameManual = null; // null — показом управляет опро�
 let ingameIgnoreMouse = true; // текущая клики-сквозность окна оверлея
 let editModePrev = null; // режим раскладки: { visible, ignoreMouse, until }
 let editModeTimer = null;
-const EDIT_MODE_MS = 30000;
+const EDIT_MODE_MS = 180000;
 
 function slimState() {
   const { catalog, ...rest } = state;
@@ -240,6 +240,17 @@ function setIngameIgnoreMouse(ignore) {
   ingameIgnoreMouse = Boolean(ignore);
   if (!ingameWin || ingameWin.isDestroyed()) return;
   ingameWin.setIgnoreMouseEvents(ingameIgnoreMouse);
+}
+
+// Окно оверлея не должно уезжать за экран: при 1920×1080 старые координаты 20,120
+// обрезали правый и нижний край, и виджеты казались недоступными.
+function clampIngameBounds() {
+  if (!ingameWin || ingameWin.isDestroyed()) return;
+  const b = ingameWin.getBounds();
+  const area = screen.getDisplayMatching(b).bounds;
+  const x = Math.min(Math.max(area.x, b.x), area.x + Math.max(0, area.width - b.width));
+  const y = Math.min(Math.max(area.y, b.y), area.y + Math.max(0, area.height - b.height));
+  if (x !== b.x || y !== b.y) ingameWin.setBounds({ x, y, width: b.width, height: b.height });
 }
 
 function showIngame() {
@@ -504,6 +515,7 @@ function createIngameWindow() {
   });
   ingameWin.setAlwaysOnTop(true, 'screen-saver');
   setIngameIgnoreMouse(true);
+  clampIngameBounds();
   ingameWin.loadFile(path.join(__dirname, 'ui', 'ingame.html'));
   logRendererErrors(ingameWin, 'ingame');
   ingameWin.on('closed', () => {
@@ -579,6 +591,12 @@ function enterOverlayEdit() {
   if (!editModePrev) {
     editModePrev = { visible: ingameWin.isVisible(), ignoreMouse: ingameIgnoreMouse };
   }
+  const size = appConfig.overlayLayout || migrateLayout(appConfig);
+  const bounds = ingameWin.getBounds();
+  if (bounds.width !== size.w || bounds.height !== size.h) {
+    ingameWin.setBounds({ x: bounds.x, y: bounds.y, width: size.w, height: size.h });
+  }
+  clampIngameBounds();
   holdOnTop();
   setIngameIgnoreMouse(false);
   ingameWin.setFocusable(true);
@@ -594,6 +612,7 @@ function enterOverlayEdit() {
   const until = Date.now() + EDIT_MODE_MS;
   editModePrev.until = until;
   editModeTimer = setTimeout(exitOverlayEdit, EDIT_MODE_MS);
+  console.log('[overlay] режим раскладки включён, окно', ingameWin.getBounds().width + '×' + ingameWin.getBounds().height);
   return { ok: true, until };
 }
 
@@ -1468,6 +1487,7 @@ ipcMain.handle('config:set', (_e, patch) => {
     if (ingameWin && !ingameWin.isDestroyed()) {
       const b = ingameWin.getBounds();
       ingameWin.setBounds({ x: b.x, y: b.y, width: size.w, height: size.h });
+      clampIngameBounds();
       ingameWin.webContents.send('overlayLayout', appConfig.overlayLayout);
     }
   }
@@ -1631,6 +1651,13 @@ ipcMain.handle('overlay:layoutSave', (_e, raw) => {
   appConfig.overlayLayout = { w: size.w, h: size.h, widgets };
   state.overlayLayout = appConfig.overlayLayout;
   saveConfig();
+  if (ingameWin && !ingameWin.isDestroyed()) {
+    const b = ingameWin.getBounds();
+    if (b.width !== size.w || b.height !== size.h) {
+      ingameWin.setBounds({ x: b.x, y: b.y, width: size.w, height: size.h });
+    }
+    clampIngameBounds();
+  }
   send('overlayLayout', appConfig.overlayLayout);
   return { ok: true, layout: appConfig.overlayLayout };
 });
