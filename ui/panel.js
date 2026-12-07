@@ -2513,7 +2513,12 @@ function syncOverlayPreset() {
   $('setOverlayPreset').value = known ? value : '';
 }
 
-$('updateLater').onclick = () => $('updateBanner').classList.add('hidden');
+let updateRemoteCommit = '';
+
+$('updateLater').onclick = () => {
+  $('updateBanner').classList.add('hidden');
+  $('updateBanner').dataset.dismissed = updateRemoteCommit;
+};
 
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') {
@@ -2522,12 +2527,18 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-ipcRenderer.invoke('update:check').then((res) => {
+async function checkUpdates() {
+  const res = await ipcRenderer.invoke('update:check').catch(() => null);
   if (!res || !res.ok || !res.available) return;
+  updateRemoteCommit = res.remote || '';
+  if ($('updateBanner').dataset.dismissed === updateRemoteCommit) return;
   const when = res.updatedAt ? new Date(res.updatedAt).toLocaleString('ru-RU') : '';
   $('updateText').textContent = 'Доступна новая тестовая сборка' + (when ? ' от ' + when : '');
   $('updateBanner').classList.remove('hidden');
-});
+}
+
+checkUpdates();
+setInterval(checkUpdates, 30 * 60 * 1000);
 
 $('updateApply').onclick = async () => {
   const btn = $('updateApply');
