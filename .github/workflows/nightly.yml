@@ -32,10 +32,28 @@ jobs:
         continue-on-error: true
         run: npm test
 
-      - name: Build marker
+      - name: Version and build marker
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          @{ channel = 'nightly'; commit = "$env:GITHUB_SHA"; builtAt = (Get-Date).ToUniversalTime().ToString("o") } | ConvertTo-Json | Set-Content -Path build.json -Encoding utf8
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $ver = $pkg.version
+          $prev = 'build.prev.json'
+          gh release download nightly -p build.json -O $prev 2>$null
+          if (Test-Path $prev) {
+            $b = Get-Content $prev -Raw | ConvertFrom-Json
+            if ($b.version -match '^\d+\.\d+\.\d+$') {
+              $prevVer = [version]$b.version
+              if ($prevVer -ge [version]$ver) {
+                $ver = "$($prevVer.Major).$($prevVer.Minor).$($prevVer.Build + 1)"
+              }
+            }
+          }
+          npm version $ver --no-git-tag-version --allow-same-version | Out-Null
+          @{ channel = 'nightly'; version = $ver; commit = "$env:GITHUB_SHA"; builtAt = (Get-Date).ToUniversalTime().ToString("o") } | ConvertTo-Json | Set-Content -Path build.json -Encoding utf8
+          "VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append
+          Write-Output "nightly version: $ver"
 
       - name: Package
         run: npm run dist
@@ -53,5 +71,5 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             gh release create nightly --prerelease --title "Nightly" --notes "Свежая сборка из main."
           }
-          gh release upload nightly dist/Stellaria-win32-x64.zip --clobber
-          gh release edit nightly --notes "Свежая сборка из main. Коммит $env:GITHUB_SHA. Может быть нестабильной — это тестовая версия до релиза."
+          gh release upload nightly dist/Stellaria-win32-x64.zip build.json --clobber
+          gh release edit nightly --notes "Nightly $env:VERSION · коммит $env:GITHUB_SHA. Может быть нестабильной — это тестовая версия до релиза."
