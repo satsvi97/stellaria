@@ -260,10 +260,46 @@ function setEditMode(on) {
   document.body.classList.toggle('edit-mode', window.overlayEdit);
   if (!window.overlayEdit) {
     endDrag(false);
+    for (const grip of document.querySelectorAll('.resize-grip')) grip.remove();
     renderWidgets(layout, lastState);
     return;
   }
   renderContent(lastState.ingame);
+  if (window.overlayEdit) setTimeout(addResizeGrips, 50);
+}
+
+function addResizeGrips() {
+  if (!window.overlayEdit) return;
+  for (const el of document.querySelectorAll('.widget')) {
+    if (!el.id || el.classList.contains('hidden')) continue;
+    if (el.querySelector('.resize-grip')) continue;
+    const grip = document.createElement('div');
+    grip.className = 'resize-grip';
+    grip.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const rec = widgetRecord(el.id);
+      if (!rec) return;
+      const sx = e.clientX;
+      const sy = e.clientY;
+      const sw = rec.w;
+      const sh = rec.h;
+      const move = (ev) => {
+        rec.w = Math.max(20, Math.round(sw + (ev.clientX - sx)));
+        rec.h = Math.max(16, Math.round(sh + (ev.clientY - sy)));
+        el.style.width = rec.w + 'px';
+        el.style.height = rec.h + 'px';
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        saveLayout();
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    });
+    el.appendChild(grip);
+  }
 }
 
 function saveLayout() {
@@ -330,5 +366,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 $('editDone').onclick = () => ipcRenderer.invoke('overlay:editMode', false);
+$('editPin').onclick = () => ipcRenderer.invoke('overlay:pin');
 
 ipcRenderer.on('overlayEdit', (_e, on) => setEditMode(on));

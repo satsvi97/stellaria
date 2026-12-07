@@ -2,7 +2,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol, dialog, clipboard } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol, dialog, clipboard, globalShortcut } = require('electron');
 
 const { LcuClient, findLeagueLockfile } = require('./src/lcu');
 const { applyRunes } = require('./src/apply');
@@ -1596,6 +1596,11 @@ ipcMain.handle('window:ingame', () => {
 });
 
 ipcMain.handle('overlay:editMode', (_e, on) => setOverlayEditMode(on === true));
+ipcMain.handle('overlay:pin', () => {
+  if (editModePrev) exitOverlayEdit();
+  setIngameIgnoreMouse(true);
+  return { ok: true };
+});
 
 // Раскладку присылает окно оверлея: холст не меняем, известные виджеты мержим
 // (пропавший в запросе виджет остаётся на месте), чужие id и лишние поля отбрасываем.
@@ -1711,6 +1716,10 @@ ipcMain.handle('update:apply', async () => {
   }
 });
 
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+});
+
 app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
   state.appVersion = app.getVersion();
   // миграция старой раскладки оверлея — один раз, чтобы результат не терялся
@@ -1736,6 +1745,14 @@ app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
   setInterval(() => {
     if (ingameWin && ingameWin.isVisible()) holdOnTop();
   }, 3000);
+  // Быстрое открытие раскладки оверлея прямо в игре.
+  if (!globalShortcut.register('Control+Alt+O', () => {
+    if (!ingameWin || ingameWin.isDestroyed()) return;
+    if (editModePrev) exitOverlayEdit();
+    else enterOverlayEdit();
+  })) {
+    console.log('[overlay] не удалось занять хоткей Ctrl+Alt+O');
+  }
 });
 
 app.on('window-all-closed', () => {

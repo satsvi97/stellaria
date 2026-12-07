@@ -128,3 +128,35 @@ body {
   -webkit-app-region: no-drag;
 }
 body.edit-mode .edit-done { display: block; }
+
+.edit-pin {
+  position: fixed;
+  right: 110px;
+  top: 18px;
+  z-index: 10;
+  display: none;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: #171024;
+  border: 1px solid #5ce1e6;
+  color: #5ce1e6;
+  font-weight: 700;
+  -webkit-app-region: no-drag;
+}
+body.edit-mode .edit-pin { display: block; }
+
+.resize-grip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  z-index: 4;
+  cursor: nwse-resize;
+  border-right: 2px solid #5ce1e6;
+  border-bottom: 2px solid #5ce1e6;
+  background: rgba(92, 225, 230, 0.18);
+  border-radius: 0 0 6px 0;
+  pointer-events: auto;
+}
