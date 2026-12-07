@@ -1387,7 +1387,16 @@ ipcMain.handle('config:set', (_e, patch) => {
       patch.overlayW !== undefined ? patch.overlayW : base.w,
       patch.overlayH !== undefined ? patch.overlayH : base.h
     );
-    appConfig.overlayLayout = { ...base, w: size.w, h: size.h };
+    const sx = base.w > 0 ? size.w / base.w : 1;
+    const sy = base.h > 0 ? size.h / base.h : 1;
+    const scaled = (base.widgets || []).map((w) => clampWidget({
+      ...w,
+      x: Math.round(w.x * sx),
+      y: Math.round(w.y * sy),
+      w: Math.max(10, Math.round(w.w * sx)),
+      h: Math.max(10, Math.round(w.h * sy)),
+    }, { w: size.w, h: size.h }));
+    appConfig.overlayLayout = { w: size.w, h: size.h, widgets: scaled };
     state.overlayLayout = appConfig.overlayLayout;
     if (ingameWin && !ingameWin.isDestroyed()) {
       const b = ingameWin.getBounds();
@@ -1526,6 +1535,11 @@ ipcMain.handle('overlay:editMode', (_e, on) => setOverlayEditMode(on === true));
 ipcMain.handle('overlay:layoutSave', (_e, raw) => {
   const base = appConfig.overlayLayout || migrateLayout(appConfig);
   if (!raw || !Array.isArray(raw.widgets)) return { ok: false, error: 'bad_layout' };
+  const size = clampCanvasSize(
+    raw.w !== undefined ? raw.w : base.w,
+    raw.h !== undefined ? raw.h : base.h
+  );
+  const layout = { w: size.w, h: size.h };
   const sent = new Map();
   for (const w of raw.widgets) {
     if (w && typeof w.id === 'string' && !sent.has(w.id)) sent.set(w.id, w);
@@ -1533,16 +1547,16 @@ ipcMain.handle('overlay:layoutSave', (_e, raw) => {
   const widgets = base.widgets.map((b) => {
     const w = sent.get(b.id);
     if (!w) return b;
-    return clampWidget({ id: b.id, x: w.x, y: w.y, w: w.w, h: w.h }, base);
+    return clampWidget({ id: b.id, x: w.x, y: w.y, w: w.w, h: w.h }, layout);
   });
   // Позиции виджетов плагинов хранятся в той же раскладке; новые id дописываем,
   // известные уже обновлены выше. Выключенный плагин запись не удаляет — вернётся на место.
   for (const id of pluginOverlayIds()) {
     const w = sent.get(id);
     if (!w || widgets.some((x) => x.id === id)) continue;
-    widgets.push(clampWidget({ id, x: w.x, y: w.y, w: w.w, h: w.h }, base));
+    widgets.push(clampWidget({ id, x: w.x, y: w.y, w: w.w, h: w.h }, layout));
   }
-  appConfig.overlayLayout = { w: base.w, h: base.h, widgets };
+  appConfig.overlayLayout = { w: size.w, h: size.h, widgets };
   state.overlayLayout = appConfig.overlayLayout;
   saveConfig();
   send('overlayLayout', appConfig.overlayLayout);

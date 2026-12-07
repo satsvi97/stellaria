@@ -2204,9 +2204,43 @@ function renderOverlayEditor() {
   if (!stage) return;
   const src = state.overlayLayout && Array.isArray(state.overlayLayout.widgets) ? state.overlayLayout : OVERLAY_DEFAULTS;
   overlayEditLayout = JSON.parse(JSON.stringify(src));
+  const fw = Number($('setOverlayW').value);
+  const fh = Number($('setOverlayH').value);
+  if (fw && fh && (fw !== overlayEditLayout.w || fh !== overlayEditLayout.h)) {
+    scaleOverlayLayout(fw, fh);
+  }
   stage.style.aspectRatio = overlayEditLayout.w + ' / ' + overlayEditLayout.h;
   $('overlayEditorHint').textContent = '';
   ipcRenderer.invoke('overlay:bgGet').then((res) => { if (res && res.ok) applyOverlayBg(res.dataUrl); });
+  drawOverlayWidgets();
+}
+
+function scaleOverlayLayout(w, h) {
+  if (!overlayEditLayout) return;
+  const oldW = overlayEditLayout.w;
+  const oldH = overlayEditLayout.h;
+  if (!oldW || !oldH) return;
+  const sx = w / oldW;
+  const sy = h / oldH;
+  for (const wd of overlayEditLayout.widgets) {
+    wd.x = Math.round(wd.x * sx);
+    wd.y = Math.round(wd.y * sy);
+    wd.w = Math.max(20, Math.round(wd.w * sx));
+    wd.h = Math.max(16, Math.round(wd.h * sy));
+  }
+  overlayEditLayout.w = w;
+  overlayEditLayout.h = h;
+}
+
+function resizeOverlayPreview() {
+  if (!overlayEditLayout) return;
+  const w = Number($('setOverlayW').value);
+  const h = Number($('setOverlayH').value);
+  if (!w || !h) return;
+  if (w === overlayEditLayout.w && h === overlayEditLayout.h) return;
+  scaleOverlayLayout(w, h);
+  const stage = $('overlayStage');
+  stage.style.aspectRatio = w + ' / ' + h;
   drawOverlayWidgets();
 }
 
@@ -2214,8 +2248,9 @@ function applyOverlayBg(dataUrl) {
   const scene = document.querySelector('.overlay-scene');
   if (!scene) return;
   scene.style.backgroundImage = 'url("' + dataUrl + '")';
-  scene.style.backgroundSize = 'cover';
-  scene.style.backgroundPosition = 'center';
+  scene.style.backgroundSize = 'contain';
+  scene.style.backgroundRepeat = 'no-repeat';
+  scene.style.backgroundColor = '#0b0714';
 }
 
 function clearOverlayBg() {
@@ -2223,7 +2258,8 @@ function clearOverlayBg() {
   if (!scene) return;
   scene.style.backgroundImage = '';
   scene.style.backgroundSize = '';
-  scene.style.backgroundPosition = '';
+  scene.style.backgroundRepeat = '';
+  scene.style.backgroundColor = '';
 }
 
 function drawOverlayWidgets() {
@@ -2425,6 +2461,9 @@ $('overlayClearBg').onclick = async () => {
   clearOverlayBg();
   $('overlayEditorHint').textContent = 'Фон сброшен';
 };
+
+$('setOverlayW').addEventListener('input', resizeOverlayPreview);
+$('setOverlayH').addEventListener('input', resizeOverlayPreview);
 
 $('settingsSave').onclick = async () => {  const patch = {
     animations: $('setAnim').value === 'on',
