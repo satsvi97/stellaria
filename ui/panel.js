@@ -2532,7 +2532,11 @@ function showUpdateBanner(res, force) {
   updateRemoteCommit = res.remote || '';
   if (!force && $('updateBanner').dataset.dismissed === updateRemoteCommit) return false;
   const when = res.updatedAt ? new Date(res.updatedAt).toLocaleString('ru-RU') : '';
-  $('updateText').textContent = 'Доступна новая тестовая сборка' + (when ? ' от ' + when : '');
+  const version = res.version ? ' ' + res.version : '';
+  $('updateText').textContent = 'Доступна новая тестовая сборка' + version + (when ? ' от ' + when : '');
+  $('updateStatus').textContent = 'Доступна версия' + version;
+  $('updateStatus').className = 'version-status good';
+  $('versionUpdateBtn').classList.remove('hidden');
   $('updateBanner').classList.remove('hidden');
   return true;
 }
@@ -2551,11 +2555,19 @@ $('checkUpdatesBtn').onclick = async () => {
   if (showUpdateBanner(res, true)) {
     btn.textContent = 'Есть обновление';
   } else if (res && res.ok && !res.available) {
-    btn.textContent = 'Обновлений нет';
+    btn.textContent = 'Последняя версия';
+    $('updateStatus').textContent = 'Установлена последняя версия';
+    $('updateStatus').className = 'version-status good';
+    $('versionUpdateBtn').classList.add('hidden');
   } else if (res && res.reason === 'not-nightly') {
     btn.textContent = 'Только в nightly';
+    $('updateStatus').textContent = 'Стабильная сборка';
+    $('updateStatus').className = 'version-status';
+    $('versionUpdateBtn').classList.add('hidden');
   } else {
     btn.textContent = 'Не удалось';
+    $('updateStatus').textContent = 'Не удалось проверить';
+    $('updateStatus').className = 'version-status warn';
   }
   setTimeout(() => {
     btn.textContent = label;
@@ -2564,6 +2576,7 @@ $('checkUpdatesBtn').onclick = async () => {
 };
 
 $('openDebugBtn').onclick = () => ipcRenderer.invoke('debug:open');
+$('versionUpdateBtn').onclick = () => $('updateApply').click();
 
 checkUpdates();
 setInterval(checkUpdates, 30 * 60 * 1000);

@@ -210,6 +210,7 @@ let ingameWin = null;
 let debugWin = null;
 let overlayEditorWin = null;
 let tray = null;
+let splashWin = null;
 let lastGameAt = 0;
 let ingameManual = null; // null — показом управляет опрос, true/false — выбор игрока
 let ingameIgnoreMouse = true; // текущая клики-сквозность окна оверлея
@@ -752,6 +753,33 @@ ipcMain.handle('debug:clear', () => {
   logger.clear();
   return { ok: true };
 });
+
+function createSplash() {
+  splashWin = new BrowserWindow({
+    width: 420,
+    height: 260,
+    frame: false,
+    resizable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    center: true,
+    backgroundColor: '#0b0712',
+    icon: APP_ICON,
+    webPreferences: { nodeIntegration: false, contextIsolation: true },
+  });
+  splashWin.loadFile(path.join(__dirname, 'ui', 'splash.html'));
+  splashWin.once('ready-to-show', () => {
+    if (splashWin && !splashWin.isDestroyed()) splashWin.show();
+  });
+  splashWin.on('closed', () => (splashWin = null));
+  setTimeout(closeSplash, 20000);
+}
+
+function closeSplash() {
+  if (splashWin && !splashWin.isDestroyed()) splashWin.close();
+  splashWin = null;
+}
 
 function createTray() {
   const iconPath = path.join(__dirname, 'assets', 'tray.png');
@@ -1835,10 +1863,13 @@ app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
   saveConfig();
   state.overlayLayout = appConfig.overlayLayout;
   protocol.handle('plugin-file', handlePluginFile);
+  createSplash();
   createPanel();
   createIngameWindow();
   createTray();
   await loadCatalog();
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  closeSplash();
   poll();
   setInterval(poll, 1000);
   setInterval(() => {

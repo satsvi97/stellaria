@@ -13,6 +13,11 @@ function releaseCommit(body) {
   return m ? m[1] : '';
 }
 
+function releaseVersion(body) {
+  const m = String(body || '').match(/Nightly\s+(\d+\.\d+\.\d+)/i);
+  return m ? m[1] : '';
+}
+
 async function checkForUpdate({ localCommit, fetchFn = fetch }) {
   if (!localCommit || localCommit === 'dev') return { ok: false, reason: 'no-local-build' };
   try {
@@ -29,6 +34,7 @@ async function checkForUpdate({ localCommit, fetchFn = fetch }) {
       ok: true,
       available: remote.slice(0, 7) !== String(localCommit).slice(0, 7),
       remote,
+      version: releaseVersion(rel.body),
       url: asset.browser_download_url,
       digest: asset.digest || '',
       updatedAt: asset.updated_at || '',
@@ -108,4 +114,4 @@ function launchHelper({ helper, stage, dest, exe, pid, spawnFn = spawn }) {
   child.unref();
 }
 
-module.exports = { RELEASE_API, ZIP_NAME, releaseCommit, checkForUpdate, downloadZip, prepareUpdate, launchHelper, helperScript };
+module.exports = { RELEASE_API, ZIP_NAME, releaseCommit, releaseVersion, checkForUpdate, downloadZip, prepareUpdate, launchHelper, helperScript };
