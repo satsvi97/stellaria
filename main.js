@@ -1811,7 +1811,9 @@ ipcMain.handle('update:check', async () => {
   if (!app.isPackaged || build.channel !== 'nightly' || !build.commit) {
     return { ok: false, reason: 'not-nightly' };
   }
-  return checkForUpdate({ localCommit: build.commit });
+  const res = await checkForUpdate({ localCommit: build.commit });
+  console.log('[update] проверка:', res.ok, 'доступно:', res.available, 'remote:', res.remote || '-');
+  return res;
 });
 
 ipcMain.handle('update:apply', async () => {
@@ -1836,7 +1838,8 @@ ipcMain.handle('update:apply', async () => {
       exe: process.execPath,
       pid: process.pid,
     });
-    setTimeout(() => app.quit(), 800);
+    console.log('[update] скачано, запускаю helper и выхожу');
+    setTimeout(() => app.quit(), 2500);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err.message };

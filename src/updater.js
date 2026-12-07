@@ -85,13 +85,46 @@ function helperScript() {
   [string]$Dest,
   [string]$Exe
 )
-Wait-Process -Id $TargetPid -Timeout 120 -ErrorAction SilentlyContinue
-Start-Sleep -Milliseconds 900
-$null = robocopy $Stage $Dest /E /COPY:DAT /R:2 /W:1 /NFL /NDL /NJH /NJS
-if ($LASTEXITCODE -ge 8) { exit 1 }
-Start-Process -FilePath $Exe
-Start-Sleep -Seconds 3
-Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue
+$log = Join-Path $env:APPDATA 'stellaria\\update.log'
+function Write-Log($message) {
+  try {
+    New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
+    "$(Get-Date -Format o) $message" | Out-File -FilePath $log -Append -Encoding utf8
+  } catch {}
+}
+Write-Log "start pid=$TargetPid stage=$Stage dest=$Dest exe=$Exe"
+Wait-Process -Id $TargetPid -Timeout 180 -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 1500
+$copied = $false
+for ($attempt = 1; $attempt -le 6; $attempt++) {
+  Write-Log "copy attempt $attempt"
+  $null = robocopy $Stage $Dest /E /COPY:DAT /R:2 /W:2 /NFL /NDL /NJH /NJS
+  $code = $LASTEXITCODE
+  Write-Log "robocopy exit $code"
+  if ($code -lt 8) { $copied = $true; break }
+  Start-Sleep -Seconds 2
+}
+if (-not $copied) {
+  Write-Log "copy failed, trying Copy-Item"
+  try {
+    Copy-Item -Path (Join-Path $Stage '*') -Destination $Dest -Recurse -Force -ErrorAction Stop
+    Write-Log "Copy-Item ok"
+    $copied = $true
+  } catch {
+    Write-Log "Copy-Item failed: $_"
+  }
+}
+if (Test-Path $Exe) {
+  Write-Log "starting $Exe"
+  Start-Process -FilePath $Exe
+} else {
+  Write-Log "exe not found: $Exe"
+}
+Start-Sleep -Seconds 4
+if ($copied) {
+  try { Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+}
+Write-Log "done"
 `;
 }
 
