@@ -2443,8 +2443,7 @@ $('settingsModal').onclick = (e) => {
   if (e.target === $('settingsModal')) closeSettings();
 };
 
-$('overlaySaveLayout').onclick = async () => {
-  if (!overlayEditLayout) return;
+$('overlaySaveLayout').onclick = async () => {  if (!overlayEditLayout) return;
   const widgets = overlayEditLayout.widgets.map((w) => ({
     id: w.id,
     x: Math.round(w.x),
@@ -2466,8 +2465,7 @@ $('overlayResetLayout').onclick = () => {
   $('overlayEditorHint').textContent = 'Сброшено — не забудь сохранить';
 };
 
-$('overlayPickBg').onclick = async () => {
-  const res = await ipcRenderer.invoke('overlay:pickBg').catch(() => null);
+$('overlayPickBg').onclick = async () => {  const res = await ipcRenderer.invoke('overlay:pickBg').catch(() => null);
   if (res && res.ok) {
     applyOverlayBg(res.dataUrl);
     $('overlayEditorHint').textContent = 'Фон загружен';
@@ -2481,6 +2479,8 @@ $('overlayClearBg').onclick = async () => {
   clearOverlayBg();
   $('overlayEditorHint').textContent = 'Фон сброшен';
 };
+
+$('overlayOpenEditor').onclick = () => ipcRenderer.invoke('overlay:editorOpen');
 
 $('setOverlayW').addEventListener('input', () => {
   syncOverlayPreset();

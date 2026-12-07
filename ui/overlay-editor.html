@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Stellaria · редактор оверлея</title>
+    <style>
+      :root {
+        --bg: #0b0712; --panel: #161022; --panel2: #1d1430; --line: #3a2450;
+        --text: #ece6f7; --muted: #9d8fb8; --gold: #e8c396;
+        --pink: #ff7bc6; --teal: #5ce1e6;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 13px/1.4 "Comfortaa", "Segoe UI", sans-serif; }
+      .bar {
+        position: fixed; inset: 0 0 auto 0; height: 58px; z-index: 20;
+        display: flex; align-items: center; gap: 10px; padding: 0 16px;
+        background: linear-gradient(180deg, rgba(29,20,48,.98), rgba(15,10,24,.96));
+        border-bottom: 1px solid var(--line);
+      }
+      .bar h1 { margin: 0; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+      .bar .spacer { flex: 1; }
+      .bar button, .bar select, .bar input {
+        font: inherit; font-size: 12px; color: var(--text);
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 8px; padding: 7px 11px;
+      }
+      .bar button:hover { border-color: var(--pink); }
+      .bar button.primary { background: var(--pink); border-color: #ff9ad6; color: #2a0b1e; font-weight: 700; }
+      .bar button:disabled { opacity: .35; }
+      .bar input[type=range] { width: 130px; padding: 0; }
+      .bar label { color: var(--muted); font-size: 11px; }
+      #stage { position: fixed; inset: 58px 0 0 0; overflow: hidden; background: #0b0712; }
+      #scene {
+        position: absolute; inset: 0; background-color: #101826;
+        background-image: url('../img/bg.jpg'); background-size: cover; background-position: center;
+      }
+      #scene::after { content: ''; position: absolute; inset: 0; background: rgba(6, 4, 10, 0.35); }
+      #canvas {
+        position: absolute; z-index: 2; border: 1px dashed rgba(232,195,150,.35);
+        transform-origin: top left;
+      }
+      .ow {
+        position: absolute; border: 1px dashed rgba(92,225,230,.75);
+        background: rgba(92,225,230,.10); border-radius: 6px; cursor: move;
+        overflow: hidden; touch-action: none;
+      }
+      .ow.sel { border-color: var(--pink); outline: 2px solid rgba(255,123,198,.4); outline-offset: 1px; }
+      .ow .lbl {
+        position: absolute; left: 0; top: 0; padding: 1px 6px; pointer-events: none;
+        font-size: 10px; color: var(--teal); background: rgba(6,4,10,.78);
+        border-radius: 0 0 6px 0; white-space: nowrap;
+      }
+      .ow.sel .lbl { color: var(--pink); }
+      .ow .grip {
+        position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize;
+        background: linear-gradient(135deg, transparent 45%, var(--teal) 45%, var(--teal) 55%, transparent 55%);
+      }
+      .ow.sel .grip { background: linear-gradient(135deg, transparent 45%, var(--pink) 45%, var(--pink) 55%, transparent 55%); }
+      .hint {
+        position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 20;
+        padding: 7px 12px; border-radius: 9px; background: rgba(11,7,18,.8);
+        border: 1px solid var(--line); color: var(--muted); font-size: 11px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <h1>Редактор оверлея</h1>
+      <select id="addSel" title="Добавить виджет"></select>
+      <button id="addBtn">+ Добавить</button>
+      <button id="delBtn">Удалить</button>
+      <label>прозрачность</label>
+      <input id="opacity" type="range" min="20" max="100" value="100" />
+      <span id="opacityVal" style="font-size:11px;color:var(--muted);width:34px">100%</span>
+      <button id="undoBtn" title="Назад">←</button>
+      <button id="redoBtn" title="Вперёд">→</button>
+      <div class="spacer"></div>
+      <button id="cancelBtn">Отмена</button>
+      <button id="saveBtn" class="primary">Сохранить</button>
+    </div>
+    <div id="stage">
+      <div id="scene"></div>
+      <div id="canvas"></div>
+    </div>
+    <div class="hint">Перетаскивай виджеты, тяни за уголок для размера · Ctrl+Z / Ctrl+Y · Delete · Esc — отмена</div>
+    <script src="overlay-editor.js"></script>
+  </body>
+</html>

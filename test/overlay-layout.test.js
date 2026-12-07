@@ -136,3 +136,10 @@ test('migrateLayout растягивает старую раскладку 640×
   assert.strictEqual(layout.widgets[1].y, 549);
   assert.strictEqual(layout.widgets[1].w, 840);
 });
+
+test('upsertWidget сохраняет прозрачность при смене размера', () => {
+  const layout = { w: 640, h: 480, widgets: [{ id: 'clock', x: 10, y: 10, w: 100, h: 40, opacity: 0.5 }] };
+  const next = upsertWidget(layout, { id: 'clock', x: 10, y: 10, w: 200, h: 60 });
+  assert.strictEqual(next.widgets[0].opacity, 0.5);
+  assert.strictEqual(next.widgets[0].w, 200);
+});

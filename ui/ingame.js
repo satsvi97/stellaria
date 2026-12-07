@@ -204,6 +204,7 @@ function renderPluginWidgets(byId) {
     entry.block.style.top = `${rect.y}px`;
     entry.block.style.width = `${rect.w}px`;
     entry.block.style.height = `${rect.h}px`;
+    entry.block.style.opacity = rect.opacity === undefined || rect.opacity === null ? '' : String(rect.opacity);
     postPluginState(entry.frame);
   }
 }
@@ -236,6 +237,7 @@ function renderWidgets(nextLayout, s) {
     el.style.top = `${w.y}px`;
     el.style.width = `${w.w}px`;
     el.style.height = `${w.h}px`;
+    el.style.opacity = w.opacity === undefined || w.opacity === null ? '' : String(w.opacity);
   }
   renderPluginWidgets(byId);
   renderContent(lastState.ingame);

@@ -208,6 +208,7 @@ const state = {
 let panel = null;
 let ingameWin = null;
 let debugWin = null;
+let overlayEditorWin = null;
 let tray = null;
 let lastGameAt = 0;
 let ingameManual = null; // null — показом управляет опрос, true/false — выбор игрока
@@ -631,8 +632,68 @@ function toggleIngame() {
   else ingameWin.hide();
 }
 
-function openDebugWindow() {
-  if (debugWin && !debugWin.isDestroyed()) {
+function overlayCatalog() {
+  const items = [
+    { id: 'clock', title: 'Часы', w: 120, h: 48 },
+    { id: 'stats', title: 'Статы', w: 260, h: 40 },
+    { id: 'items', title: 'Предметы', w: 320, h: 40 },
+    { id: 'timers', title: 'Таймеры', w: 280, h: 180 },
+  ];
+  for (const p of pluginWidgets) {
+    for (const w of p.overlay || []) {
+      items.push({
+        id: p.id + ':' + w.id,
+        title: w.title || w.id,
+        w: Number(w.w) || 240,
+        h: Number(w.h) || 90,
+      });
+    }
+  }
+  return items;
+}
+
+function openOverlayEditor() {
+  if (overlayEditorWin && !overlayEditorWin.isDestroyed()) {
+    overlayEditorWin.show();
+    overlayEditorWin.focus();
+    return;
+  }
+  const display = screen.getPrimaryDisplay();
+  overlayEditorWin = new BrowserWindow({
+    x: display.bounds.x,
+    y: display.bounds.y,
+    width: display.bounds.width,
+    height: display.bounds.height,
+    frame: false,
+    fullscreen: true,
+    backgroundColor: '#0b0712',
+    show: false,
+    webPreferences: { nodeIntegration: true, contextIsolation: false },
+  });
+  overlayEditorWin.loadFile(path.join(__dirname, 'ui', 'overlay-editor.html'));
+  overlayEditorWin.once('ready-to-show', () => overlayEditorWin.show());
+  overlayEditorWin.on('closed', () => (overlayEditorWin = null));
+}
+
+ipcMain.handle('overlay:editorOpen', () => {
+  openOverlayEditor();
+  return { ok: true };
+});
+ipcMain.handle('overlay:editorClose', () => {
+  if (overlayEditorWin && !overlayEditorWin.isDestroyed()) overlayEditorWin.close();
+  return { ok: true };
+});
+ipcMain.handle('overlay:editorData', () => {
+  const bg = appConfig.overlayBgPath ? overlayBgDataUrl(appConfig.overlayBgPath) : '';
+  return {
+    ok: true,
+    layout: appConfig.overlayLayout || migrateLayout(appConfig),
+    catalog: overlayCatalog(),
+    bg: bg || '',
+  };
+});
+
+function openDebugWindow() {  if (debugWin && !debugWin.isDestroyed()) {
     debugWin.show();
     debugWin.focus();
     return;
@@ -1639,14 +1700,14 @@ ipcMain.handle('overlay:layoutSave', (_e, raw) => {
   const widgets = base.widgets.map((b) => {
     const w = sent.get(b.id);
     if (!w) return b;
-    return clampWidget({ id: b.id, x: w.x, y: w.y, w: w.w, h: w.h }, layout);
+    return clampWidget({ id: b.id, x: w.x, y: w.y, w: w.w, h: w.h, opacity: Number.isFinite(w.opacity) ? Math.max(0.1, Math.min(1, w.opacity)) : undefined }, layout);
   });
   // Позиции виджетов плагинов хранятся в той же раскладке; новые id дописываем,
   // известные уже обновлены выше. Выключенный плагин запись не удаляет — вернётся на место.
   for (const id of pluginOverlayIds()) {
     const w = sent.get(id);
     if (!w || widgets.some((x) => x.id === id)) continue;
-    widgets.push(clampWidget({ id, x: w.x, y: w.y, w: w.w, h: w.h }, layout));
+    widgets.push(clampWidget({ id, x: w.x, y: w.y, w: w.w, h: w.h, opacity: w.opacity }, layout));
   }
   appConfig.overlayLayout = { w: size.w, h: size.h, widgets };
   state.overlayLayout = appConfig.overlayLayout;

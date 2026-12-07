@@ -97,7 +97,8 @@ function migrateLayout(cfg) {
 }
 
 function upsertWidget(layout, widget) {
-  const next = clampWidget(widget, layout);
+  const existing = (layout.widgets || []).find((w) => w && w.id === widget.id);
+  const next = clampWidget({ ...existing, ...widget }, layout);
   const widgets = layout.widgets.slice();
   const index = widgets.findIndex((w) => w.id === next.id);
   if (index === -1) widgets.push(next);
