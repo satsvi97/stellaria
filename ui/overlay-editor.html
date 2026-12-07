@@ -40,11 +40,22 @@
         transform-origin: top left;
       }
       .ow {
-        position: absolute; border: 1px dashed rgba(92,225,230,.75);
-        background: rgba(92,225,230,.10); border-radius: 6px; cursor: move;
-        overflow: hidden; touch-action: none;
+        position: absolute; border: 1px solid rgba(58,36,80,.95);
+        background: linear-gradient(180deg, rgba(22,16,34,.9), rgba(13,9,20,.94));
+        border-radius: 8px; cursor: move; overflow: hidden; touch-action: none;
+        will-change: transform;
       }
-      .ow.sel { border-color: var(--pink); outline: 2px solid rgba(255,123,198,.4); outline-offset: 1px; }
+      .ow.sel { outline: 2px dashed var(--pink); outline-offset: 2px; }
+      .ow .content {
+        position: absolute; inset: 0; padding: 6px 8px;
+        display: flex; flex-direction: column; justify-content: center; gap: 3px;
+        font-size: 11px; color: var(--text); overflow: hidden; pointer-events: none;
+      }
+      .ow .content b { color: var(--teal); font-family: Cinzel, serif; font-size: 15px; }
+      .ow .content .row { display: flex; flex-wrap: wrap; gap: 3px; }
+      .ow .content img { width: 22px; height: 22px; border-radius: 4px; }
+      .ow .content .tm { display: flex; justify-content: space-between; gap: 6px; font-size: 10px; color: var(--muted); }
+      .ow .content .tm b { font-size: 10px; color: var(--teal); }
       .ow .lbl {
         position: absolute; left: 0; top: 0; padding: 1px 6px; pointer-events: none;
         font-size: 10px; color: var(--teal); background: rgba(6,4,10,.78);

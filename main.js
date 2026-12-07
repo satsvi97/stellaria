@@ -372,6 +372,9 @@ async function poll() {
     await autoImportForChampSelect();
     state.overlayLayout = appConfig.overlayLayout;
     send('state', slimState());
+  if (overlayEditorWin && !overlayEditorWin.isDestroyed()) {
+    overlayEditorWin.webContents.send('overlay:state', { ingame: state.ingame });
+  }
   } finally {
     polling = false;
   }
@@ -671,8 +674,14 @@ function openOverlayEditor() {
     webPreferences: { nodeIntegration: true, contextIsolation: false },
   });
   overlayEditorWin.loadFile(path.join(__dirname, 'ui', 'overlay-editor.html'));
-  overlayEditorWin.once('ready-to-show', () => overlayEditorWin.show());
-  overlayEditorWin.on('closed', () => (overlayEditorWin = null));
+  overlayEditorWin.once('ready-to-show', () => {
+    overlayEditorWin.show();
+    overlayEditorWin.webContents.send('overlay:state', { ingame: state.ingame });
+  });
+  overlayEditorWin.on('closed', () => {
+    overlayEditorWin = null;
+    if (panel && !panel.isDestroyed()) panel.webContents.send('overlay:editorClosed');
+  });
 }
 
 ipcMain.handle('overlay:editorOpen', () => {
@@ -690,8 +699,10 @@ ipcMain.handle('overlay:editorData', () => {
     layout: appConfig.overlayLayout || migrateLayout(appConfig),
     catalog: overlayCatalog(),
     bg: bg || '',
+    ingame: state.ingame,
   };
 });
+ipcMain.handle('overlay:getLayout', () => appConfig.overlayLayout || migrateLayout(appConfig));
 
 function openDebugWindow() {  if (debugWin && !debugWin.isDestroyed()) {
     debugWin.show();

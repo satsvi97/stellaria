@@ -2482,6 +2482,12 @@ $('overlayClearBg').onclick = async () => {
 
 $('overlayOpenEditor').onclick = () => ipcRenderer.invoke('overlay:editorOpen');
 
+ipcRenderer.on('overlay:editorClosed', async () => {
+  const layout = await ipcRenderer.invoke('overlay:getLayout').catch(() => null);
+  if (layout) state.overlayLayout = layout;
+  if (!$('settingsModal').classList.contains('hidden')) renderOverlayEditor();
+});
+
 $('setOverlayW').addEventListener('input', () => {
   syncOverlayPreset();
   resizeOverlayPreview();

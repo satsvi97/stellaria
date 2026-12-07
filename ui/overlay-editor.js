@@ -18,6 +18,53 @@ let scale = 1;
 let history = [];
 let future = [];
 let opacityStart = null;
+let lastIngame = null;
+let moveFrame = 0;
+
+function mmss(seconds) {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function itemIcon(id) {
+  return `https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/${id}.png`;
+}
+
+function fillWidget(el, w) {
+  const content = el.querySelector('.content');
+  if (!content) return;
+  const g = lastIngame;
+  const me = g && g.me;
+  if (w.id === 'clock') {
+    content.innerHTML = `<b>${mmss(g && g.gameTime)}</b>`;
+    return;
+  }
+  if (w.id === 'stats') {
+    content.innerHTML = me
+      ? `<div><b>${me.kills}/${me.deaths}/${me.assists}</b> · CS ${me.cs} · ур. ${me.level}</div>`
+      : '<div class="muted">Статы появятся в игре</div>';
+    return;
+  }
+  if (w.id === 'items') {
+    const ids = (me && me.itemIds) || [];
+    content.innerHTML = ids.length
+      ? `<div class="row">${ids.map((id) => `<img src="${itemIcon(id)}" alt="">`).join('')}</div>`
+      : '<div class="muted">Предметы появятся в игре</div>';
+    return;
+  }
+  if (w.id === 'timers') {
+    const timers = (g && g.timers) || [];
+    content.innerHTML = timers.length
+      ? timers.map((t) => `<div class="tm"><span>${t.label}</span><b>${t.value || ''}</b></div>`).join('')
+      : '<div class="muted">Таймеры появятся в игре</div>';
+    return;
+  }
+  content.innerHTML = '<div class="muted">Виджет плагина</div>';
+}
+
+function updateContents() {
+  for (const el of canvas.children) fillWidget(el, layout.widgets.find((w) => w.id === el.dataset.id));
+}
 
 function titleOf(id) {
   const found = catalog.find((item) => item.id === id);
@@ -41,7 +88,7 @@ function updateHistory() {
 }
 
 function fit() {
-  const pad = 24;
+  const pad = 2;
   scale = Math.min(
     (stage.clientWidth - pad * 2) / layout.w,
     (stage.clientHeight - pad * 2) / layout.h
@@ -55,7 +102,19 @@ function fit() {
 
 function select(id) {
   selected = id;
-  render();
+  for (const el of canvas.children) {
+    if (el.dataset && el.dataset.id) el.classList.toggle('sel', el.dataset.id === id);
+  }
+  updateControls();
+}
+
+function updateControls() {
+  delBtn.disabled = !selected;
+  const current = layout.widgets.find((w) => w.id === selected);
+  opacity.disabled = !current;
+  opacity.value = String(Math.round(((current && current.opacity !== undefined ? current.opacity : 1) * 100)));
+  opacityVal.textContent = opacity.value + '%';
+  updateHistory();
 }
 
 function render() {
@@ -64,12 +123,16 @@ function render() {
   for (const w of layout.widgets) {
     const el = document.createElement('div');
     el.className = 'ow' + (w.id === selected ? ' sel' : '');
-    el.style.left = w.x * scale + 'px';
-    el.style.top = w.y * scale + 'px';
+    el.style.transform = `translate3d(${w.x * scale}px, ${w.y * scale}px, 0)`;
     el.style.width = w.w * scale + 'px';
     el.style.height = w.h * scale + 'px';
     el.style.opacity = w.opacity === undefined ? '1' : String(w.opacity);
     el.dataset.id = w.id;
+
+    const content = document.createElement('div');
+    content.className = 'content';
+    el.appendChild(content);
+    fillWidget(el, w);
 
     const label = document.createElement('span');
     label.className = 'lbl';
@@ -92,8 +155,12 @@ function render() {
       const move = (ev) => {
         w.x = Math.round(Math.max(0, Math.min(layout.w - w.w, ox + (ev.clientX - sx) / scale)));
         w.y = Math.round(Math.max(0, Math.min(layout.h - w.h, oy + (ev.clientY - sy) / scale)));
-        el.style.left = w.x * scale + 'px';
-        el.style.top = w.y * scale + 'px';
+        if (!moveFrame) {
+          moveFrame = requestAnimationFrame(() => {
+            el.style.transform = `translate3d(${w.x * scale}px, ${w.y * scale}px, 0)`;
+            moveFrame = 0;
+          });
+        }
       };
       const up = () => {
         window.removeEventListener('pointermove', move);
@@ -128,12 +195,7 @@ function render() {
 
     canvas.appendChild(el);
   }
-  delBtn.disabled = !selected;
-  const current = layout.widgets.find((w) => w.id === selected);
-  opacity.disabled = !current;
-  opacity.value = String(Math.round(((current && current.opacity !== undefined ? current.opacity : 1) * 100)));
-  opacityVal.textContent = opacity.value + '%';
-  updateHistory();
+  updateControls();
 }
 
 function fillAdd() {
@@ -262,6 +324,7 @@ window.addEventListener('resize', render);
   const data = await ipcRenderer.invoke('overlay:editorData');
   layout = data.layout;
   catalog = data.catalog || [];
+  lastIngame = data.ingame || null;
   if (data.bg) {
     scene.style.backgroundImage = `url("${data.bg}")`;
     scene.style.backgroundSize = 'contain';
@@ -270,3 +333,8 @@ window.addEventListener('resize', render);
   fillAdd();
   render();
 })();
+
+ipcRenderer.on('overlay:state', (_e, s) => {
+  lastIngame = s && s.ingame ? s.ingame : null;
+  updateContents();
+});
