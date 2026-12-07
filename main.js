@@ -2,7 +2,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const { execFileSync } = require('node:child_process');
-const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol, dialog, clipboard } = require('electron');
 
 const { LcuClient, findLeagueLockfile } = require('./src/lcu');
 const { applyRunes } = require('./src/apply');
@@ -32,6 +32,8 @@ const { pluginFilePath } = require('./src/plugin-file');
 const { installPlugin, targetDir, githubUrl } = require('./src/plugin-install');
 const { normalizeGuides, guidesFor } = require('./src/guides');
 const { checkForUpdate, prepareUpdate, launchHelper } = require('./src/updater');
+const logger = require('./src/logger');
+logger.install();
 
 // Схема для файлов плагинов: без привилегии standard iframe не отрисует её содержимое.
 // Регистрация — строго до app.whenReady.
@@ -118,7 +120,7 @@ try {
   const cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8').replace(/^\uFEFF/, ''));
   appConfig = cfg;
   configLoaded = true;
-  console.log('[riot] config:', CONFIG_PATH, 'key:', cfg.riotApiKey ? cfg.riotApiKey.slice(0, 10) + '...' + cfg.riotApiKey.slice(-4) : 'нет');
+  console.log('[riot] config:', CONFIG_PATH, 'key:', cfg.riotApiKey ? 'задан' : 'нет');
   if (cfg.riotApiKey) riot = new RiotApi({ apiKey: cfg.riotApiKey, platform: cfg.platform, region: cfg.region });
   try {
     fs.copyFileSync(CONFIG_PATH, CONFIG_PATH + '.bak');
@@ -205,6 +207,7 @@ const state = {
 
 let panel = null;
 let ingameWin = null;
+let debugWin = null;
 let tray = null;
 let lastGameAt = 0;
 let ingameManual = null; // null — показом управляет опрос, true/false — выбор игрока
@@ -290,11 +293,15 @@ async function poll() {
   if (polling) return;
   polling = true;
   try {
+    const wasConnected = state.clientConnected;
     try {
       const summoner = await lcu.get('/lol-summoner/v1/current-summoner');
       state.summoner = summoner;
       state.clientConnected = true;
       state.error = configError || null;
+      if (!wasConnected && summoner) {
+        console.log('[lcu] профиль подключён:', summoner.gameName + '#' + summoner.tagLine, 'lockfile:', findLeagueLockfile());
+      }
       if (!state.title) {
         try {
           const summary = await lcu.get('/lol-challenges/v1/summary-player-data/local-player');
@@ -304,6 +311,7 @@ async function poll() {
         }
       }
     } catch {
+      if (state.clientConnected) console.log('[lcu] клиент отключён');
       state.clientConnected = false;
       state.summoner = null;
     }
@@ -604,6 +612,56 @@ function toggleIngame() {
   else ingameWin.hide();
 }
 
+function openDebugWindow() {
+  if (debugWin && !debugWin.isDestroyed()) {
+    debugWin.show();
+    debugWin.focus();
+    return;
+  }
+  debugWin = new BrowserWindow({
+    width: 980,
+    height: 640,
+    title: 'Stellaria — лог',
+    icon: APP_ICON,
+    autoHideMenuBar: true,
+    webPreferences: { nodeIntegration: true, contextIsolation: false },
+  });
+  debugWin.loadFile(path.join(__dirname, 'ui', 'debug.html'));
+  debugWin.on('closed', () => (debugWin = null));
+}
+
+function debugInfo() {
+  const lockfile = findLeagueLockfile();
+  return {
+    version: app.getVersion(),
+    packaged: app.isPackaged,
+    build: localBuildInfo(),
+    userData: app.getPath('userData'),
+    plugins: pluginWidgets.length,
+    lockfile,
+    lockfileExists: fs.existsSync(lockfile),
+    summoner: state.summoner
+      ? { name: state.summoner.gameName, tag: state.summoner.tagLine, level: state.summoner.summonerLevel }
+      : null,
+    phase: state.ingame ? 'в игре' : state.champSelect.active ? 'выбор чемпиона' : state.clientConnected ? 'клиент подключён' : 'нет связи',
+  };
+}
+
+logger.onEntry((entry) => {
+  if (debugWin && !debugWin.isDestroyed()) debugWin.webContents.send('debug:log', entry);
+});
+
+ipcMain.handle('debug:open', () => {
+  openDebugWindow();
+  return { ok: true };
+});
+ipcMain.handle('debug:logs', () => logger.entries());
+ipcMain.handle('debug:info', () => debugInfo());
+ipcMain.handle('debug:clear', () => {
+  logger.clear();
+  return { ok: true };
+});
+
 function createTray() {
   const iconPath = path.join(__dirname, 'assets', 'tray.png');
   const icon = nativeImage.createFromPath(iconPath);
@@ -613,6 +671,13 @@ function createTray() {
     tray.setContextMenu(
       Menu.buildFromTemplate([
         { label: 'Показать Stellaria', click: () => (panel ? panel.show() : createPanel()) },
+        {
+          label: 'Отладка',
+          submenu: [
+            { label: 'Открыть лог', click: openDebugWindow },
+            { label: 'Скопировать диагностику', click: () => clipboard.writeText(JSON.stringify(debugInfo(), null, 2)) },
+          ],
+        },
         { label: 'Окно в игре', click: toggleIngame },
         { label: 'Двигать окно в игре (15 сек)', click: makeIngameMovable },
         { type: 'separator' },

@@ -2483,6 +2483,13 @@ $('setOverlayH').addEventListener('input', resizeOverlayPreview);
 
 $('updateLater').onclick = () => $('updateBanner').classList.add('hidden');
 
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') {
+    e.preventDefault();
+    ipcRenderer.invoke('debug:open');
+  }
+});
+
 ipcRenderer.invoke('update:check').then((res) => {
   if (!res || !res.ok || !res.available) return;
   const when = res.updatedAt ? new Date(res.updatedAt).toLocaleString('ru-RU') : '';
