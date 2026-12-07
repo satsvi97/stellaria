@@ -1,5 +1,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
+const { execFileSync } = require('node:child_process');
 const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol, dialog } = require('electron');
 
 const { LcuClient } = require('./src/lcu');
@@ -29,6 +31,7 @@ const { scanPlugins, mergePluginConfig, parseGithubUrl } = require('./src/plugin
 const { pluginFilePath } = require('./src/plugin-file');
 const { installPlugin, targetDir, githubUrl } = require('./src/plugin-install');
 const { normalizeGuides, guidesFor } = require('./src/guides');
+const { checkForUpdate, prepareUpdate, launchHelper } = require('./src/updater');
 
 // Схема для файлов плагинов: без привилегии standard iframe не отрисует её содержимое.
 // Регистрация — строго до app.whenReady.
@@ -1597,6 +1600,51 @@ ipcMain.handle('overlay:bgClear', () => {
   delete appConfig.overlayBgPath;
   saveConfig();
   return { ok: true };
+});
+
+function localBuildInfo() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(__dirname, 'build.json'), 'utf8'));
+  } catch {
+    return { channel: 'dev', commit: 'dev' };
+  }
+}
+
+ipcMain.handle('update:check', async () => {
+  const build = localBuildInfo();
+  if (!app.isPackaged || build.channel !== 'nightly' || !build.commit) {
+    return { ok: false, reason: 'not-nightly' };
+  }
+  return checkForUpdate({ localCommit: build.commit });
+});
+
+ipcMain.handle('update:apply', async () => {
+  const build = localBuildInfo();
+  if (!app.isPackaged || build.channel !== 'nightly' || !build.commit) {
+    return { ok: false, error: 'not-nightly' };
+  }
+  const check = await checkForUpdate({ localCommit: build.commit });
+  if (!check.ok || !check.available) return { ok: false, error: 'no-update' };
+  const tmpRoot = path.join(os.tmpdir(), 'stellaria-update-' + Date.now());
+  try {
+    const prepared = await prepareUpdate({
+      url: check.url,
+      digest: check.digest,
+      tmpRoot,
+      execFileSync,
+    });
+    launchHelper({
+      helper: prepared.helper,
+      stage: prepared.stage,
+      dest: path.dirname(process.execPath),
+      exe: process.execPath,
+      pid: process.pid,
+    });
+    setTimeout(() => app.quit(), 800);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 });
 
 app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');

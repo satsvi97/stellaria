@@ -32,6 +32,11 @@ jobs:
         continue-on-error: true
         run: npm test
 
+      - name: Build marker
+        shell: pwsh
+        run: |
+          @{ channel = 'nightly'; commit = "$env:GITHUB_SHA"; builtAt = (Get-Date).ToUniversalTime().ToString("o") } | ConvertTo-Json | Set-Content -Path build.json -Encoding utf8
+
       - name: Package
         run: npm run dist
 

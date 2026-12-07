@@ -1397,8 +1397,7 @@ body.locked { overflow: hidden; }
 }
 .overlay-editor-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 
-/* ——— главное меню: крупные кнопки */
-.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+/* ——— главное меню: крупные кнопки */.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
 .tabs button {
   font-size: 14px; padding: 9px 18px; border-radius: 12px;
   background: #161022; border: 1px solid var(--line); color: var(--muted);
@@ -1415,3 +1414,17 @@ body.locked { overflow: hidden; }
   background: #ff7bc6; border: 1px solid #ff9ad6; color: #2a0b1e; font-weight: 700;
 }
 body.edit-mode .edit-done { display: block; }
+
+/* ——— баннер обновления nightly */
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: #2a1440;
+  border-bottom: 1px solid var(--pink);
+  font-size: 12px;
+  color: var(--text);
+}
+.update-banner.hidden { display: none; }
+.update-banner span { flex: 1; }

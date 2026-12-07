@@ -2481,6 +2481,31 @@ $('overlayClearBg').onclick = async () => {
 $('setOverlayW').addEventListener('input', resizeOverlayPreview);
 $('setOverlayH').addEventListener('input', resizeOverlayPreview);
 
+$('updateLater').onclick = () => $('updateBanner').classList.add('hidden');
+
+ipcRenderer.invoke('update:check').then((res) => {
+  if (!res || !res.ok || !res.available) return;
+  const when = res.updatedAt ? new Date(res.updatedAt).toLocaleString('ru-RU') : '';
+  $('updateText').textContent = 'Доступна новая тестовая сборка' + (when ? ' от ' + when : '');
+  $('updateBanner').classList.remove('hidden');
+});
+
+$('updateApply').onclick = async () => {
+  const btn = $('updateApply');
+  btn.disabled = true;
+  btn.textContent = 'Скачиваю…';
+  $('updateText').textContent = 'Скачиваю обновление… не закрывай приложение';
+  const res = await ipcRenderer.invoke('update:apply').catch((e) => ({ ok: false, error: e.message }));
+  if (res && res.ok) {
+    btn.textContent = 'Перезапускаю…';
+    $('updateText').textContent = 'Готово, перезапускаюсь…';
+  } else {
+    btn.disabled = false;
+    btn.textContent = 'Обновить';
+    $('updateText').textContent = 'Не удалось обновить: ' + ((res && res.error) || 'ошибка');
+  }
+};
+
 $('settingsSave').onclick = async () => {  const patch = {
     animations: $('setAnim').value === 'on',
     autoRunes: $('setAutoRunes').checked,
