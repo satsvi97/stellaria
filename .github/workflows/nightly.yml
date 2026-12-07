@@ -1,0 +1,49 @@
+name: Nightly build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Package
+        run: npm run dist
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path 'dist/Stellaria-win32-x64/*' -DestinationPath 'dist/Stellaria-win32-x64.zip' -Force
+
+      - name: Publish nightly
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view nightly *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create nightly --prerelease --title "Nightly" --notes "Свежая сборка из main."
+          }
+          gh release upload nightly dist/Stellaria-win32-x64.zip --clobber
+          gh release edit nightly --notes "Свежая сборка из main. Коммит $env:GITHUB_SHA. Может быть нестабильной — это тестовая версия до релиза."
