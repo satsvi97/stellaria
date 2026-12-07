@@ -37,3 +37,17 @@ test('unknown player does not crash', () => {
   const r = normalizeIngame({ gameTime: 30, gameMode: 'CLASSIC' }, { activePlayer: { summonerName: 'нет' }, allPlayers: [] });
   assert.strictEqual(r.me, null);
 });
+
+test('находит игрока, когда activePlayer отдаёт Riot ID с тегом', () => {
+  const r = normalizeIngame(
+    { gameTime: 300, gameMode: 'CLASSIC' },
+    {
+      activePlayer: { summonerName: 'Vladik#EUW', riotId: 'Vladik#EUW' },
+      allPlayers: [
+        { summonerName: 'Vladik', scores: { kills: 4, deaths: 2, assists: 6, creepScore: 120 }, level: 9, items: [{ itemID: 1001 }] },
+      ],
+    }
+  );
+  assert.strictEqual(r.me.cs, 120);
+  assert.strictEqual(r.me.kills, 4);
+});

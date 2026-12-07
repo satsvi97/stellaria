@@ -228,6 +228,18 @@
               <span><b>Включить оверлей</b><small>Отдельное окно поверх игры. Сейчас выключен — пока не отполируем</small></span>
               <input type="checkbox" id="setOverlayEnabled" class="switch" />
             </label>
+            <label class="field">
+              <span>Размер оверлея</span>
+              <select id="setOverlayPreset">
+                <option value="">Свой размер</option>
+                <option value="1280x720">1280×720 · HD</option>
+                <option value="1366x768">1366×768 · ноутбук</option>
+                <option value="1600x900">1600×900 · HD+</option>
+                <option value="1920x1080">1920×1080 · Full HD</option>
+                <option value="2560x1440">2560×1440 · 2K</option>
+              </select>
+            </label>
+            <div class="muted small">Поверх игры оверлей виден только в режиме League «Оконный без рамок»: полноэкранный режим всегда перекрывает сторонние окна.</div>
             <div class="field-row">
               <label class="field">
                 <span data-i18n="set_overlay_w">Ширина оверлея</span>

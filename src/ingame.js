@@ -7,9 +7,21 @@ function shouldShowIngame(gamestats) {
 function normalizeIngame(gamestats, playerlist, events = []) {
   const gameMode = (gamestats && gamestats.gameMode) || 'UNKNOWN';
   const gameTime = Number((gamestats && gamestats.gameTime) || 0);
-  const active = (playerlist && playerlist.activePlayer && playerlist.activePlayer.summonerName) || null;
+  const activeObj = (playerlist && playerlist.activePlayer) || {};
   const all = (playerlist && playerlist.allPlayers) || [];
-  const mine = all.find((p) => p.summonerName === active) || null;
+
+  // В Live Client Data activePlayer может отдавать Riot ID с тегом, а allPlayers —
+  // только имя. Сравниваем без тега и регистра, иначе свои статы и предметы пустые.
+  const base = (value) => String(value || '').split('#')[0].trim().toLowerCase();
+  const activeKeys = [activeObj.summonerName, activeObj.riotId, activeObj.riotIdGameName]
+    .map(base)
+    .filter(Boolean);
+  const matches = (p) => [p.summonerName, p.riotId, p.riotIdGameName]
+    .map(base)
+    .filter(Boolean)
+    .some((value) => activeKeys.includes(value));
+
+  const mine = all.find(matches) || null;
 
   const me = mine
     ? {

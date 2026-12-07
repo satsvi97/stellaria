@@ -2368,6 +2368,7 @@ async function openSettings() {
   $('setOverlayEnabled').checked = cfg.overlayEnabled;
   $('setOverlayW').value = cfg.overlayW;
   $('setOverlayH').value = cfg.overlayH;
+  syncOverlayPreset();
 
   await loadThemesCache();
   fillThemeSelect();
@@ -2481,8 +2482,30 @@ $('overlayClearBg').onclick = async () => {
   $('overlayEditorHint').textContent = 'Фон сброшен';
 };
 
-$('setOverlayW').addEventListener('input', resizeOverlayPreview);
-$('setOverlayH').addEventListener('input', resizeOverlayPreview);
+$('setOverlayW').addEventListener('input', () => {
+  syncOverlayPreset();
+  resizeOverlayPreview();
+});
+$('setOverlayH').addEventListener('input', () => {
+  syncOverlayPreset();
+  resizeOverlayPreview();
+});
+
+$('setOverlayPreset').onchange = () => {
+  const value = $('setOverlayPreset').value;
+  if (!value) return;
+  const parts = value.split('x').map(Number);
+  if (!parts[0] || !parts[1]) return;
+  $('setOverlayW').value = parts[0];
+  $('setOverlayH').value = parts[1];
+  resizeOverlayPreview();
+};
+
+function syncOverlayPreset() {
+  const value = $('setOverlayW').value + 'x' + $('setOverlayH').value;
+  const known = [...$('setOverlayPreset').options].some((opt) => opt.value === value);
+  $('setOverlayPreset').value = known ? value : '';
+}
 
 $('updateLater').onclick = () => $('updateBanner').classList.add('hidden');
 
