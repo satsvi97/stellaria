@@ -30,8 +30,9 @@ function validateTheme(raw) {
   const background = raw.background === undefined ? [] : raw.background;
   if (!Array.isArray(background)) return { ok: false, error: 'background должен быть массивом строк' };
   const layers = background.filter((layer) => typeof layer === 'string' && BACKGROUND.test(layer));
+  const css = typeof raw.css === 'string' ? raw.css.trim().slice(0, 50000) : '';
 
-  return { ok: true, theme: { name, colors, background: layers } };
+  return { ok: true, theme: { name, colors, background: layers, css } };
 }
 
 function slugFromName(name) {

@@ -1296,6 +1296,12 @@ body.locked { overflow: hidden; }
 .dash-title { font-family: Cinzel, serif; font-size: 20px; color: var(--text); }
 .dash-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .dash-links button { font-size: 12px; padding: 7px 12px; }
+.theme-css {
+  width: 100%; min-height: 170px; resize: vertical;
+  font-family: Consolas, "Courier New", monospace; font-size: 12px; line-height: 1.5;
+  padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: #0d0914; color: var(--text);
+}
 .dash-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; position: relative; }
 .dash-mode { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
 .dash-add-list {

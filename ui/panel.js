@@ -2030,11 +2030,13 @@ function themeFromEditor() {
     name: $('themeName').value.trim(),
     colors,
     background: (themeDraft && themeDraft.background) || [],
+    css: $('themeCss').value,
   };
 }
 
 function fillThemeEditor(theme) {
   $('themeName').value = (theme && theme.name) || '';
+  $('themeCss').value = (theme && theme.css) || '';
   for (const input of themeColorInputs()) input.value = fullHex((theme.colors || {})[input.dataset.color], '#000000');
 }
 
@@ -2086,8 +2088,8 @@ function selectTheme(file) {
   $('setTheme').value = theme ? file : '';
   applyTheme(theme);
   themeDraft = theme
-    ? { file, name: theme.name, colors: { ...theme.colors }, background: theme.background }
-    : { file: null, name: '', colors: currentThemeColors(), background: [] };
+    ? { file, name: theme.name, colors: { ...theme.colors }, background: theme.background, css: theme.css || '' }
+    : { file: null, name: '', colors: currentThemeColors(), background: [], css: '' };
   fillThemeEditor(themeDraft);
   fillThemeList();
   $('themeHint').textContent = '';
@@ -2120,13 +2122,14 @@ async function deleteThemeFile(file) {
 }
 
 $('themeNew').onclick = () => {
-  const base = themeDraft || { name: '', colors: currentThemeColors(), background: [] };
+  const base = themeDraft || { name: '', colors: currentThemeColors(), background: [], css: '' };
   themeDraft = {
     file: null, // копия текущей темы, имя файла даст main по названию
     isNew: true,
     name: (base.name || t('theme_builtin')) + ' — ' + t('theme_copy'),
     colors: { ...base.colors },
     background: base.background || [],
+    css: base.css || '',
   };
   $('setTheme').value = '';
   fillThemeEditor(themeDraft);
@@ -2148,6 +2151,7 @@ $('themeSave').onclick = async () => {
     name: draft.name,
     colors: draft.colors,
     background: draft.background,
+    css: draft.css,
   });
   if (!res.ok) {
     $('themeHint').textContent = res.error;
@@ -2179,6 +2183,11 @@ for (const input of themeColorInputs()) {
     applyTheme(themeDraft); // цвет виден сразу, на диск — только по «Сохранить»
   };
 }
+
+$('themeCss').addEventListener('input', () => {
+  themeDraft = themeFromEditor();
+  applyTheme(themeDraft);
+});
 
 const OVERLAY_DEFAULTS = {
   w: 640,

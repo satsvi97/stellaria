@@ -132,3 +132,11 @@ test('имя файла без .json получает расширение и о
   assert.deepStrictEqual(readThemes(dir), []);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('CSS темы сохраняется и обрезается до 50k', () => {
+  const ok = validateTheme(theme({ css: '.card { color: red; }' }));
+  assert.strictEqual(ok.ok, true);
+  assert.strictEqual(ok.theme.css, '.card { color: red; }');
+  const long = validateTheme(theme({ css: 'a'.repeat(60000) }));
+  assert.strictEqual(long.theme.css.length, 50000);
+});
