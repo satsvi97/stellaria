@@ -153,10 +153,6 @@ header, main { position: relative; z-index: 2; }
   to { transform: translate3d(55px, 95px, 0) scale(1.04); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dust span { animation: none; }
-}
-
 button {
   font: inherit;
   color: var(--text);
