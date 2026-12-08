@@ -320,6 +320,27 @@ async function fetchChampionStats(championKey, query) {
 }
 
 async function fetchBuild(championKey, role, patch, cacheDir) {
+  if (role === 'mayhem') {
+    // Руны/скиллы/статы — из ARAM-страницы, предметы — из Mayhem-сборки OP.GG.
+    const base = await fetchBuild(championKey, 'aram', patch, cacheDir);
+    let mayhemItems = null;
+    try {
+      const { fetchMayhemBuild } = require('./mayhem');
+      mayhemItems = await fetchMayhemBuild(championKey, cacheDir);
+    } catch {}
+    const build = {
+      ...base,
+      role: 'mayhem',
+      isAram: true,
+      isMayhem: true,
+      items: (mayhemItems && mayhemItems.items) || base.items,
+      source: mayhemItems ? 'op.gg (Mayhem) + lolalytics (ARAM)' : base.source,
+      sourceDate: new Date().toISOString(),
+    };
+    fs.mkdirSync(path.join(cacheDir, patch), { recursive: true });
+    fs.writeFileSync(path.join(cacheDir, patch, `${championKey}-mayhem.json`), JSON.stringify(build, null, 2), 'utf8');
+    return build;
+  }
   const lane = LANES[role] || 'middle';
   const isAram = role === 'aram';
   const url = isAram

@@ -60,7 +60,7 @@ test('ARAM queue gives the aram role, not a lane', () => {
 
 test('ARAM Mayhem is marked separately from plain ARAM', () => {
   const s = parseSession({ queueId: 2400, myTeam: [{ championId: 0, assignedPosition: '' }], theirTeam: [] });
-  assert.strictEqual(s.myRole, 'aram');
+  assert.strictEqual(s.myRole, 'mayhem');
   assert.strictEqual(s.isMayhem, true);
 });
 

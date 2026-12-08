@@ -7,6 +7,7 @@ const ROLES = [
   ['bottom', 'Бот'],
   ['support', 'Саппорт'],
   ['aram', 'ARAM'],
+  ['mayhem', 'ARAM Mayhem'],
 ];
 
 const state = { catalog: { patch: null, champions: [], runeTrees: [], items: {} }, pick: { alias: null, role: 'middle', mayhem: false }, cfg: { rail: [] } };
@@ -348,7 +349,7 @@ function expandItemComponents(ids) {
 function renderCatalog() {
   const roles = $('roles');
   roles.innerHTML = '';
-  const ICON_FILE = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'utility', aram: 'fill' };
+  const ICON_FILE = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'utility', aram: 'fill', mayhem: 'fill' };
   for (const [key, label] of ROLES) {
     const b = document.createElement('button');
     b.title = label;
@@ -771,9 +772,11 @@ async function renderBuild(build) {
   }
 
   renderCounters(build.counters);
-  $('buildNote').textContent = build.role === 'aram'
-    ? 'Билд для ARAM: предметы и порядок умений с lolalytics ARAM.' + (build.runes ? '' : ' Руны сайт не отдал.')
-    : 'Порядок покупки — слева направо. Мелкие иконки под предметом — из чего он собирается.';
+  $('buildNote').textContent = build.role === 'mayhem'
+    ? 'Билд ARAM Mayhem: предметы с OP.GG Mayhem, руны и умения с lolalytics ARAM.' + (build.runes ? '' : ' Руны сайт не отдал.')
+    : build.role === 'aram'
+      ? 'Билд для ARAM: предметы и порядок умений с lolalytics ARAM.' + (build.runes ? '' : ' Руны сайт не отдал.')
+      : 'Порядок покупки — слева направо. Мелкие иконки под предметом — из чего он собирается.';
   renderMayhemAugments(build);
   $('notice').textContent = '';
 
@@ -798,7 +801,7 @@ async function renderMayhemAugments(build) {
   const list = $('mayhemAugmentsList');
   const meta = $('mayhemAugmentsMeta');
   if (!box || !list) return;
-  const show = build.role === 'aram' && state.pick.mayhem;
+  const show = build.role === 'mayhem' || (build.role === 'aram' && state.pick.mayhem);
   box.classList.toggle('hidden', !show);
   if (!show) {
     list.innerHTML = '';
@@ -837,7 +840,7 @@ async function loadBuild(options = {}) {
   state.pick.alias = champ.alias;
   // Роль из клиента (или ARAM) важнее «типовой» роли чемпиона.
   const inAram = Boolean(lastState && lastState.champSelect && lastState.champSelect.isAram);
-  const keepAram = state.pick.role === 'aram' && inAram;
+  const keepAram = (state.pick.role === 'aram' || state.pick.role === 'mayhem') && inAram;
   if (prevAlias !== champ.alias && !options.keepRole && !keepAram) {
     const roleRes = await ipcRenderer.invoke('wiki:default-role', champ.alias).catch(() => null);
     if (roleRes && roleRes.ok && roleRes.role) {
@@ -953,7 +956,7 @@ function restorePick() {
   if (!champ) return;
   state.pick.alias = champ.alias;
   // ARAM — состояние текущего матча, а не постоянная роль для билда
-  if (saved.role && saved.role !== 'aram') state.pick.role = saved.role;
+  if (saved.role && saved.role !== 'aram' && saved.role !== 'mayhem') state.pick.role = saved.role;
   state.pick.mayhem = saved.mayhem === true;
   $('champSearch').value = champ.name;
   renderCatalog();

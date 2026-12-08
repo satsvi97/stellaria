@@ -30,8 +30,8 @@ function parseSession(session) {
 
   return {
     active: Boolean(session && (myTeam.length || theirTeam.length)),
-    // В ARAM линии нет, но сборка должна быть ARAM-ной.
-    myRole: isAram ? 'aram' : (POSITIONS[me.assignedPosition] || null),
+    // В ARAM линии нет, но сборка должна быть ARAM-ной (в Mayhem — отдельной).
+    myRole: isMayhem ? 'mayhem' : isAram ? 'aram' : (POSITIONS[me.assignedPosition] || null),
     queueId,
     isAram,
     isMayhem,

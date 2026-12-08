@@ -269,7 +269,7 @@ document.addEventListener('mousemove', (e) => {
     return;
   }
   const el = document.elementFromPoint(e.clientX, e.clientY);
-  setHot(Boolean(el && el.closest && el.closest('.plugin-widget.interactive')));
+  setHot(Boolean(el && el.closest && el.closest('.plugin-widget.interactive, .overlay-tool')));
 });
 document.addEventListener('mouseleave', () => setHot(false));
 
@@ -391,6 +391,7 @@ document.addEventListener('keydown', (e) => {
 
 $('editDone').onclick = () => ipcRenderer.invoke('overlay:editMode', false);
 $('editPin').onclick = () => ipcRenderer.invoke('overlay:pin');
+$('overlayTool').onclick = () => ipcRenderer.invoke('overlay:editorOpen');
 
 ipcRenderer.on('overlayEdit', (_e, on) => setEditMode(on));
 ipcRenderer.on('overlayMovable', (_e, on) => {

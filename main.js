@@ -727,8 +727,10 @@ function overlayCatalog() {
 
 function openOverlayEditor() {
   if (overlayEditorWin && !overlayEditorWin.isDestroyed()) {
+    overlayEditorWin.setAlwaysOnTop(true, 'screen-saver');
     overlayEditorWin.show();
     overlayEditorWin.focus();
+    try { overlayEditorWin.moveTop(); } catch {}
     return;
   }
   const display = screen.getPrimaryDisplay();
@@ -739,13 +741,18 @@ function openOverlayEditor() {
     height: display.bounds.height,
     frame: false,
     fullscreen: true,
+    alwaysOnTop: true,
     backgroundColor: '#0b0712',
     show: false,
     webPreferences: { nodeIntegration: true, contextIsolation: false },
   });
+  overlayEditorWin.setAlwaysOnTop(true, 'screen-saver');
+  overlayEditorWin.setVisibleOnAllWorkspaces(true);
   overlayEditorWin.loadFile(path.join(__dirname, 'ui', 'overlay-editor.html'));
   overlayEditorWin.once('ready-to-show', () => {
+    overlayEditorWin.setAlwaysOnTop(true, 'screen-saver');
     overlayEditorWin.show();
+    overlayEditorWin.focus();
     overlayEditorWin.webContents.send('overlay:state', { ingame: state.ingame });
   });
   overlayEditorWin.on('closed', () => {
@@ -2201,7 +2208,7 @@ app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
     }
   }
   // Полный редактор с удалением виджетов и одной кнопкой сохранения.
-  for (const accel of ['Control+Alt+E', 'Control+Shift+E']) {
+  for (const accel of ['Control+Alt+E', 'Control+Shift+E', 'Control+F8']) {
     if (!globalShortcut.register(accel, () => {
       if (overlayEditorWin && !overlayEditorWin.isDestroyed()) {
         overlayEditorWin.show();

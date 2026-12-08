@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { mayhemSlug, parseAugmentCards } = require('../src/mayhem');
+const { mayhemSlug, parseAugmentCards, parseOpggBuild } = require('../src/mayhem');
 
 const html = `
 <a href="/augments/bees/" class="x"><img src="/augments/bees.webp" alt="BEES!!!"><div>
@@ -17,6 +17,25 @@ test('mayhem slug maps Data Dragon MonkeyKing to wukong', () => {
   assert.strictEqual(mayhemSlug('MonkeyKing'), 'wukong');
   assert.strictEqual(mayhemSlug('Ashe'), 'ashe');
   assert.strictEqual(mayhemSlug(''), '');
+});
+
+test('parseOpggBuild берёт старт, ботинки и первое ядро', () => {
+  const opgg = `
+<table><caption>Items Table</caption>
+<tr><td><img src="https://x/item/1038.png" alt="B. F. Sword"><img src="https://x/item/2003.png" alt="Health Potion"></td></tr>
+<tr><td><img src="https://x/item/1038.png" alt="B. F. Sword"></td></tr>
+</table>
+<table><caption>Boots Table</caption>
+<tr><td><img src="https://x/item/3006.png" alt="Berserker's Greaves"></td></tr>
+</table>
+<table><caption>Builds Table</caption>
+<tr><td><img src="https://x/item/3032.png"><img src="https://x/item/6675.png"><img src="https://x/item/3031.png"></td></tr>
+<tr><td><img src="https://x/item/3036.png"></td></tr>
+</table>`;
+  const build = parseOpggBuild(opgg);
+  assert.deepStrictEqual(build.start, [1038, 2003]);
+  assert.deepStrictEqual(build.core, [3006, 3032, 6675, 3031]);
+  assert.ok(build.alternatives.includes(3036));
 });
 
 test('parseAugmentCards читает тир, редкость и появление', () => {
