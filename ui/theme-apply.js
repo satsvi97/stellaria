@@ -76,6 +76,8 @@ function applyTheme(theme) {
 
   THEME_VARS.forEach((name) => document.documentElement.style.setProperty(name, colors[name.slice(2)]));
   document.body.style.background = layers.length ? layers.join(', ') : '';
+  // фон темы тоже не должен ездить вместе с высотой страницы
+  document.body.style.backgroundAttachment = 'fixed';
   applyThemeCss(theme.css);
   applyAppearance(theme);
   return true;
