@@ -51,12 +51,22 @@
     const deathsEl = document.getElementById('deaths');
     const goalEl = document.getElementById('goal');
     const modeEl = document.getElementById('mode');
-    if (!game || !me) {
+    if (!game) {
       modeEl.textContent = '—';
       cspm.textContent = '—';
       csEl.textContent = '—';
       deathsEl.textContent = '—';
       goalEl.textContent = 'ждём матч';
+      goalEl.className = '';
+      return;
+    }
+    if (!me) {
+      // Riot в ARAM Mayhem не отдаёт состав игроков через Live Client Data.
+      modeEl.textContent = game.gameMode === 'KIWI' ? 'MAYHEM' : '—';
+      cspm.textContent = '—';
+      csEl.textContent = '—';
+      deathsEl.textContent = '—';
+      goalEl.textContent = 'Riot не отдаёт статистику';
       goalEl.className = '';
       return;
     }
