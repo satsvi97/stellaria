@@ -3021,12 +3021,20 @@ async function sendChat(fromPick) {
   renderQuickReplies(res.text);
 }
 
-$('chatEmoji').onclick = () => {
+$('chatEmoji').onclick = (e) => {
+  e.stopPropagation();
+  const open = document.getElementById('emojiPop');
+  if (open) {
+    open.remove(); // повторное нажатие закрывает полосу
+    return;
+  }
   const emojis = ['✦', '🌸', '😊', '😅', '🔥', '💀', '👀', '🎯', '🩷', '🌙'];
   const box = document.createElement('div');
+  box.id = 'emojiPop';
   box.className = 'emoji-pop';
   box.innerHTML = emojis.map((e) => `<button type="button">${e}</button>`).join('');
   box.onclick = (ev) => {
+    ev.stopPropagation();
     const b = ev.target.closest('button');
     if (!b) return;
     const input = $('chatInput');
@@ -3035,7 +3043,8 @@ $('chatEmoji').onclick = () => {
     input.focus();
   };
   document.body.appendChild(box);
-  setTimeout(() => box.remove(), 6000);
+  // клик мимо закрывает, как обычное меню
+  setTimeout(() => document.addEventListener('click', () => box.remove(), { once: true }), 0);
 };
 
 $('chatSend').onclick = sendChat;
