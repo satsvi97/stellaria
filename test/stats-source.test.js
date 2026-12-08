@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
-const { parseBuild, parseCounters, rankCounters, matchupEffect, pickItemPlan, resolveRunes } = require('../src/stats-source');
+const { parseBuild, parseCounters, rankCounters, matchupEffect, pickItemPlan, resolveRunes, parseProBuilds } = require('../src/stats-source');
 
 const html = fs.readFileSync('test/fixtures/lolalytics-tristana.html', 'utf8');
 
@@ -138,4 +138,18 @@ test('rankCounters не показывает одного чемпиона и в
   ], 50);
   assert.deepStrictEqual(c.strong.map((r) => r.name), ['Good']);
   assert.deepStrictEqual(c.weak.map((r) => r.name), ['Bad']);
+});
+
+test('parses pro builds from Leaguepedia cargo response', () => {
+  const raw = JSON.stringify({
+    cargoquery: [
+      { title: { Name: 'Aitze', Team: 'Team Phantasma', Items: 'Dark Seal;Malignance;;', 'DateTime UTC': '2026-01-07 20:07:00' } },
+      { title: { Name: '', Items: "Zhonya's Hourglass" } },
+    ],
+  });
+  const builds = parseProBuilds(raw);
+  assert.strictEqual(builds.length, 1);
+  assert.deepStrictEqual(builds[0].items, ['Dark Seal', 'Malignance']);
+  assert.strictEqual(builds[0].team, 'Team Phantasma');
+  assert.strictEqual(builds[0].date, '2026-01-07 20:07:00');
 });

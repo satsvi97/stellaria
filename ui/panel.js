@@ -609,6 +609,39 @@ async function renderBuild(build) {
     ? `<div class="build-line"><span class="build-line-label">Ситуативные</span><div class="row">${sit.map((id) => itemImg(id)).join('')}</div></div>`
     : '';
 
+  // про-игры: реальные сборки про-игроков с ником, командой и датой (Leaguepedia)
+  const idByName = new Map(
+    Object.entries(state.catalog.items || {}).map(([id, item]) => [String(item.name || '').toLowerCase(), Number(id)])
+  );
+  const proRows = (build.proBuilds || [])
+    .map((pro) => ({
+      player: pro.player || '',
+      team: pro.team || '',
+      when: String(pro.date || '').slice(0, 10),
+      ids: (pro.items || []).map((name) => idByName.get(String(name).toLowerCase())).filter(Boolean),
+    }))
+    .filter((pro) => pro.ids.length);
+  const proBox = $('proBuilds');
+  proBox.classList.toggle('hidden', !proRows.length);
+  proBox.innerHTML = proRows.length
+    ? `<div class="build-line">
+        <span class="build-line-label">Про-игры</span>
+        <div class="pro-list">
+          ${proRows.map((pro) => `
+            <div class="pro-row">
+              <div class="pro-who">
+                <span class="pro-player">${escapeHtml(pro.player)}</span>
+                <span class="muted small">${escapeHtml([pro.team, pro.when].filter(Boolean).join(' · '))}</span>
+              </div>
+              <div class="row">${pro.ids.map((id) => itemImg(id)).join('')}</div>
+            </div>`).join('')}
+          <a class="pro-link" data-url="https://pros.lol/champion/${build.championKey.toLowerCase()}/probuilds/">Ещё про-сборки →</a>
+        </div>
+      </div>`
+    : '';
+  const proLink = proBox.querySelector('.pro-link');
+  if (proLink) proLink.onclick = () => ipcRenderer.invoke('open:external', proLink.dataset.url);
+
   $('build').style.backgroundImage = `linear-gradient(180deg, rgba(22,16,34,0.93), rgba(16,12,26,0.96)), url("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${build.championKey}_0.jpg")`;
   $('build').style.backgroundSize = 'cover';
   $('build').style.backgroundPosition = 'center top';

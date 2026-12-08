@@ -5,9 +5,9 @@ const https = require('node:https');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 const ITEM_LABELS = ['Starting Items', 'Core Build', 'Item 4', 'Item 5', 'Item 6'];
 
-function httpGet(url) {
+function httpGet(url, extraHeaders) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { 'User-Agent': UA, Accept: 'text/html,application/json' }, timeout: 20000 }, (res) => {
+    const req = https.get(url, { headers: { 'User-Agent': UA, Accept: 'text/html,application/json', ...extraHeaders }, timeout: 20000 }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
         httpGet(new URL(res.headers.location, url).toString()).then(resolve, reject);
@@ -248,6 +248,41 @@ async function fetchRuneTrees(patch, cacheDir) {
   return buildTreeMap(JSON.parse(raw));
 }
 
+const PRO_ROLES = { top: 'Top', jungle: 'Jungle', middle: 'Mid', bottom: 'Bot', support: 'Support' };
+
+// Про-игры из Leaguepedia (публичный Cargo API): ник, команда, дата и предметы на конец игры.
+// Парсить сайты про-сборок не нужно, данные отдаются JSON.
+async function fetchProBuilds(championKey, role) {
+  const params = new URLSearchParams({
+    action: 'cargoquery',
+    format: 'json',
+    tables: 'ScoreboardPlayers',
+    fields: 'Name,Items,DateTime_UTC,Team',
+    where: `Champion="${championKey}" AND Role="${PRO_ROLES[role] || 'Mid'}"`,
+    order_by: 'DateTime_UTC DESC',
+    limit: '6',
+  });
+  const raw = await httpGet('https://lol.fandom.com/api.php?' + params.toString(), {
+    'User-Agent': 'Stellaria/0.1 (desktop app)',
+  });
+  return parseProBuilds(raw);
+}
+
+function parseProBuilds(raw) {
+  const rows = (JSON.parse(raw).cargoquery || []).map((row) => row.title || {});
+  return rows
+    .map((row) => ({
+      player: row.Name || '',
+      team: row.Team || '',
+      date: row['DateTime UTC'] || '',
+      items: String(row.Items || '')
+        .split(';')
+        .map((name) => name.trim())
+        .filter(Boolean),
+    }))
+    .filter((pro) => pro.player && pro.items.length);
+}
+
 async function fetchCounters(championKey, role) {
   const lane = LANES[role] || 'middle';
   const url = `https://www.lolalytics.com/lol/${championKey.toLowerCase()}/counters/?lane=${lane}`;
@@ -281,9 +316,10 @@ function pickItemPlan(groups, counterIds = []) {
 async function fetchBuild(championKey, role, patch, cacheDir) {
   const lane = LANES[role] || 'middle';
   const url = `https://www.lolalytics.com/lol/${championKey.toLowerCase()}/build/?lane=${lane}`;
-  const [html, counterRows] = await Promise.all([
+  const [html, counterRows, proBuilds] = await Promise.all([
     httpGet(url),
     fetchCounters(championKey, role).catch(() => []),
+    fetchProBuilds(championKey, role).catch(() => []),
   ]);
   const stats = parseChampionStats(html);
   const counters = rankCounters(counterRows, stats.winrate);
@@ -299,7 +335,7 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
     ? sitGroup.ids.filter((id) => !core.includes(id) && !later.includes(id) && !start.includes(id))
     : [];
   const build = {
-    format: 5,
+    format: 6,
     championKey,
     role,
     patch,
@@ -317,6 +353,7 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
     skillRows: parsed.skillRows,
     summoners: parsed.summoners,
     counters,
+    proBuilds,
     sourceDate: new Date().toISOString(),
   };
 
@@ -332,7 +369,7 @@ function cachedBuild(cacheDir, patch, championKey, role) {
     const build = JSON.parse(fs.readFileSync(file, 'utf8'));
     // кэш старого формата (до «Дальше / Альтернативы», порядка прокачки и контрпиков)
     // считаем устаревшим
-    if (build.format !== 5 || !build.items || !build.stats) return null;
+    if (build.format !== 6 || !build.items || !build.stats) return null;
     if (!build.skillRows || !build.skillRows.length) return null;
     if (!build.counters) return null;
     return build;
@@ -362,4 +399,4 @@ function parseChampionStats(html) {
   return out;
 }
 
-module.exports = { parseBuild, parseCounters, rankCounters, matchupEffect, parseChampionStats, pickItemPlan, resolveRunes, buildTreeMap, fetchBuild, fetchCounters, cachedBuild, httpGet, validateBuild };
+module.exports = { parseBuild, parseCounters, rankCounters, matchupEffect, parseChampionStats, pickItemPlan, resolveRunes, buildTreeMap, fetchBuild, fetchCounters, fetchProBuilds, parseProBuilds, cachedBuild, httpGet, validateBuild };

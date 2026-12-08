@@ -177,6 +177,12 @@ main {
 .build-order-row .icon { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line); }
 .build-order-arrow { color: var(--muted); font-size: 12px; }
 #build { position: relative; }
+.pro-list { display: flex; flex-direction: column; gap: 8px; }
+.pro-row { display: flex; align-items: center; gap: 12px; }
+.pro-who { display: flex; flex-direction: column; gap: 1px; width: 150px; flex: none; }
+.pro-player { font-size: 12px; color: var(--text); }
+.pro-link { font-size: 11px; color: var(--gold); text-decoration: none; cursor: pointer; }
+.pro-link:hover { text-decoration: underline; }
 .build-slot { width: 84px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .build-slot-head { position: relative; }
 .build-slot .icon.small { width: 42px; height: 42px; border-radius: 9px; }
