@@ -772,7 +772,7 @@ async function renderBuild(build) {
 
   renderCounters(build.counters);
   $('buildNote').textContent = build.role === 'aram'
-    ? 'Билд для ARAM: предметы и порядок умений с lolalytics ARAM. Руны для ARAM сайт не отдаёт.'
+    ? 'Билд для ARAM: предметы и порядок умений с lolalytics ARAM.' + (build.runes ? '' : ' Руны сайт не отдал.')
     : 'Порядок покупки — слева направо. Мелкие иконки под предметом — из чего он собирается.';
   renderMayhemAugments(build);
   $('notice').textContent = '';
