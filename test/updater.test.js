@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { releaseCommit, checkForUpdate, helperScript, downloadZip, downloadChecked } = require('../src/updater');
+const { releaseCommit, checkForUpdate, helperScript, downloadZip, downloadChecked, launchHelper } = require('../src/updater');
 
 // поток из кусков: то, что отдал бы fetch
 function bodyOf(chunks) {
@@ -85,6 +85,16 @@ test('downloadChecked перекачивает при несовпадении �
   assert.strictEqual(calls, 2);
   assert.strictEqual(fs.readFileSync(dest).toString(), 'hello');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('launchHelper стартует helper отдельным процессом через cmd start', () => {
+  let called = null;
+  launchHelper({
+    helper: 'h.ps1', stage: 's', dest: 'd', exe: 'e.exe', pid: 5,
+    spawnFn: (cmd, args) => { called = { cmd, args }; return { unref() {} }; },
+  });
+  assert.strictEqual(called.cmd, 'cmd.exe');
+  assert.deepStrictEqual(called.args.slice(0, 4), ['/c', 'start', '', 'powershell.exe']);
 });
 
 test('helper ждёт процесс и копирует файлы', () => {

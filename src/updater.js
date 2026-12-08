@@ -117,24 +117,34 @@ function Write-Log($message) {
     "$(Get-Date -Format o) $message" | Out-File -FilePath $log -Append -Encoding utf8
   } catch {}
 }
+function Same-File($a, $b) {
+  try {
+    $x = Get-Item -LiteralPath $a
+    $y = Get-Item -LiteralPath $b
+    return ($x.Length -eq $y.Length) -and ([math]::Abs(($x.LastWriteTime - $y.LastWriteTime).TotalSeconds) -lt 2)
+  } catch { return $false }
+}
 Write-Log "start pid=$TargetPid stage=$Stage dest=$Dest exe=$Exe"
 Wait-Process -Id $TargetPid -Timeout 180 -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 1500
+$stageExe = Join-Path $Stage 'Stellaria.exe'
 $copied = $false
-for ($attempt = 1; $attempt -le 6; $attempt++) {
+# exe держится процессом до самого выхода: копируем, пока не совпадёт файл, до двух минут
+for ($attempt = 1; $attempt -le 60; $attempt++) {
   Write-Log "copy attempt $attempt"
   $null = robocopy $Stage $Dest /E /COPY:DAT /R:2 /W:2 /NFL /NDL /NJH /NJS
   $code = $LASTEXITCODE
-  Write-Log "robocopy exit $code"
-  if ($code -lt 8) { $copied = $true; break }
+  $same = Same-File $stageExe $Exe
+  Write-Log "robocopy exit $code, exe replaced=$same"
+  if ($code -lt 8 -and $same) { $copied = $true; break }
   Start-Sleep -Seconds 2
 }
 if (-not $copied) {
   Write-Log "copy failed, trying Copy-Item"
   try {
     Copy-Item -Path (Join-Path $Stage '*') -Destination $Dest -Recurse -Force -ErrorAction Stop
-    Write-Log "Copy-Item ok"
-    $copied = $true
+    $copied = Same-File $stageExe $Exe
+    Write-Log "Copy-Item done, exe replaced=$copied"
   } catch {
     Write-Log "Copy-Item failed: $_"
   }
@@ -148,6 +158,8 @@ if (Test-Path $Exe) {
 Start-Sleep -Seconds 4
 if ($copied) {
   try { Remove-Item -LiteralPath $Stage -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+} else {
+  Write-Log "stage kept for manual copy: $Stage"
 }
 Write-Log "done"
 `;
@@ -185,7 +197,10 @@ async function prepareUpdate({ url, digest, tmpRoot, execFileSync, fetchFn = fet
 }
 
 function launchHelper({ helper, stage, dest, exe, pid, spawnFn = spawn }) {
-  const child = spawnFn('powershell.exe', [
+  // detached-спавн powershell на Windows умирает вместе с приложением, поэтому
+  // стартуем через `cmd /c start`: так helper живёт отдельным процессом.
+  const child = spawnFn('cmd.exe', [
+    '/c', 'start', '', 'powershell.exe',
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helper,
     '-TargetPid', String(pid), '-Stage', stage, '-Dest', dest, '-Exe', exe,
   ], { detached: true, stdio: 'ignore', windowsHide: true });
