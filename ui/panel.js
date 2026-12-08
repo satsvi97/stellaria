@@ -9,7 +9,7 @@ const ROLES = [
   ['aram', 'ARAM'],
 ];
 
-const state = { catalog: { patch: null, champions: [], runeTrees: [], items: {} }, pick: { alias: null, role: 'middle' }, cfg: { rail: [] } };
+const state = { catalog: { patch: null, champions: [], runeTrees: [], items: {} }, pick: { alias: null, role: 'middle', mayhem: false }, cfg: { rail: [] } };
 let currentBuild = null;
 let lastState = null;
 
@@ -442,7 +442,9 @@ function renderStatus(s) {
     $('lvl').textContent = '—';
     $('title').classList.add('hidden');
   }
-  const roleLabel = (ROLES.find(([k]) => k === state.pick.role) || [, '—'])[1];
+  const roleLabel = state.pick.mayhem && state.pick.role === 'aram'
+    ? 'ARAM Mayhem'
+    : (ROLES.find(([k]) => k === state.pick.role) || [, '—'])[1];
   $('chipInfo').textContent = `Патч ${state.catalog.patch || '—'} · позиция «${roleLabel}»`;
   const statusText = s.error
     ? s.error
@@ -566,7 +568,9 @@ async function renderBuild(build) {
   $('champIcon').src = champIcon(build.championKey);
   const plate = $('plateChamp');
   if (plate) plate.textContent = champ.name;
-  const roleLabel = (ROLES.find(([k]) => k === build.role) || [, build.role])[1];
+  const roleLabel = state.pick.mayhem && build.role === 'aram'
+    ? 'ARAM Mayhem'
+    : (ROLES.find(([k]) => k === build.role) || [, build.role])[1];
   $('buildMeta').textContent = `${roleLabel} · патч ${build.patch} · данные от ${String(build.sourceDate).slice(0, 10)}`;
 
   // статистика по миру (тир, винрейт, пикрейт) — как в Blitz, только бесплатно
@@ -770,6 +774,7 @@ async function renderBuild(build) {
   $('buildNote').textContent = build.role === 'aram'
     ? 'Билд для ARAM: предметы и порядок умений с lolalytics ARAM. Руны для ARAM сайт не отдаёт.'
     : 'Порядок покупки — слева направо. Мелкие иконки под предметом — из чего он собирается.';
+  renderMayhemAugments(build);
   $('notice').textContent = '';
 
   const jungleBox = $('jungle');
@@ -786,6 +791,43 @@ async function renderBuild(build) {
     jungleTitle.classList.add('hidden');
     jungleBox.classList.add('hidden');
   }
+}
+
+async function renderMayhemAugments(build) {
+  const box = $('mayhemAugments');
+  const list = $('mayhemAugmentsList');
+  const meta = $('mayhemAugmentsMeta');
+  if (!box || !list) return;
+  const show = build.role === 'aram' && state.pick.mayhem;
+  box.classList.toggle('hidden', !show);
+  if (!show) {
+    list.innerHTML = '';
+    return;
+  }
+  list.innerHTML = '<div class="muted small">Загружаю аугменты…</div>';
+  meta.textContent = '';
+  const res = await ipcRenderer.invoke('augments:mayhem', build.championKey).catch(() => null);
+  if (!currentBuild || currentBuild.championKey !== build.championKey) return;
+  if (!res || !res.ok || !Array.isArray(res.augments) || !res.augments.length) {
+    list.innerHTML = '';
+    meta.textContent = res && res.error ? 'Не удалось получить аугменты: ' + res.error : 'Нет данных по аугментам.';
+    return;
+  }
+  meta.textContent = `источник: arammayhem.com · обновлено ${String(res.updatedAt || '').slice(0, 10)}`;
+  list.innerHTML = res.augments.slice(0, 12).map((a) => {
+    const tier = String(a.tier || '').toUpperCase();
+    const tierClass = tier ? tier.toLowerCase().replace('+', 'p') : 'none';
+    return `<div class="mayhem-augment">
+      ${a.image ? `<img src="${a.image}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}
+      <div class="mayhem-augment-body">
+        <div class="mayhem-augment-name">${escapeHtml(a.name)}</div>
+        <div class="mayhem-augment-meta">
+          <span class="mayhem-tier mayhem-tier-${tierClass}">${escapeHtml(tier || '—')}</span>
+          <span class="muted small">${escapeHtml(a.rarity || '')}${a.appearance === null ? '' : ' · ' + a.appearance + '%'}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 async function loadBuild(options = {}) {
@@ -896,7 +938,7 @@ $('btnItems').onclick = async () => {
 // Лобби говорит за игрока: позиция и выбранный чемпион подтягиваются из клиента сами.
 function savePick() {
   try {
-    localStorage.setItem('stellaria:pick', JSON.stringify({ alias: state.pick.alias, role: state.pick.role }));
+    localStorage.setItem('stellaria:pick', JSON.stringify({ alias: state.pick.alias, role: state.pick.role, mayhem: state.pick.mayhem }));
   } catch {}
 }
 
@@ -912,6 +954,7 @@ function restorePick() {
   state.pick.alias = champ.alias;
   // ARAM — состояние текущего матча, а не постоянная роль для билда
   if (saved.role && saved.role !== 'aram') state.pick.role = saved.role;
+  state.pick.mayhem = saved.mayhem === true;
   $('champSearch').value = champ.name;
   renderCatalog();
   loadBuild();
@@ -925,6 +968,11 @@ function syncFromClient(s) {
   const clientRole = cs.myRole || (cs.isAram ? 'aram' : null);
   if (clientRole && clientRole !== state.pick.role) {
     state.pick.role = clientRole;
+    changed = true;
+  }
+  const mayhem = Boolean(cs.isMayhem);
+  if (mayhem !== state.pick.mayhem) {
+    state.pick.mayhem = mayhem;
     changed = true;
   }
   if (cs.myChampionId) {

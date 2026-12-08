@@ -17,6 +17,7 @@ const { fetchMatches } = require('./src/matches');
 const { summarize } = require('./src/stats');
 const { sessionAdvice } = require('./src/session');
 const { poolByRole } = require('./src/pool');
+const { fetchMayhemAugments } = require('./src/mayhem');
 const { buildReview } = require('./src/review');
 const { aramStats } = require('./src/aram');
 const { myBuilds } = require('./src/mybuilds');
@@ -885,6 +886,14 @@ function createTray() {
 }
 
 ipcMain.handle('state:get', () => ({ ...state, plugins: pluginWidgets }));
+
+ipcMain.handle('augments:mayhem', async (_e, championKey) => {
+  try {
+    return await fetchMayhemAugments(championKey, cacheDir);
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
 
 ipcMain.handle('build:get', async (_e, { alias, role }) => {
   const patch = state.catalog.patch;

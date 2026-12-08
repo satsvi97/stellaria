@@ -55,6 +55,13 @@ test('ARAM queue gives the aram role, not a lane', () => {
   const s = parseSession({ queueId: 450, myTeam: [{ championId: 0, assignedPosition: '' }], theirTeam: [] });
   assert.strictEqual(s.myRole, 'aram');
   assert.strictEqual(s.isAram, true);
+  assert.strictEqual(s.isMayhem, false);
+});
+
+test('ARAM Mayhem is marked separately from plain ARAM', () => {
+  const s = parseSession({ queueId: 2400, myTeam: [{ championId: 0, assignedPosition: '' }], theirTeam: [] });
+  assert.strictEqual(s.myRole, 'aram');
+  assert.strictEqual(s.isMayhem, true);
 });
 
 test('quickplay without a position leaves the role empty for the default-role fallback', () => {

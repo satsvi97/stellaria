@@ -26,6 +26,7 @@ function parseSession(session) {
 
   const queueId = Number.isInteger(s.queueId) ? s.queueId : null;
   const isAram = ARAM_QUEUES.has(queueId);
+  const isMayhem = queueId === 2400;
 
   return {
     active: Boolean(session && (myTeam.length || theirTeam.length)),
@@ -33,6 +34,7 @@ function parseSession(session) {
     myRole: isAram ? 'aram' : (POSITIONS[me.assignedPosition] || null),
     queueId,
     isAram,
+    isMayhem,
     myChampionId: me.championId || me.championPickIntent || intents[intents.length - 1] || 0,
     enemies: theirTeam.filter((t) => t && t.championId).map((t) => t.championId),
     banned: (Array.isArray(s.actions) ? s.actions : [])
