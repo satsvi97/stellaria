@@ -131,7 +131,7 @@ function overlaySig(widget, version) {
 
 function createPluginBlock(item) {
   const block = document.createElement('div');
-  block.className = 'widget plugin-widget';
+  block.className = 'widget plugin-widget' + (item.widget.interactive === true ? ' interactive' : '');
   block.id = item.key;
   block.dataset.widget = item.key;
 
@@ -251,6 +251,27 @@ ipcRenderer.invoke('state:get').then((s) => renderWidgets(s.overlayLayout, s));
 
 window.overlayEdit = false;
 let drag = null;
+let overlayMovable = false;
+let hot = false;
+
+// Оверлей обычно пропускает клики в игру. Над виджетом с кнопками временно
+// включаем мышь: под курсором он становится обычным окном, остальное — сквозное.
+function setHot(value) {
+  const next = Boolean(value);
+  if (next === hot) return;
+  hot = next;
+  ipcRenderer.invoke('overlay:interactive', hot);
+}
+
+document.addEventListener('mousemove', (e) => {
+  if (window.overlayEdit || overlayMovable) {
+    setHot(false);
+    return;
+  }
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  setHot(Boolean(el && el.closest && el.closest('.plugin-widget.interactive')));
+});
+document.addEventListener('mouseleave', () => setHot(false));
 
 function widgetRecord(id) {
   const list = layout.widgets || [];
@@ -259,6 +280,7 @@ function widgetRecord(id) {
 
 function setEditMode(on) {
   window.overlayEdit = Boolean(on);
+  if (window.overlayEdit) setHot(false);
   document.body.classList.toggle('edit-mode', window.overlayEdit);
   if (!window.overlayEdit) {
     endDrag(false);
@@ -371,3 +393,8 @@ $('editDone').onclick = () => ipcRenderer.invoke('overlay:editMode', false);
 $('editPin').onclick = () => ipcRenderer.invoke('overlay:pin');
 
 ipcRenderer.on('overlayEdit', (_e, on) => setEditMode(on));
+ipcRenderer.on('overlayMovable', (_e, on) => {
+  overlayMovable = Boolean(on);
+  document.body.classList.toggle('movable', overlayMovable);
+  if (overlayMovable) setHot(false);
+});

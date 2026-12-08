@@ -84,6 +84,8 @@ function validateItem(raw, kind, fileSet) {
   if (!fileSet.has(entry)) return { ok: false, error: `файл «${entry}» не найден в папке плагина` };
 
   const item = { id: raw.id, title: raw.title.trim(), entry };
+  // overlay-виджет с кнопками должен получать клики, пока курсор над ним
+  if (kind === 'overlay' && raw.interactive === true) item.interactive = true;
   const sizes = kind === 'rail'
     ? [['h', RAIL_H]]
     : kind === 'dashboard'

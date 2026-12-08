@@ -104,8 +104,9 @@ body::after {
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
 }
 
-/* полоска для перетаскивания окна (двигается, когда включён режим перемещения) */
+/* полоска для перетаскивания окна: только пока включён режим перемещения */
 .drag-strip {
+  display: none;
   position: absolute;
   top: 2px;
   left: 6px;
@@ -117,6 +118,7 @@ body::after {
   -webkit-app-region: drag;
   cursor: move;
 }
+body.movable .drag-strip { display: block; }
 
 .edit-done {
   position: fixed;

@@ -78,6 +78,14 @@ test('validateManifest заполняет размеры по умолчанию
   assert.strictEqual(r.manifest.overlay[0].h, 90);
 });
 
+test('validateManifest сохраняет interactive у overlay-виджета', () => {
+  const r = validateManifest(manifest({
+    overlay: [{ id: 'camps', title: 'Лагеря', entry: 'overlay/camps.html', interactive: true }],
+  }), files);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.manifest.overlay[0].interactive, true);
+});
+
 test('validateManifest нормализует ./ в entry', () => {
   const r = validateManifest(manifest({
     rail: [{ id: 'notes', title: 'Заметки', entry: './rail/notes.html' }],

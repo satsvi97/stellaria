@@ -11,7 +11,8 @@
       "title": "Личные кулдауны",
       "entry": "overlay/cooldowns.html",
       "w": 268,
-      "h": 128
+      "h": 128,
+      "interactive": true
     },
     {
       "id": "pace",

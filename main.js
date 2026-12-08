@@ -271,7 +271,10 @@ function holdOnTop() {
 function setIngameIgnoreMouse(ignore) {
   ingameIgnoreMouse = Boolean(ignore);
   if (!ingameWin || ingameWin.isDestroyed()) return;
-  ingameWin.setIgnoreMouseEvents(ingameIgnoreMouse);
+  // forward: окно остаётся сквозным, но renderer получает mousemove —
+  // по нему понимаем, что курсор над интерактивным виджетом.
+  if (ingameIgnoreMouse) ingameWin.setIgnoreMouseEvents(true, { forward: true });
+  else ingameWin.setIgnoreMouseEvents(false);
 }
 
 // Окно оверлея не должно уезжать за экран: при 1920×1080 старые координаты 20,120
@@ -606,6 +609,7 @@ function finishIngameMovable() {
   if (editModePrev) return;
   movableUntil = 0;
   setIngameIgnoreMouse(true);
+  if (!ingameWin.webContents.isDestroyed()) ingameWin.webContents.send('overlayMovable', false);
   ingameWin.setFocusable(false);
   const b = ingameWin.getBounds();
   appConfig.ingameBounds = b;
@@ -623,6 +627,7 @@ function makeIngameMovable() {
   setIngameIgnoreMouse(false);
   ingameWin.setFocusable(true);
   ingameWin.showInactive();
+  if (!ingameWin.webContents.isDestroyed()) ingameWin.webContents.send('overlayMovable', true);
   movableUntil = Date.now() + 15000;
   scheduleIngameMovable(15000);
 }
@@ -635,7 +640,10 @@ function exitOverlayEdit() {
   const prev = editModePrev;
   editModePrev = null;
   if (!ingameWin || ingameWin.isDestroyed()) return;
-  if (!ingameWin.webContents.isDestroyed()) ingameWin.webContents.send('overlayEdit', false);
+  if (!ingameWin.webContents.isDestroyed()) {
+    ingameWin.webContents.send('overlayEdit', false);
+    ingameWin.webContents.send('overlayMovable', false);
+  }
   setIngameIgnoreMouse(prev ? prev.ignoreMouse : true);
   ingameWin.setFocusable(false);
   const visible = prev && prev.visible;
@@ -666,6 +674,7 @@ function enterOverlayEdit() {
   ingameWin.focus(); // Esc в окне ловит только сфокусированное окно
   if (!ingameWin.webContents.isDestroyed()) {
     ingameWin.webContents.send('overlayEdit', true);
+    ingameWin.webContents.send('overlayMovable', false);
     // окно могли показать раньше первого опроса — досылаем раскладку и данные
     ingameWin.webContents.send('overlayLayout', appConfig.overlayLayout);
     ingameWin.webContents.send('state', slimState());
@@ -1950,6 +1959,13 @@ ipcMain.handle('window:ingame', () => {
 });
 
 ipcMain.handle('overlay:editMode', (_e, on) => setOverlayEditMode(on === true));
+// курсор над интерактивным виджетом: включаем мышь только на это время
+ipcMain.handle('overlay:interactive', (_e, on) => {
+  if (!ingameWin || ingameWin.isDestroyed()) return { ok: false };
+  if (editModePrev || movableUntil) return { ok: true };
+  setIngameIgnoreMouse(on !== true);
+  return { ok: true, interactive: on === true };
+});
 ipcMain.handle('overlay:pin', () => {
   if (editModePrev) exitOverlayEdit();
   setIngameIgnoreMouse(true);

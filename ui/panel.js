@@ -2395,7 +2395,10 @@ let overlayEditLayout = null;
 function overlayWidgetTitle(id) {
   const names = { clock: 'Часы', stats: 'Статы', items: 'Предметы', timers: 'Таймеры' };
   if (names[id]) return names[id];
-  return String(id).startsWith('plugin:') ? String(id).slice(7) : String(id);
+  const [pluginId, widgetId] = String(id).split(':');
+  const plugin = (state.plugins || []).find((p) => p && p.id === pluginId);
+  const widget = plugin && (plugin.overlay || []).find((w) => w && w.id === widgetId);
+  return (widget && widget.title) || String(id);
 }
 
 async function renderOverlayEditor() {
@@ -2478,9 +2481,11 @@ function drawOverlayWidgets() {
     el.style.top = w.y * scale + 'px';
     el.style.width = w.w * scale + 'px';
     el.style.height = w.h * scale + 'px';
+    const pct = Math.round((w.opacity === undefined || w.opacity === null ? 1 : w.opacity) * 100);
+    el.style.opacity = String(pct / 100);
     const label = document.createElement('span');
     label.className = 'overlay-widget-label';
-    label.textContent = overlayWidgetTitle(w.id);
+    label.textContent = overlayWidgetTitle(w.id) + (pct < 100 ? ' · ' + pct + '%' : '');
     el.appendChild(label);
     const grip = document.createElement('span');
     grip.className = 'overlay-widget-resize';
@@ -2639,6 +2644,7 @@ $('overlaySaveLayout').onclick = async () => {  if (!overlayEditLayout) return;
     y: Math.round(w.y),
     w: Math.round(w.w),
     h: Math.round(w.h),
+    opacity: w.opacity,
   }));
   const res = await ipcRenderer.invoke('overlay:layoutSave', { w: overlayEditLayout.w, h: overlayEditLayout.h, widgets });
   $('overlayEditorHint').textContent = res && res.ok ? 'Сохранено' : 'Не удалось сохранить';
