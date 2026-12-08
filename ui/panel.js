@@ -375,7 +375,7 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// ——— жетоны под титулом: уровень и ранги (что Riot реально отдаёт)
+// ——— жетоны под титулом: три челленджа, выбранные в профиле клиента
 let medalsLoading = false;
 
 function medalClass(tier) {
@@ -386,24 +386,32 @@ function medalClass(tier) {
   return 't-silver';
 }
 
-const DIVISION_SHORT = { I: 'I', II: 'II', III: 'III', IV: 'IV' };
-
 async function fillProfileMedals(level) {
   const box = $('profileMedals');
   if (!box || medalsLoading) return;
   medalsLoading = true;
   try {
-    const res = await ipcRenderer.invoke('ranks:get').catch(() => null);
-    const queues = (res && res.ok && res.stats && res.stats.queues) || [];
-    const pick = (type) => queues.find((q) => q && q.queueType === type);
+    const reg = await ipcRenderer.invoke('profile:regalia').catch(() => null);
+    // рамка иконки: престиж-крест в клиенте — золотое кольцо
+    const crest = document.querySelector('.profile-crest');
+    if (crest && reg && reg.ok) crest.classList.toggle('prestige', reg.crestType === 'prestige');
+    const tokens = (reg && reg.ok && Array.isArray(reg.tokens)) ? reg.tokens : [];
     const medals = [];
-    if (Number.isFinite(Number(level))) {
-      medals.push(`<span class="medal" title="Уровень ${level}">${Number(level)}</span>`);
+    if (tokens.length) {
+      const icons = await Promise.all(tokens.map((t) => {
+        if (!t.icon) return null;
+        return ipcRenderer.invoke('lcu:asset', t.icon).then((a) => (a && a.ok ? a.dataUrl : null)).catch(() => null);
+      }));
+      tokens.forEach((t, i) => {
+        const title = ((t.name || 'челлендж') + ' · ' + (t.level || '')).trim();
+        medals.push(icons[i]
+          ? `<span class="medal medal-token" title="${escapeHtml(title)}"><img src="${icons[i]}" alt=""></span>`
+          : `<span class="medal ${medalClass(t.level)}" title="${escapeHtml(title)}">${escapeHtml(String(t.level || '?').slice(0, 1))}</span>`);
+      });
     }
-    for (const [type, label] of [['RANKED_SOLO_5x5', 'Соло'], ['RANKED_FLEX_SR', 'Гибкий']]) {
-      const q = pick(type);
-      if (!q || !q.tier) continue;
-      medals.push(`<span class="medal ${medalClass(q.tier)}" title="${label}: ${q.tier} ${q.division || ''} · ${q.leaguePoints || 0} LP">${DIVISION_SHORT[q.division] || '—'}</span>`);
+    // клиент молчит — хотя бы уровень не теряем
+    if (!medals.length && Number.isFinite(Number(level))) {
+      medals.push(`<span class="medal" title="Уровень ${level}">${Number(level)}</span>`);
     }
     box.innerHTML = medals.join('');
   } finally {

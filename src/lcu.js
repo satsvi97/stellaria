@@ -86,6 +86,40 @@ class LcuClient {
     return this.request('GET', path);
   }
 
+  // Бинарные ассеты клиента (иконки челленджей) — отдаём base64, чтобы renderer показал их как data URL.
+  getBinary(path) {
+    let lock;
+    try {
+      lock = this.readLock();
+    } catch (err) {
+      return Promise.reject(err);
+    }
+    return new Promise((resolve, reject) => {
+      const req = https.request({
+        host: '127.0.0.1',
+        port: lock.port,
+        path,
+        method: 'GET',
+        headers: { Authorization: 'Basic ' + Buffer.from('riot:' + lock.password).toString('base64') },
+        rejectUnauthorized: false,
+        timeout: 8000,
+      }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          if (res.statusCode >= 400) {
+            reject(new Error(`LCU asset ${path} -> ${res.statusCode}`));
+            return;
+          }
+          resolve(Buffer.concat(chunks).toString('base64'));
+        });
+      });
+      req.on('timeout', () => req.destroy(new Error('LCU: таймаут ассета')));
+      req.on('error', reject);
+      req.end();
+    });
+  }
+
   post(path, body) {
     return this.request('POST', path, body);
   }

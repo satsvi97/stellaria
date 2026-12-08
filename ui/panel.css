@@ -1611,3 +1611,22 @@ body.no-chat-motion .chat-panel, body.no-chat-motion .chat-fab img { transition:
 .medal.t-emerald { border-color: #57d38f; color: #8ef0b8; }
 .medal.t-diamond { border-color: #7fb6f0; color: #bcdcff; }
 .medal.t-master { border-color: #c08bf0; color: #e0b8ff; }
+
+/* ——— профиль-знамя: выше, с воздухом и жетонами-челленджами */
+.profile-card { padding: 34px 16px 56px; min-height: 348px; }
+.profile-card .profile-crest { margin-top: 10px; }
+.profile-medals { margin-top: 14px; gap: 9px; }
+.medal-token {
+  width: 34px; height: 34px; padding: 0; overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.1), rgba(9, 6, 14, 0.95) 72%);
+  border-color: rgba(232, 195, 150, 0.28);
+}
+.medal-token img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* престиж-рамка иконки: в клиенте выбран «prestige», значит кольцо золотое */
+.profile-crest.prestige::after {
+  background: conic-gradient(from 205deg, #fff0c2, #f6d38a 25%, #c9963f 45%, #ffe9b8 60%, #f6d38a 80%, #fff0c2);
+  opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(232, 195, 150, 0.55));
+}
+.profile-crest.prestige::before { font-size: 15px; color: #ffe9b8; }

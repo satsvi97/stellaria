@@ -1335,6 +1335,44 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
 });
 
 ipcMain.handle('catalog:get', () => state.catalog);
+
+// Регалии профиля из клиента: 3 жетона-челленджа, уровень челленджей, знамя и рамка.
+ipcMain.handle('profile:regalia', async () => {
+  try {
+    const s = await lcu.get('/lol-challenges/v1/summary-player-data/local-player');
+    // регалии: чем игрок украсил профиль (знамя, рамка иконки)
+    const regalia = await lcu.get('/lol-regalia/v2/current-summoner/regalia').catch(() => null);
+    const tokens = ((s && s.topChallenges) || []).slice(0, 3).map((c) => ({
+      id: c.id,
+      name: c.name || c.descriptionShort || c.description || '',
+      level: c.currentLevel,
+      icon: (c.levelToIconPath && c.levelToIconPath[c.currentLevel]) || '',
+    }));
+    return {
+      ok: true,
+      tokens,
+      overallLevel: (s && s.overallChallengeLevel) || '',
+      bannerId: s && s.bannerId,
+      crestId: s && s.crestId,
+      bannerType: (regalia && regalia.bannerType) || '',
+      crestType: (regalia && regalia.crestType) || '',
+      prestigeCrestBorderLevel: (s && s.prestigeCrestBorderLevel) || 0,
+    };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+// Иконки челленджей лежат в клиенте и требуют его авторизации
+ipcMain.handle('lcu:asset', async (_e, assetPath) => {
+  if (typeof assetPath !== 'string' || !assetPath.startsWith('/lol-game-data/assets/')) return { ok: false };
+  try {
+    const b64 = await lcu.getBinary(assetPath);
+    return { ok: true, dataUrl: 'data:image/png;base64,' + b64 };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
 // отладка: что ассистент видит по вопросу
 ipcMain.handle('ai:knowledge', (_e, q) => buildAppKnowledge(q));
 
