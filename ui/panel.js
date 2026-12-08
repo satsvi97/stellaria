@@ -1910,18 +1910,43 @@ async function loadTft() {
   box.innerHTML = `<section class="card"><h2>TFT · последние игры</h2>${rows}</section>`;
 }
 
-// ——— тир-лист
-let tierRole = 'middle';
+// ——— тир-лист: цифры и буквы тиров — со страницы чемпиона на lolalytics,
+// фильтры уходят в query (lane/tier/region), поэтому одна комбинация = один кэш.
+let tierLane = 'all';
+let tierRank = 'emerald';
+let tierRegion = 'world';
 let tierQuery = '';
 let tierFilter = 'all';
 let tierTimer = null;
 let tierData = null;
 
-const TIER_ROLES = ['top', 'jungle', 'middle', 'bottom', 'support'];
+const TIER_LANES_UI = [
+  ['all', 'Любая'], ['top', 'Топ'], ['jungle', 'Лес'], ['middle', 'Мид'], ['bottom', 'Бот'], ['support', 'Саппорт'],
+];
+const TIER_RANKS_UI = [
+  ['all', 'Все ранги'], ['gold', 'Золото+'], ['platinum', 'Платина+'], ['emerald', 'Изумруд+'],
+  ['diamond', 'Алмаз+'], ['master', 'Мастер+'], ['grandmaster', 'Грандмастер+'], ['challenger', 'Челленджер'],
+];
+const TIER_REGIONS_UI = [
+  ['world', 'Мир'], ['na', 'NA'], ['euw', 'EUW'], ['eune', 'EUNE'], ['kr', 'KR'], ['br', 'BR'], ['jp', 'JP'],
+  ['lan', 'LAN'], ['las', 'LAS'], ['oce', 'OCE'], ['tr', 'TR'], ['ru', 'RU'], ['vn', 'VN'], ['tw', 'TW'], ['sg', 'SG'],
+];
+
+function tierSelect(id, items, current) {
+  return `<select id="${id}">${items
+    .map(([key, label]) => `<option value="${key}"${key === current ? ' selected' : ''}>${label}</option>`)
+    .join('')}</select>`;
+}
+
+function tierSourceLine() {
+  const rank = (TIER_RANKS_UI.find((x) => x[0] === tierRank) || [])[1];
+  const region = (TIER_REGIONS_UI.find((x) => x[0] === tierRegion) || [])[1];
+  return `lolalytics · ${rank} · ${region} · ранкед-соло · патч ${state.catalog.patch || '—'}`;
+}
 
 function tierControls(allTiers) {
-  const roleButtons = TIER_ROLES
-    .map((r) => `<button class="mode ${r === tierRole ? 'active' : ''}" data-role="${r}">${ROLE_LABEL[r]}</button>`)
+  const laneButtons = TIER_LANES_UI
+    .map(([key, label]) => `<button class="mode ${key === tierLane ? 'active' : ''}" data-lane="${key}">${label}</button>`)
     .join('');
 
   const tierButtons = [['all', 'все'], ...allTiers.map((x) => [x, x])]
@@ -1929,19 +1954,22 @@ function tierControls(allTiers) {
     .join('');
 
   return `
-    <div class="mode-switch">${roleButtons}</div>
+    <div class="mode-switch">${laneButtons}</div>
     <div class="tier-tools">
       <input id="tierSearch" placeholder="Поиск по чемпиону" value="${tierQuery.replace(/"/g, '&quot;')}" />
-      <div class="tier-filters">${tierButtons}</div>
-    </div>`;
+      ${tierSelect('tierRank', TIER_RANKS_UI, tierRank)}
+      ${tierSelect('tierRegion', TIER_REGIONS_UI, tierRegion)}
+    </div>
+    ${allTiers.length ? `<div class="tier-filters">${tierButtons}</div>` : ''}`;
 }
 
 function bindTierControls() {
   for (const b of document.querySelectorAll('#viewTier .mode')) {
     b.onclick = () => {
-      tierRole = b.dataset.role;
-      tierData = null;
+      tierLane = b.dataset.lane;
       tierFilter = 'all';
+      tierQuery = '';
+      tierData = null;
       loadTier();
     };
   }
@@ -1949,6 +1977,16 @@ function bindTierControls() {
     b.onclick = () => {
       tierFilter = b.dataset.tier;
       renderTierBody();
+    };
+  }
+  for (const [id, apply] of [['tierRank', (v) => { tierRank = v; }], ['tierRegion', (v) => { tierRegion = v; }]]) {
+    const sel = document.getElementById(id);
+    if (!sel) continue;
+    sel.onchange = () => {
+      apply(sel.value);
+      tierFilter = 'all';
+      tierData = null;
+      loadTier();
     };
   }
   const input = document.getElementById('tierSearch');
@@ -1990,9 +2028,9 @@ function renderTierBody(caret) {
 
   box.innerHTML = `
     <section class="card">
-      <h2>Тиры · ${ROLE_LABEL[tierRole]}</h2>
+      <h2>Тиры${tierLane === 'all' ? ' · любая позиция' : ' · ' + (TIER_LANES_UI.find((x) => x[0] === tierLane) || [])[1]}</h2>
       ${tierControls(allTiers)}
-      <div class="muted small" style="margin:6px 0 4px">Считано по винрейту страниц чемпионов на текущем патче.</div>
+      <div class="muted small" style="margin:6px 0 4px">${tierSourceLine()}</div>
       ${rows || '<div class="muted" style="margin-top:14px">Никого не нашлось — очисти поиск или выбери другой тир.</div>'}
     </section>`;
 
@@ -2017,9 +2055,10 @@ function renderTier(res) {
     const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
     box.innerHTML = `
       <section class="card">
-        <h2>Тиры · ${ROLE_LABEL[tierRole]}</h2>
+        <h2>Тиры${tierLane === 'all' ? ' · любая позиция' : ' · ' + (TIER_LANES_UI.find((x) => x[0] === tierLane) || [])[1]}</h2>
         ${tierControls([])}
-        <div class="muted">Считаю тир-лист по страницам чемпионов: ${p.done} из ${p.total} (${pct} %). Пара минут, потом закэшируется.</div>
+        <div class="muted small" style="margin:6px 0 4px">${tierSourceLine()}</div>
+        <div class="muted">Собираю статистику: ${p.done} из ${p.total} (${pct} %). Первый раз для новой комбинации — секунд двадцать.</div>
         <div class="role-bar" style="margin-top:10px"><span style="width:${pct}%"></span></div>
       </section>`;
     bindTierControls();
@@ -2036,7 +2075,7 @@ async function loadTier() {
   if (!tierData) {
     $('viewTier').innerHTML = '<section class="card"><div class="muted">Загружаю тир-лист…</div></section>';
   }
-  const res = await ipcRenderer.invoke('tierlist:get', tierRole);
+  const res = await ipcRenderer.invoke('tierlist:get', { lane: tierLane, rank: tierRank, region: tierRegion });
   renderTier(res);
 }
 

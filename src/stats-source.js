@@ -313,6 +313,12 @@ function pickItemPlan(groups, counterIds = []) {
   return { start, core, later, alternatives };
 }
 
+// только цифры чемпиона — для тир-листа: один запрос вместо полного билда
+async function fetchChampionStats(championKey, query) {
+  const url = `https://www.lolalytics.com/lol/${championKey.toLowerCase()}/build/?${query}`;
+  return parseChampionStats(await httpGet(url));
+}
+
 async function fetchBuild(championKey, role, patch, cacheDir) {
   const lane = LANES[role] || 'middle';
   const url = `https://www.lolalytics.com/lol/${championKey.toLowerCase()}/build/?lane=${lane}`;
@@ -399,4 +405,4 @@ function parseChampionStats(html) {
   return out;
 }
 
-module.exports = { parseBuild, parseCounters, rankCounters, matchupEffect, parseChampionStats, pickItemPlan, resolveRunes, buildTreeMap, fetchBuild, fetchCounters, fetchProBuilds, parseProBuilds, cachedBuild, httpGet, validateBuild };
+module.exports = { parseBuild, parseCounters, rankCounters, matchupEffect, parseChampionStats, pickItemPlan, resolveRunes, buildTreeMap, fetchBuild, fetchChampionStats, fetchCounters, fetchProBuilds, parseProBuilds, cachedBuild, httpGet, validateBuild };

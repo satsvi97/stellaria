@@ -465,6 +465,10 @@ h2::before {
 #viewTier .card { padding: 18px 20px 22px; }
 .tier-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0 6px; }
 .tier-tools input { max-width: 280px; }
+.tier-tools select {
+  font: inherit; font-size: 12px; color: var(--text); background: #120c1e;
+  border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px;
+}
 .tier-filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .tier-filter {
   padding: 6px 12px; font-size: 12px; border-radius: 10px;

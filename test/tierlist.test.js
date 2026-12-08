@@ -1,6 +1,31 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { groupByTier, winnerTier } = require('../src/tierlist');
+const { groupByTier, winnerTier, normalizeTierFilters, championQuery, groupByLolTier } = require('../src/tierlist');
+
+test('filters fall back to defaults on junk input', () => {
+  assert.deepStrictEqual(normalizeTierFilters({ lane: 'mid', rank: '../../etc', region: 'ph' }), {
+    lane: 'all', rank: 'emerald', region: 'world', key: 'all-emerald-world',
+  });
+  assert.strictEqual(normalizeTierFilters({ lane: 'top', rank: 'master', region: 'kr' }).key, 'top-master-kr');
+  assert.strictEqual(normalizeTierFilters('middle').lane, 'all');
+});
+
+test('champion query keeps only non-default filters', () => {
+  assert.strictEqual(championQuery({ lane: 'all' }), 'lane=all');
+  assert.strictEqual(championQuery({ lane: 'middle', rank: 'master', region: 'kr' }), 'lane=middle&tier=master_plus&region=kr');
+});
+
+test('groups by lolalytics tier letters, minus tiers in order', () => {
+  const g = groupByLolTier([
+    { alias: 'a', tier: 'S-', winrate: 53.1 },
+    { alias: 'b', tier: 'S+', winrate: 55 },
+    { alias: 'c', tier: 'S', winrate: 53.5 },
+    { alias: 'd', tier: 'D-', winrate: 47 },
+    { alias: 'e', tier: '?', winrate: 50 },
+  ]);
+  assert.deepStrictEqual(g.map((x) => x.tier), ['S+', 'S', 'S-', 'D-']);
+  assert.deepStrictEqual(g[3].champions.map((c) => c.alias), ['d']);
+});
 
 test('groups champions into percentile tiers', () => {
   const entries = Array.from({ length: 100 }, (_, i) => ({ alias: 'c' + i, winrate: 60 - i * 0.1 }));

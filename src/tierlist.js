@@ -1,8 +1,86 @@
-// Тир-лист считаем сами: берём статистику каждой страницы чемпиона и раскладываем по тирам.
-const TIER_ORDER = ['S+', 'S', 'A+', 'A', 'B+', 'B', 'C', 'D'];
+// Тир-лист: берём винрейт и букву тира со страницы чемпиона на lolalytics и группируем
+// по этим буквам. Один запрос на чемпиона — свои тиры не считаем, чтобы порядок совпадал с сайтом.
 
-// Тир считаем сами по винрейту, одной шкалой для всех — иначе половина списка
-// попадает в чужую шкалу lolalytics, а половина в нашу, и порядок становится нечестным.
+// буква тира в число: так в список попадают и S-, и D-, которых нет в захардкоженном перечне
+function tierScore(tier) {
+  const m = /^([SABCDE])([+-])?$/.exec(String(tier || ''));
+  if (!m) return null;
+  const base = { S: 5, A: 4, B: 3, C: 2, D: 1, E: 0 }[m[1]];
+  return base * 2 + (m[2] === '+' ? 1 : m[2] === '-' ? -1 : 0);
+}
+const TIER_ORDER = ['S+', 'S', 'S-', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D'];
+
+// что реально принимает lolalytics в query: rank -> tier=, region -> region=, lane -> lane=
+const TIER_RANKS = {
+  all: 'all',
+  gold: 'gold_plus',
+  platinum: 'platinum_plus',
+  emerald: 'emerald_plus',
+  diamond: 'diamond_plus',
+  master: 'master_plus',
+  grandmaster: 'grandmaster',
+  challenger: 'challenger',
+};
+
+const TIER_REGIONS = {
+  world: '',
+  na: 'na',
+  euw: 'euw',
+  eune: 'eune',
+  kr: 'kr',
+  br: 'br',
+  jp: 'jp',
+  lan: 'lan',
+  las: 'las',
+  oce: 'oce',
+  tr: 'tr',
+  ru: 'ru',
+  vn: 'vn',
+  tw: 'tw',
+  sg: 'sg',
+};
+
+const TIER_LANES = { all: 'all', top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'support' };
+
+// Всё, что пришло из UI/IPC, прогоняем через белые списки: непонятное значение — это дефолт,
+// а не подстановка в URL.
+function normalizeTierFilters(input, fallbackLane = 'all') {
+  const src = input && typeof input === 'object' ? input : {};
+  const lane = TIER_LANES[src.lane] ? src.lane : (TIER_LANES[fallbackLane] ? fallbackLane : 'all');
+  const rank = TIER_RANKS[src.rank] ? src.rank : 'emerald';
+  const region = TIER_REGIONS[src.region] !== undefined ? src.region : 'world';
+  return { lane, rank, region, key: `${lane}-${rank}-${region}` };
+}
+
+// query для страницы чемпиона: lane обязателен, остальное только когда выбрано
+function championQuery(filters) {
+  const { lane, rank, region } = normalizeTierFilters(filters);
+  const params = new URLSearchParams({ lane: TIER_LANES[lane] });
+  if (rank !== 'emerald') params.set('tier', TIER_RANKS[rank]);
+  if (TIER_REGIONS[region]) params.set('region', TIER_REGIONS[region]);
+  return params.toString();
+}
+
+function groupByLolTier(entries) {
+  const groups = new Map();
+  for (const e of entries || []) {
+    if (!e || typeof e.winrate !== 'number') continue;
+    const score = tierScore(e.tier);
+    // без буквы тира (lolalytics отдаёт «?» на мусорной выборке) чемпион в список не идёт
+    if (score === null) continue;
+    if (!groups.has(e.tier)) groups.set(e.tier, []);
+    groups.get(e.tier).push(e);
+  }
+  return [...groups.entries()]
+    .map(([tier, champions]) => ({
+      tier,
+      score: tierScore(tier),
+      champions: champions.sort((a, b) => b.winrate - a.winrate),
+    }))
+    .sort((a, b) => b.score - a.score);
+}
+
+// старый расчёт по винрейту: остался для билда и тестов
 function winnerTier(winrate) {
   if (winrate === null || winrate === undefined) return '?';
   if (winrate >= 54.5) return 'S+';
@@ -40,7 +118,17 @@ function groupByTier(entries) {
 
   return [...groups.entries()]
     .map(([tier, champions]) => ({ tier, champions }))
-    .sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier));
+    .sort((a, b) => names.indexOf(a.tier) - names.indexOf(b.tier));
 }
 
-module.exports = { groupByTier, winnerTier };
+module.exports = {
+  TIER_ORDER,
+  TIER_RANKS,
+  TIER_REGIONS,
+  TIER_LANES,
+  normalizeTierFilters,
+  championQuery,
+  groupByLolTier,
+  groupByTier,
+  winnerTier,
+};
