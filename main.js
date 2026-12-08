@@ -381,6 +381,18 @@ async function poll() {
         liveGet('/liveclientdata/eventdata').catch(() => null),
       ]);
       state.ingame = normalizeIngame(gamestats, playerlist, (eventdata && eventdata.Events) || []);
+      // в лог (Ctrl+Shift+D) — почему у своего игрока может не быть статов
+      if (!state.ingame.me && playerlist) {
+        const active = playerlist.activePlayer || {};
+        const first = (playerlist.allPlayers || [])[0] || {};
+        console.log('[live] свой игрок не найден:', JSON.stringify({
+          activeKeys: Object.keys(active),
+          activeName: active.summonerName || active.riotId || active.riotIdGameName || '',
+          players: (playerlist.allPlayers || []).length,
+          playerKeys: Object.keys(first),
+          playerName: first.summonerName || first.riotId || '',
+        }));
+      }
       lastGameAt = Date.now();
       if (!wasInGame) ingameManual = null; // новый матч — снова показываем сами
       syncIngameWindow(state.ingame);

@@ -1,9 +1,15 @@
 html,
 body {
-  background: transparent;
+  /* поверх игры не должно быть ни фона, ни подложек из theme.css */
+  background: transparent !important;
   overflow: hidden;
   user-select: none;
   -webkit-app-region: no-drag;
+}
+
+body::before,
+body::after {
+  display: none !important;
 }
 
 /* холст оверлея: координаты виджетов совпадают с координатами окна */
