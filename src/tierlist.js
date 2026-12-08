@@ -6,7 +6,8 @@ function tierScore(tier) {
   const m = /^([SABCDE])([+-])?$/.exec(String(tier || ''));
   if (!m) return null;
   const base = { S: 5, A: 4, B: 3, C: 2, D: 1, E: 0 }[m[1]];
-  return base * 2 + (m[2] === '+' ? 1 : m[2] === '-' ? -1 : 0);
+  // шаг 3, чтобы S- (15) не сравнивался с A+ (14): иначе порядок тиров плывёт
+  return base * 3 + (m[2] === '+' ? 2 : m[2] === '-' ? 0 : 1);
 }
 const TIER_ORDER = ['S+', 'S', 'S-', 'A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D'];
 

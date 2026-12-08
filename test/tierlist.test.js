@@ -21,10 +21,11 @@ test('groups by lolalytics tier letters, minus tiers in order', () => {
     { alias: 'b', tier: 'S+', winrate: 55 },
     { alias: 'c', tier: 'S', winrate: 53.5 },
     { alias: 'd', tier: 'D-', winrate: 47 },
+    { alias: 'f', tier: 'A+', winrate: 52 },
     { alias: 'e', tier: '?', winrate: 50 },
   ]);
-  assert.deepStrictEqual(g.map((x) => x.tier), ['S+', 'S', 'S-', 'D-']);
-  assert.deepStrictEqual(g[3].champions.map((c) => c.alias), ['d']);
+  assert.deepStrictEqual(g.map((x) => x.tier), ['S+', 'S', 'S-', 'A+', 'D-']);
+  assert.deepStrictEqual(g[4].champions.map((c) => c.alias), ['d']);
 });
 
 test('groups champions into percentile tiers', () => {

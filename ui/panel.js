@@ -376,7 +376,7 @@ document.addEventListener('click', (e) => {
 
 function renderStatus(s) {
   const connected = s.clientConnected;
-  if (s.appVersion) $('version').textContent = s.appVersion;
+  if (s.appVersion) $('version').textContent = (s.appPackaged ? '' : 'dev ') + s.appVersion;
   if (connected && s.summoner) {
     $('avatar').src = `https://ddragon.leagueoflegends.com/cdn/${state.catalog.patch}/img/profileicon/${s.summoner.profileIconId}.png`;
     $('nick').textContent = `${s.summoner.gameName}#${s.summoner.tagLine}`;
@@ -2630,9 +2630,19 @@ function showUpdateBanner(res, force) {
   return true;
 }
 
+// Всегда видно, что происходит: «последняя версия», «доступна 0.1.9» или «dev-сборка»
+function setUpdateStatus(text, cls) {
+  $('updateStatus').textContent = text;
+  $('updateStatus').className = 'version-status' + (cls ? ' ' + cls : '');
+}
+
 async function checkUpdates() {
   const res = await ipcRenderer.invoke('update:check').catch(() => null);
-  showUpdateBanner(res, false);
+  if (showUpdateBanner(res, false)) return;
+  if (!res) return setUpdateStatus('нет связи', 'warn');
+  if (res.reason === 'not-nightly') return setUpdateStatus('dev-сборка', '');
+  if (!res.ok) return setUpdateStatus('не удалось проверить', 'warn');
+  setUpdateStatus('последняя версия', 'good');
 }
 
 $('checkUpdatesBtn').onclick = async () => {

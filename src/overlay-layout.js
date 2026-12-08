@@ -62,7 +62,8 @@ function migrateLayout(cfg) {
       .map((w) => clampWidget(w, layout));
     // Старый баг: холст увеличили до 1920×1080, а координаты виджетов остались
     // в системе 640×480. Если все виджеты теснятся в левом верхнем углу — растягиваем.
-    if (layout.w >= 1280 && layout.h >= 720 && widgets.length) {
+    // Ровно один раз: иначе каждый запуск множит координаты и раскладка «не сохраняется».
+    if (cfg.overlayCanvasScaled !== true && layout.w >= 1280 && layout.h >= 720 && widgets.length) {
       const maxRight = Math.max(...widgets.map((w) => w.x + w.w));
       const maxBottom = Math.max(...widgets.map((w) => w.y + w.h));
       if (maxRight <= 700 && maxBottom <= 540) {

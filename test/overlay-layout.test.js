@@ -137,6 +137,15 @@ test('migrateLayout растягивает старую раскладку 640×
   assert.strictEqual(layout.widgets[1].w, 840);
 });
 
+test('migrateLayout не растягивает раскладку второй раз', () => {
+  const overlayLayout = { w: 1920, h: 1080, widgets: [
+    { id: 'clock', x: 16, y: 12, w: 120, h: 48 },
+  ] };
+  const once = migrateLayout({ overlayLayout });
+  const twice = migrateLayout({ overlayLayout: once, overlayCanvasScaled: true });
+  assert.deepStrictEqual(twice.widgets[0], once.widgets[0]);
+});
+
 test('upsertWidget сохраняет прозрачность при смене размера', () => {
   const layout = { w: 640, h: 480, widgets: [{ id: 'clock', x: 10, y: 10, w: 100, h: 40, opacity: 0.5 }] };
   const next = upsertWidget(layout, { id: 'clock', x: 10, y: 10, w: 200, h: 60 });

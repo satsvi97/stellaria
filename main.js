@@ -7,7 +7,7 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, shell, protocol, d
 const { LcuClient, findLeagueLockfile } = require('./src/lcu');
 const { applyRunes } = require('./src/apply');
 const { applyItemSet, expandComponents } = require('./src/item-set');
-const { fetchBuild, cachedBuild } = require('./src/stats-source');
+const { fetchBuild, fetchChampionStats, cachedBuild } = require('./src/stats-source');
 const { shouldShowIngame, normalizeIngame } = require('./src/ingame');
 const { parseSession } = require('./src/champselect');
 const { counterTip } = require('./src/counters');
@@ -196,6 +196,7 @@ async function getMatches() {
 const state = {
   clientConnected: false,
   appVersion: null,
+  appPackaged: false,
   title: null,
   summoner: null,
   champSelect: { active: false, enemies: [], myRole: null, banned: [] },
@@ -922,6 +923,7 @@ ipcMain.handle('review:get', async () => {
 
 // ——— тир-лист: считаем сами, обходя страницы чемпионов в фоне
 const tierJobs = new Map();
+const tierAttempts = new Map();
 
 function tierCachePath(patch, filters) {
   return path.join(app.getPath('userData'), 'cache', `tierlist-${patch}-${filters.key}.json`);
@@ -1649,8 +1651,15 @@ ipcMain.handle('tierlist:get', async (_e, input) => {
   if (!patch) return { ok: false, error: 'нет патча' };
   const filters = normalizeTierFilters(input);
   const cached = readTierCache(patch, filters);
-  if (cached && cached.length >= 60) {
+  if (cached && cached.length) {
     return { ok: true, building: false, filters, groups: groupByLolTier(cached) };
+  }
+
+  // пустой кэш — значит сборка уже провалилась; второй раз ломимся, третий — нет
+  if (cached) {
+    const tries = (tierAttempts.get(filters.key) || 0) + 1;
+    tierAttempts.set(filters.key, tries);
+    if (tries > 1) return { ok: false, filters, error: 'lolalytics не отдал данные — попробуй позже' };
   }
 
   const job = tierJobs.get(filters.key);
@@ -1865,8 +1874,11 @@ app.on('will-quit', () => {
 
 app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
   state.appVersion = app.getVersion();
+  state.appPackaged = app.isPackaged;
   // миграция старой раскладки оверлея — один раз, чтобы результат не терялся
   appConfig.overlayLayout = migrateLayout(appConfig);
+  // растяжка старой раскладки 640×480 — только один раз
+  appConfig.overlayCanvasScaled = true;
   // папка плагинов — источник правды о том, что установлено; конфиг лишь хранит enabled
   try {
     fs.mkdirSync(pluginsDir, { recursive: true });
