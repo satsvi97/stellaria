@@ -95,6 +95,7 @@ test('launchHelper стартует helper отдельным процессом
   });
   assert.strictEqual(called.cmd, 'cmd.exe');
   assert.deepStrictEqual(called.args.slice(0, 4), ['/c', 'start', '', 'powershell.exe']);
+  assert.ok(called.args.includes('Hidden'), 'окно helper не должно висеть на экране');
 });
 
 test('helper ждёт процесс и копирует файлы', () => {

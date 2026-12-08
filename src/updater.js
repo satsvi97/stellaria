@@ -200,7 +200,7 @@ function launchHelper({ helper, stage, dest, exe, pid, spawnFn = spawn }) {
   // detached-спавн powershell на Windows умирает вместе с приложением, поэтому
   // стартуем через `cmd /c start`: так helper живёт отдельным процессом.
   const child = spawnFn('cmd.exe', [
-    '/c', 'start', '', 'powershell.exe',
+    '/c', 'start', '', 'powershell.exe', '-WindowStyle', 'Hidden',
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helper,
     '-TargetPid', String(pid), '-Stage', stage, '-Dest', dest, '-Exe', exe,
   ], { detached: true, stdio: 'ignore', windowsHide: true });
