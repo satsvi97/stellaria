@@ -1524,6 +1524,7 @@ body.edit-mode .edit-done { display: block; }
 :root {
   --radius: 12px;
   --ui-scale: 1;
+  --ui-inv: 1;
   --bg-dim: 0;
   --bg-blur: 0px;
   --gap: 14px;
@@ -1541,7 +1542,9 @@ body::after {
   -webkit-backdrop-filter: blur(var(--bg-blur));
 }
 
-.card, .modal, input, select, textarea, .tier-filter { border-radius: var(--radius); }
+.card, .modal-card, input, select, textarea, .tier-filter, .field input, .field select { border-radius: var(--radius); }
+/* масштаб текста меняет всё окно, но не должен утаскивать ползунки настроек из-под курсора */
+.modal-card { zoom: var(--ui-inv); }
 
 body[data-density="compact"] { --gap: 8px; --card-pad: 10px; }
 body[data-density="airy"] { --gap: 22px; --card-pad: 22px; }

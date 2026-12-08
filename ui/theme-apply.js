@@ -34,6 +34,7 @@ function applyAppearance(theme) {
   const root = document.documentElement.style;
   root.setProperty('--radius', a.radius + 'px');
   root.setProperty('--ui-scale', String(a.fontScale));
+  root.setProperty('--ui-inv', String(1 / a.fontScale));
   root.setProperty('--bg-dim', String(a.bgDim));
   root.setProperty('--bg-blur', a.bgBlur + 'px');
   document.body.dataset.density = a.density;

@@ -47,8 +47,9 @@ body::before {
 
 header, main { position: relative; z-index: 2; }
 
-/* магическая пыль: три неподвижных слоя, только мерцание.
-   Раньше слои дрейфовали и «плавали» при смене страниц. Отключается выключателем анимаций */
+/* магическая пыль: три слоя со своими направлениями и скоростями.
+   Пыль должна дрейфовать, а градиентные облака — стоять на месте.
+   Отключается выключателем анимаций */
 .dust {
   position: fixed;
   inset: 0;
@@ -86,7 +87,7 @@ header, main { position: relative; z-index: 2; }
     radial-gradient(4px 4px at 63% 68%, rgba(92, 225, 230, 0.38), transparent 62%),
     radial-gradient(4px 4px at 61% 1%, rgba(232, 195, 150, 0.81), transparent 62%),
     radial-gradient(4px 4px at 76% 43%, rgba(232, 195, 150, 0.51), transparent 62%);
-  animation: twinkle 5s ease-in-out infinite;
+  animation: dustA 14s ease-in-out infinite alternate, twinkle 5s ease-in-out infinite;
 }
 .dust span:nth-child(2) {
   background-image:
@@ -116,7 +117,7 @@ header, main { position: relative; z-index: 2; }
     radial-gradient(2px 2px at 11% 22%, rgba(92, 225, 230, 0.54), transparent 62%),
     radial-gradient(2px 2px at 76% 58%, rgba(232, 195, 150, 0.66), transparent 62%),
     radial-gradient(3px 3px at 81% 45%, rgba(232, 195, 150, 0.42), transparent 62%);
-  animation: twinkle 7s ease-in-out -2s infinite;
+  animation: dustB 20s ease-in-out infinite alternate, twinkle 7s ease-in-out -2s infinite;
 }
 .dust span:nth-child(3) {
   background-image:
@@ -136,7 +137,20 @@ header, main { position: relative; z-index: 2; }
     radial-gradient(6px 6px at 51% 53%, rgba(232, 195, 150, 0.65), transparent 62%),
     radial-gradient(7px 7px at 62% 69%, rgba(255, 123, 198, 0.49), transparent 62%),
     radial-gradient(7px 7px at 91% 50%, rgba(92, 225, 230, 0.59), transparent 62%);
-  animation: twinkle 3.6s ease-in-out -1s infinite;
+  animation: dustC 9s ease-in-out infinite alternate, twinkle 3.6s ease-in-out -1s infinite;
+}
+
+@keyframes dustA {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(90px, -60px, 0); }
+}
+@keyframes dustB {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(-120px, 55px, 0) rotate(-1.2deg); }
+}
+@keyframes dustC {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(55px, 95px, 0) scale(1.04); }
 }
 
 @media (prefers-reduced-motion: reduce) {
