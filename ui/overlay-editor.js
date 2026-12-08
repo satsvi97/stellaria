@@ -21,6 +21,43 @@ let opacityStart = null;
 let lastIngame = null;
 let moveFrame = 0;
 
+// привязка: включена по умолчанию, состояние помним между запусками
+const { snapTargets, nearestSnap } = require('../src/snap');
+const gv = document.getElementById('gv');
+const gh = document.getElementById('gh');
+const snapOn = document.getElementById('snapOn');
+const SNAP_PX = 7;
+snapOn.checked = localStorage.getItem('overlay:snap') !== 'off';
+snapOn.onchange = () => {
+  localStorage.setItem('overlay:snap', snapOn.checked ? 'on' : 'off');
+  hideGuides();
+};
+
+function showGuide(el, value, axis) {
+  if (value === null) {
+    el.style.display = 'none';
+    return;
+  }
+  el.style.display = 'block';
+  if (axis === 'v') el.style.left = Math.round(value * scale) + 'px';
+  else el.style.top = Math.round(value * scale) + 'px';
+}
+
+function showGuides(vx, hy) {
+  showGuide(gv, vx, 'v');
+  showGuide(gh, hy, 'h');
+}
+
+function hideGuides() {
+  showGuides(null, null);
+}
+
+// Сдвиг и линия для краёв/центра по одной оси. threshold — в единицах раскладки.
+function snapAxis(edges, targets, threshold) {
+  const hit = nearestSnap(edges, targets, threshold);
+  return hit ? { delta: hit.delta, line: hit.line } : { delta: 0, line: null };
+}
+
 function mmss(seconds) {
   const s = Math.max(0, Math.round(Number(seconds) || 0));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -119,7 +156,8 @@ function updateControls() {
 
 function render() {
   fit();
-  canvas.textContent = '';
+  // подсказки-линии живут в холсте всегда, чистим только виджеты
+  for (const el of [...canvas.querySelectorAll('.ow')]) el.remove();
   for (const w of layout.widgets) {
     const el = document.createElement('div');
     el.className = 'ow' + (w.id === selected ? ' sel' : '');
@@ -153,8 +191,18 @@ function render() {
       const ox = w.x;
       const oy = w.y;
       const move = (ev) => {
-        w.x = Math.round(Math.max(0, Math.min(layout.w - w.w, ox + (ev.clientX - sx) / scale)));
-        w.y = Math.round(Math.max(0, Math.min(layout.h - w.h, oy + (ev.clientY - sy) / scale)));
+        let nx = Math.max(0, Math.min(layout.w - w.w, ox + (ev.clientX - sx) / scale));
+        let ny = Math.max(0, Math.min(layout.h - w.h, oy + (ev.clientY - sy) / scale));
+        if (snapOn.checked) {
+          const { xs, ys } = snapTargets(layout, w.id);
+          const hx = snapAxis([nx, nx + w.w / 2, nx + w.w], xs, SNAP_PX / scale);
+          const hy = snapAxis([ny, ny + w.h / 2, ny + w.h], ys, SNAP_PX / scale);
+          nx += hx.delta;
+          ny += hy.delta;
+          showGuides(hx.line, hy.line);
+        }
+        w.x = Math.round(Math.max(0, Math.min(layout.w - w.w, nx)));
+        w.y = Math.round(Math.max(0, Math.min(layout.h - w.h, ny)));
         if (!moveFrame) {
           moveFrame = requestAnimationFrame(() => {
             el.style.transform = `translate3d(${w.x * scale}px, ${w.y * scale}px, 0)`;
@@ -163,6 +211,7 @@ function render() {
         }
       };
       const up = () => {
+        hideGuides();
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
       };
@@ -180,12 +229,23 @@ function render() {
       const ow = w.w;
       const oh = w.h;
       const move = (ev) => {
-        w.w = Math.round(Math.max(20, Math.min(layout.w - w.x, ow + (ev.clientX - sx) / scale)));
-        w.h = Math.round(Math.max(16, Math.min(layout.h - w.y, oh + (ev.clientY - sy) / scale)));
+        let nw = Math.max(20, Math.min(layout.w - w.x, ow + (ev.clientX - sx) / scale));
+        let nh = Math.max(16, Math.min(layout.h - w.y, oh + (ev.clientY - sy) / scale));
+        if (snapOn.checked) {
+          const { xs, ys } = snapTargets(layout, w.id);
+          const hx = snapAxis([w.x + nw], xs, SNAP_PX / scale);
+          const hy = snapAxis([w.y + nh], ys, SNAP_PX / scale);
+          nw += hx.delta;
+          nh += hy.delta;
+          showGuides(hx.line, hy.line);
+        }
+        w.w = Math.round(Math.max(20, Math.min(layout.w - w.x, nw)));
+        w.h = Math.round(Math.max(16, Math.min(layout.h - w.y, nh)));
         el.style.width = w.w * scale + 'px';
         el.style.height = w.h * scale + 'px';
       };
       const up = () => {
+        hideGuides();
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', up);
       };

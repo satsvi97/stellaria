@@ -67,6 +67,10 @@
         background: linear-gradient(135deg, transparent 45%, var(--teal) 45%, var(--teal) 55%, transparent 55%);
       }
       .ow.sel .grip { background: linear-gradient(135deg, transparent 45%, var(--pink) 45%, var(--pink) 55%, transparent 55%); }
+      .guide { position: absolute; z-index: 5; background: var(--pink); display: none; pointer-events: none; }
+      .guide.v { top: 0; bottom: 0; width: 1px; }
+      .guide.h { left: 0; right: 0; height: 1px; }
+      .bar label.check { display: flex; align-items: center; gap: 5px; color: var(--text); font-size: 12px; }
       .hint {
         position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 20;
         padding: 7px 12px; border-radius: 9px; background: rgba(11,7,18,.8);
@@ -86,14 +90,18 @@
       <button id="undoBtn" title="Назад">←</button>
       <button id="redoBtn" title="Вперёд">→</button>
       <div class="spacer"></div>
+      <label class="check" title="Притягивать виджеты к краям холста и друг к другу"><input id="snapOn" type="checkbox" checked /> привязка</label>
       <button id="cancelBtn">Отмена</button>
       <button id="saveBtn" class="primary">Сохранить</button>
     </div>
     <div id="stage">
       <div id="scene"></div>
-      <div id="canvas"></div>
+      <div id="canvas">
+        <div id="gv" class="guide v"></div>
+        <div id="gh" class="guide h"></div>
+      </div>
     </div>
-    <div class="hint">Перетаскивай виджеты, тяни за уголок для размера · Ctrl+Z / Ctrl+Y · Delete · Esc — отмена</div>
+    <div class="hint">Перетаскивай виджеты, тяни за уголок для размера · привязка к краям и друг к другу · Ctrl+Z / Ctrl+Y · Delete · Esc — отмена</div>
     <script src="overlay-editor.js"></script>
   </body>
 </html>
