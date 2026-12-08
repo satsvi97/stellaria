@@ -864,8 +864,8 @@ function createTray() {
           submenu: [
             { label: 'Открыть лог', click: openDebugWindow },
             { label: 'Скопировать диагностику', click: () => clipboard.writeText(JSON.stringify(debugInfo(), null, 2)) },
-            { label: 'Разложить оверлей (в игре)', click: () => setOverlayEditMode(true) },
-            { label: 'Редактор оверлея', click: openOverlayEditor },
+            { label: 'Разложить оверлей (в игре) · Ctrl+Alt+O', click: () => setOverlayEditMode(true) },
+            { label: 'Редактор оверлея · Ctrl+Alt+E', click: openOverlayEditor },
           ],
         },
         { label: 'Окно в игре', click: toggleIngame },
@@ -2190,12 +2190,28 @@ app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
     if (ingameWin && ingameWin.isVisible()) holdOnTop();
   }, 3000);
   // Быстрое открытие раскладки оверлея прямо в игре.
-  if (!globalShortcut.register('Control+Alt+O', () => {
+  const toggleOverlayEdit = () => {
     if (!ingameWin || ingameWin.isDestroyed()) return;
     if (editModePrev) exitOverlayEdit();
     else enterOverlayEdit();
-  })) {
-    console.log('[overlay] не удалось занять хоткей Ctrl+Alt+O');
+  };
+  for (const accel of ['Control+Alt+O', 'Control+Shift+O']) {
+    if (!globalShortcut.register(accel, toggleOverlayEdit)) {
+      console.log('[overlay] не удалось занять хоткей ' + accel);
+    }
+  }
+  // Полный редактор с удалением виджетов и одной кнопкой сохранения.
+  for (const accel of ['Control+Alt+E', 'Control+Shift+E']) {
+    if (!globalShortcut.register(accel, () => {
+      if (overlayEditorWin && !overlayEditorWin.isDestroyed()) {
+        overlayEditorWin.show();
+        overlayEditorWin.focus();
+      } else {
+        openOverlayEditor();
+      }
+    })) {
+      console.log('[overlay] не удалось занять хоткей ' + accel);
+    }
   }
   // Лог должен открываться и когда фокус в игре, а не в окне приложения.
   if (!globalShortcut.register('Control+Shift+D', () => openDebugWindow())) {
