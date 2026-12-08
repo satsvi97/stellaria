@@ -2306,11 +2306,11 @@ function renderOverlayEditor() {
   if (!stage) return;
   const src = state.overlayLayout && Array.isArray(state.overlayLayout.widgets) ? state.overlayLayout : OVERLAY_DEFAULTS;
   overlayEditLayout = JSON.parse(JSON.stringify(src));
-  const fw = Number($('setOverlayW').value);
-  const fh = Number($('setOverlayH').value);
-  if (fw && fh && (fw !== overlayEditLayout.w || fh !== overlayEditLayout.h)) {
-    scaleOverlayLayout(fw, fh);
-  }
+  // Размер холста задаёт сама раскладка: поля в настройках её только показывают,
+  // иначе превью, редактор и игра показывают три разных размера.
+  $('setOverlayW').value = overlayEditLayout.w;
+  $('setOverlayH').value = overlayEditLayout.h;
+  syncOverlayPreset();
   stage.style.aspectRatio = overlayEditLayout.w + ' / ' + overlayEditLayout.h;
   $('overlayEditorHint').textContent = '';
   ipcRenderer.invoke('overlay:bgGet').then((res) => { if (res && res.ok) applyOverlayBg(res.dataUrl); });

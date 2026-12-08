@@ -126,9 +126,16 @@ try {
     fs.copyFileSync(CONFIG_PATH, CONFIG_PATH + '.bak');
   } catch {}
 } catch (e) {
-  console.log('[riot] config не прочитан:', e.message);
-  configError = 'config.json не прочитан — настройки не перезаписываю, файл оставлен как есть: ' + e.message;
-  riot = null;
+  // Файла нет — это первый запуск, а не сбой: пишем конфиг как обычно.
+  // Любая другая ошибка (битый JSON, EBUSY, права) по-прежнему запрещает запись.
+  if (e.code === 'ENOENT') {
+    configLoaded = true;
+    console.log('[riot] config:', CONFIG_PATH, 'ещё нет — создадим при первом сохранении');
+  } else {
+    console.log('[riot] config не прочитан:', e.message);
+    configError = 'config.json не прочитан — настройки не перезаписываю, файл оставлен как есть: ' + e.message;
+    riot = null;
+  }
 }
 
 const matchCache = riot ? withCache(path.join(app.getPath('userData'), 'cache', 'riot-matches.json')) : null;
