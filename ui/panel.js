@@ -595,6 +595,24 @@ async function renderBuild(build) {
       </details>`);
   }
 
+  // порядок покупки и ситуативные предметы — как в клиенте
+  const order = [...(it.core || []), ...(it.later || [])]
+    .filter((id, i, all) => all.indexOf(id) === i);
+  const orderBox2 = $('buildOrder');
+  orderBox2.innerHTML = order.length
+    ? `<div class="build-line"><span class="build-line-label">Порядок</span><div class="build-order-row">${order.map((id) => itemImg(id, 'build-order-icon')).join('<span class="build-order-arrow">›</span>')}</div></div>`
+    : '';
+  const sit = it.situational || [];
+  const sitBox = $('situational');
+  sitBox.classList.toggle('hidden', !sit.length);
+  sitBox.innerHTML = sit.length
+    ? `<div class="build-line"><span class="build-line-label">Ситуативные</span><div class="row">${sit.map((id) => itemImg(id)).join('')}</div></div>`
+    : '';
+
+  $('build').style.backgroundImage = `linear-gradient(180deg, rgba(22,16,34,0.93), rgba(16,12,26,0.96)), url("https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${build.championKey}_0.jpg")`;
+  $('build').style.backgroundSize = 'cover';
+  $('build').style.backgroundPosition = 'center top';
+
   // сборки по собственным матчам: какие первые предметы реально работают у неё
   const myBox = $('myBuilds');
   myBox.innerHTML = '';
@@ -653,7 +671,7 @@ async function renderBuild(build) {
   orderBox.innerHTML = '';
   const rows = build.skillRows || [];
   if (rows.length) {
-    const cols = 15; // lolalytics меряет порядок до 15-го уровня
+    const cols = 18; // уровни 1–18, как в клиенте
     orderBox.innerHTML = rows.map((row) => `
       <div class="skill-row">
         <span class="skill-name ${row.skill}">${row.skill}</span>
@@ -665,7 +683,6 @@ async function renderBuild(build) {
   }
 
   renderCounters(build.counters);
-
   $('buildNote').textContent = 'Порядок покупки — слева направо. Мелкие иконки под предметом — из чего он собирается.';
   $('notice').textContent = '';
 

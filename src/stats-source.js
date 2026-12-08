@@ -294,6 +294,10 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
 
   const altGroup = (parsed.extraGroups || []).find((g) => /counter/i.test(g.label) && g.ids.length > 3);
   const { start, core, later, alternatives } = pickItemPlan(parsed.groups, altGroup ? altGroup.ids : []);
+  const sitGroup = (parsed.extraGroups || []).find((g) => /situational/i.test(g.label));
+  const situational = sitGroup
+    ? sitGroup.ids.filter((id) => !core.includes(id) && !later.includes(id) && !start.includes(id))
+    : [];
   const build = {
     format: 4,
     championKey,
@@ -305,6 +309,7 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
       core,
       later,
       alternatives,
+      situational,
     },
     stats,
     groups: parsed.groups,

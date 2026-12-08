@@ -1,4 +1,4 @@
-header {
+﻿header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -43,18 +43,18 @@ main {
 }
 .tabs button.active { color: var(--text); border-color: var(--line); background: var(--panel-2); }
 
-/* общий рельс: профиль и виджеты слева на вкладках с рельсом */
+/* РѕР±С‰РёР№ СЂРµР»СЊСЃ: РїСЂРѕС„РёР»СЊ Рё РІРёРґР¶РµС‚С‹ СЃР»РµРІР° РЅР° РІРєР»Р°РґРєР°С… СЃ СЂРµР»СЊСЃРѕРј */
 .workspace { display: flex; gap: 14px; align-items: flex-start; }
 .workspace > div { flex: 1; min-width: 0; }
 .rail { flex: 0 0 300px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .rail-card { min-width: 0; }
-/* перетаскивание в рельсе: полоска показывает, куда встанет карточка */
+/* РїРµСЂРµС‚Р°СЃРєРёРІР°РЅРёРµ РІ СЂРµР»СЊСЃРµ: РїРѕР»РѕСЃРєР° РїРѕРєР°Р·С‹РІР°РµС‚, РєСѓРґР° РІСЃС‚Р°РЅРµС‚ РєР°СЂС‚РѕС‡РєР° */
 .rail-card[draggable="true"] { cursor: grab; }
 .rail-card.dragging { opacity: 0.45; cursor: grabbing; }
 .rail-card.drop-before { box-shadow: 0 -3px 0 0 var(--teal), 0 0 14px rgba(255, 123, 198, 0.18); }
 .rail-card.drop-after { box-shadow: 0 3px 0 0 var(--teal), 0 0 14px rgba(255, 123, 198, 0.18); }
 
-/* карточка плагина: заголовок и песочница iframe */
+/* РєР°СЂС‚РѕС‡РєР° РїР»Р°РіРёРЅР°: Р·Р°РіРѕР»РѕРІРѕРє Рё РїРµСЃРѕС‡РЅРёС†Р° iframe */
 .plugin-card { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .plugin-card-title { margin: 0; font-size: 14px; }
 .plugin-frame {
@@ -66,7 +66,7 @@ main {
 }
 .col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
-/* профиль — как в макете: круглый аватар по центру, ник и титул под ним */
+/* РїСЂРѕС„РёР»СЊ вЂ” РєР°Рє РІ РјР°РєРµС‚Рµ: РєСЂСѓРіР»С‹Р№ Р°РІР°С‚Р°СЂ РїРѕ С†РµРЅС‚СЂСѓ, РЅРёРє Рё С‚РёС‚СѓР» РїРѕРґ РЅРёРј */
 .profile-card {
   display: flex;
   flex-direction: column;
@@ -126,7 +126,7 @@ main {
 .divider { display: flex; align-items: center; gap: 8px; color: var(--gold); font-size: 10px; }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
-/* выбор */
+/* РІС‹Р±РѕСЂ */
 .roles { margin-top: 10px; gap: 4px; }
 .roles button { width: 46px; height: 34px; padding: 0; display: grid; place-items: center; }
 .roles button.active { border-color: var(--teal); background: #2a1440; }
@@ -147,7 +147,7 @@ main {
 .small { font-size: 11px; }
 #source { margin-top: 10px; }
 
-/* билд */
+/* Р±РёР»Рґ */
 .build-head { gap: 14px; margin-bottom: 16px; }
 .champ-icon { width: 56px; height: 56px; border-radius: 14px; border: 1px solid var(--pink); background: #2a1a42; }
 .grow { flex: 1; min-width: 120px; }
@@ -195,7 +195,7 @@ main {
 .build-alts[open] summary { margin-bottom: 8px; }
 .build-alts .row { align-items: center; }
 
-/* контрпики: хорошие и плохие матчапы */
+/* РєРѕРЅС‚СЂРїРёРєРё: С…РѕСЂРѕС€РёРµ Рё РїР»РѕС…РёРµ РјР°С‚С‡Р°РїС‹ */
 .counters { display: flex; flex-direction: column; gap: 12px; }
 .counter-label {
   font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
@@ -254,7 +254,7 @@ main {
 
 .enemy { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 68px; font-size: 11px; text-align: center; }
 
-/* матчи */
+/* РјР°С‚С‡Рё */
 #viewMatches { display: flex; flex-direction: column; gap: 14px; }
 .session-stats { gap: 20px; font-size: 14px; }
 .session-stats b { color: var(--teal); }
@@ -277,7 +277,7 @@ main {
 
 .pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 
-/* вкладка «Пул» */
+/* РІРєР»Р°РґРєР° В«РџСѓР»В» */
 #viewPool, #viewRanks { display: flex; flex-direction: column; gap: 14px; }
 .pool-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .role-icon { width: 28px; height: 28px; object-fit: contain; }
@@ -293,7 +293,7 @@ main {
 .wr.good { color: var(--teal); }
 .wr.bad { color: var(--pink); }
 
-/* вкладка «Ранги» */
+/* РІРєР»Р°РґРєР° В«Р Р°РЅРіРёВ» */
 .rank-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .rank-card { border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); padding: 14px 16px; }
 .rank-tier { font-family: Cinzel, serif; font-size: 18px; color: var(--gold); margin: 4px 0 2px; }
@@ -309,7 +309,7 @@ main {
 .pool-name { font-size: 13px; margin: 6px 0 2px; }
 .pool-wr { font-size: 12px; color: var(--teal); }
 
-/* ——— крупнее карточки и декоративные детали */
+/* вЂ”вЂ”вЂ” РєСЂСѓРїРЅРµРµ РєР°СЂС‚РѕС‡РєРё Рё РґРµРєРѕСЂР°С‚РёРІРЅС‹Рµ РґРµС‚Р°Р»Рё */
 .card { position: relative; }
 .card::before {
   content: "";
@@ -318,7 +318,7 @@ main {
   pointer-events: none;
 }
 h2::before {
-  content: "✦";
+  content: "вњ¦";
   color: var(--pink);
   font-size: 9px;
   margin-right: 7px;
@@ -350,7 +350,7 @@ h2::before {
 #summary { gap: 44px; }
 .mini { font-size: 14px; }
 
-/* звёздный орнамент внизу панели */
+/* Р·РІС‘Р·РґРЅС‹Р№ РѕСЂРЅР°РјРµРЅС‚ РІРЅРёР·Сѓ РїР°РЅРµР»Рё */
 .ornament {
   display: flex; align-items: center; gap: 10px;
   color: rgba(232, 195, 150, 0.45); font-size: 10px;
@@ -361,7 +361,7 @@ h2::before {
   background: linear-gradient(90deg, transparent, rgba(232, 195, 150, 0.3), transparent);
 }
 
-/* вкладка «Ревью» */
+/* РІРєР»Р°РґРєР° В«Р РµРІСЊСЋВ» */
 #viewReview { display: flex; flex-direction: column; gap: 14px; }
 .review-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .metric { border: 1px solid var(--line); border-radius: 14px; background: var(--panel-2); padding: 14px 16px; }
@@ -411,7 +411,7 @@ h2::before {
 .istat-num { font-size: 13px; text-align: right; }
 .istat-delta { font-size: 13px; text-align: right; }
 
-/* вкладка «Тиры» */
+/* РІРєР»Р°РґРєР° В«РўРёСЂС‹В» */
 #viewTier { display: flex; flex-direction: column; gap: 14px; }
 .tier-row { display: flex; gap: 14px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid rgba(58,36,80,0.5); }
 .tier-badge {
@@ -431,7 +431,7 @@ h2::before {
 .tier-champ img { width: 28px; height: 28px; border-radius: 6px; }
 .tier-champ b { color: var(--gold); font-weight: 600; }
 
-/* тир-лист: крупнее и с разделением */
+/* С‚РёСЂ-Р»РёСЃС‚: РєСЂСѓРїРЅРµРµ Рё СЃ СЂР°Р·РґРµР»РµРЅРёРµРј */
 .tier-row {
   display: flex; gap: 18px; align-items: flex-start;
   padding: 22px 0;
@@ -451,7 +451,7 @@ h2::before {
 .tier-champ img { width: 40px; height: 40px; border-radius: 9px; }
 .tier-champ b { font-size: 14px; }
 
-/* тиры: крупнее, явные разделители, поиск и фильтры */
+/* С‚РёСЂС‹: РєСЂСѓРїРЅРµРµ, СЏРІРЅС‹Рµ СЂР°Р·РґРµР»РёС‚РµР»Рё, РїРѕРёСЃРє Рё С„РёР»СЊС‚СЂС‹ */
 #viewTier .card { padding: 18px 20px 22px; }
 .tier-tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0 6px; }
 .tier-tools input { max-width: 280px; }
@@ -474,7 +474,7 @@ h2::before {
 .tier-champ img { width: 48px; height: 48px; border-radius: 10px; }
 .tier-champ b { font-size: 15px; }
 
-/* кнопка настроек и модалка */
+/* РєРЅРѕРїРєР° РЅР°СЃС‚СЂРѕРµРє Рё РјРѕРґР°Р»РєР° */
 .icon-btn {
   width: 34px; height: 34px; padding: 0; border-radius: 10px;
   display: grid; place-items: center; font-size: 16px;
@@ -503,13 +503,13 @@ h2::before {
 .modal-actions { display: flex; gap: 10px; margin-top: 8px; }
 #settingsHint { margin-top: 10px; }
 
-/* статичный режим */
+/* СЃС‚Р°С‚РёС‡РЅС‹Р№ СЂРµР¶РёРј */
 body.no-motion *, body.no-motion *::before, body.no-motion *::after {
   animation: none !important;
   transition: none !important;
 }
 
-/* бейджи тиров в стиле игровых эмблем: гранёный ромб с ободком и бликом */
+/* Р±РµР№РґР¶Рё С‚РёСЂРѕРІ РІ СЃС‚РёР»Рµ РёРіСЂРѕРІС‹С… СЌРјР±Р»РµРј: РіСЂР°РЅС‘РЅС‹Р№ СЂРѕРјР± СЃ РѕР±РѕРґРєРѕРј Рё Р±Р»РёРєРѕРј */
 .tier-badge {
   position: relative;
   width: 64px; height: 72px;
@@ -563,7 +563,7 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after {
 }
 .modal-card { max-height: 86vh; overflow: hidden; display: flex; flex-direction: column; }
 
-/* настройки по вкладкам */
+/* РЅР°СЃС‚СЂРѕР№РєРё РїРѕ РІРєР»Р°РґРєР°Рј */
 .set-tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 0; border-bottom: 1px solid var(--line); }
 .set-tab {
   background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
@@ -575,14 +575,14 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after {
 .set-pane { display: none; }
 .set-pane.active { display: block; }
 
-/* вкладка тем: список сверху, редактор под ним */
+/* РІРєР»Р°РґРєР° С‚РµРј: СЃРїРёСЃРѕРє СЃРІРµСЂС…Сѓ, СЂРµРґР°РєС‚РѕСЂ РїРѕРґ РЅРёРј */
 .theme-list { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 14px; }
 .theme-row {
   display: flex; align-items: center; gap: 6px;
   border: 1px solid transparent; border-radius: 8px; padding: 2px 4px;
 }
 .theme-row.active { border-color: var(--gold); background: rgba(232, 195, 150, 0.07); }
-.theme-row.active .theme-pick::after { content: " ✦"; color: var(--gold); }
+.theme-row.active .theme-pick::after { content: " вњ¦"; color: var(--gold); }
 .theme-row.broken .theme-pick { color: var(--muted); }
 .theme-pick {
   flex: 1 1 auto; text-align: left; background: transparent; border: 0;
@@ -604,7 +604,7 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after {
 }
 .theme-actions { flex-wrap: wrap; gap: 8px; }
 
-/* плагины: карточки списка, установка и предупреждение */
+/* РїР»Р°РіРёРЅС‹: РєР°СЂС‚РѕС‡РєРё СЃРїРёСЃРєР°, СѓСЃС‚Р°РЅРѕРІРєР° Рё РїСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ */
 #pluginsModal .modal-card { width: min(620px, calc(100vw - 48px)); }
 .plugins-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
 .plugin-row {
@@ -646,7 +646,7 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after {
 #connDot:hover::after { opacity: 1; }
 body.no-motion #connDot::after { transition: none; }
 
-/* скроллбары в стиле приложения */
+/* СЃРєСЂРѕР»Р»Р±Р°СЂС‹ РІ СЃС‚РёР»Рµ РїСЂРёР»РѕР¶РµРЅРёСЏ */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
@@ -668,7 +668,7 @@ body.no-motion #connDot::after { transition: none; }
 main { padding-bottom: 42px; }
 .signature span { color: var(--pink); font-size: 9px; margin-left: 4px; }
 
-/* декоративные сияния */
+/* РґРµРєРѕСЂР°С‚РёРІРЅС‹Рµ СЃРёСЏРЅРёСЏ */
 @keyframes sweep {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
@@ -687,7 +687,7 @@ h1 { animation: logoGlow 6s ease-in-out infinite; }
 .card:hover { border-color: rgba(255, 123, 198, 0.35); }
 .star { animation: logoGlow 5s ease-in-out infinite; }
 
-/* чат-ассистент */
+/* С‡Р°С‚-Р°СЃСЃРёСЃС‚РµРЅС‚ */
 .chat-fab {
   position: fixed; right: 22px; bottom: 22px; z-index: 40;
   width: 52px; height: 52px; border-radius: 50%;
@@ -727,7 +727,7 @@ body.no-motion .chat-panel { transition: none; }
 .chat-input-row input { flex: 1; }
 .chat-input-row button { padding: 0 16px; }
 
-/* маскот в кнопке чата и в шапке панели */
+/* РјР°СЃРєРѕС‚ РІ РєРЅРѕРїРєРµ С‡Р°С‚Р° Рё РІ С€Р°РїРєРµ РїР°РЅРµР»Рё */
 .chat-fab {
   width: 62px; height: 62px; padding: 0; border-radius: 50%; overflow: hidden;
   border: 2px solid var(--pink);
@@ -748,7 +748,7 @@ body.no-motion .chat-panel { transition: none; }
 }
 .chat-head > div { flex: 1; }
 
-/* маскот стоит в углу, а не сидит в кружке */
+/* РјР°СЃРєРѕС‚ СЃС‚РѕРёС‚ РІ СѓРіР»Сѓ, Р° РЅРµ СЃРёРґРёС‚ РІ РєСЂСѓР¶РєРµ */
 .chat-fab {
   width: 190px; height: auto; padding: 0;
   border: none; border-radius: 0; overflow: visible;
@@ -768,11 +768,11 @@ body.no-motion .chat-panel { transition: none; }
 body.no-motion .chat-fab img { transition: none; }
 
 
-/* маскот: меньше и выше */
+/* РјР°СЃРєРѕС‚: РјРµРЅСЊС€Рµ Рё РІС‹С€Рµ */
 .chat-fab { width: 132px; right: 18px; bottom: 26px; }
 .chat-fab:hover img { transform: translateY(-4px) scale(1.02); }
 
-/* кликабельные предметы и руны */
+/* РєР»РёРєР°Р±РµР»СЊРЅС‹Рµ РїСЂРµРґРјРµС‚С‹ Рё СЂСѓРЅС‹ */
 [data-pick] { cursor: pointer; transition: transform 0.12s, box-shadow 0.12s; }
 [data-pick]:hover { transform: translateY(-2px); box-shadow: 0 0 0 2px rgba(92, 225, 230, 0.55); }
 
@@ -802,7 +802,7 @@ body.no-motion .chat-fab img { transition: none; }
 }
 .ask-game:hover { color: var(--pink); border-color: var(--pink); }
 
-/* ручка ресайза чата */
+/* СЂСѓС‡РєР° СЂРµСЃР°Р№Р·Р° С‡Р°С‚Р° */
 .chat-resize {
   position: absolute; left: 0; top: 0; bottom: 0; width: 6px;
   cursor: col-resize; background: transparent;
@@ -810,7 +810,7 @@ body.no-motion .chat-fab img { transition: none; }
 .chat-resize:hover { background: rgba(255, 123, 198, 0.25); }
 .chat-panel { position: fixed; }
 
-/* иконка смайлика ровно по центру */
+/* РёРєРѕРЅРєР° СЃРјР°Р№Р»РёРєР° СЂРѕРІРЅРѕ РїРѕ С†РµРЅС‚СЂСѓ */
 #chatEmoji { display: grid; place-items: center; font-size: 17px; line-height: 1; padding: 0; }
 
 .chat-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; }
@@ -843,7 +843,7 @@ body.ctrl-hint .item-row, body.ctrl-hint .istat { cursor: pointer; box-shadow: 0
 .toast.bad { border-color: rgba(255,123,198,0.6); color: #ffc2e4; }
 body.no-motion .toast { transition: none; }
 
-/* вики */
+/* РІРёРєРё */
 .wiki {
   position: fixed; inset: 0; z-index: 80;
   background: rgba(6, 4, 10, 0.94);
@@ -882,7 +882,7 @@ body.no-motion .toast { transition: none; }
 
 body.locked { overflow: hidden; }
 
-/* ——— вики в стиле приложения */
+/* вЂ”вЂ”вЂ” РІРёРєРё РІ СЃС‚РёР»Рµ РїСЂРёР»РѕР¶РµРЅРёСЏ */
 .wiki {
   background:
     radial-gradient(900px 500px at 15% -5%, rgba(255,123,198,0.12), transparent 60%),
@@ -986,7 +986,7 @@ body.locked { overflow: hidden; }
   border: 1px solid var(--line);
 }
 
-/* билд в карточке чемпиона */
+/* Р±РёР»Рґ РІ РєР°СЂС‚РѕС‡РєРµ С‡РµРјРїРёРѕРЅР° */
 .wiki-build-meta { font-size: 10px; letter-spacing: 0.08em; color: var(--muted); margin-left: 8px; }
 .wiki-roles { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 26px 10px; }
 .wiki-role {
@@ -1015,10 +1015,10 @@ body.locked { overflow: hidden; }
 .wiki-summoner b { font-size: 12px; font-weight: 500; color: var(--text); }
 .wiki-skill-order { flex: 1; margin-top: 0; gap: 3px; }
 .wiki-skill-order .skill-cell { aspect-ratio: auto; height: 40px; font-size: 12px; }
-.wiki-skill-order .skill-row { grid-template-columns: 30px repeat(15, minmax(0, 1fr)); }
+.wiki-skill-order .skill-row { grid-template-columns: 30px repeat(18, minmax(0, 1fr)); }
 .wiki-skill-order .skill-name { font-size: 16px; }
 
-/* избранное, рейл ролей и плашка билда — как в макете */
+/* РёР·Р±СЂР°РЅРЅРѕРµ, СЂРµР№Р» СЂРѕР»РµР№ Рё РїР»Р°С€РєР° Р±РёР»РґР° вЂ” РєР°Рє РІ РјР°РєРµС‚Рµ */
 .wiki-head input { margin-left: auto; max-width: 260px; }
 .wiki-fav-title { padding: 2px 8px 8px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
 .wiki-fav-title span { color: var(--gold); margin-left: 6px; }
@@ -1064,10 +1064,10 @@ body.locked { overflow: hidden; }
 }
 .wiki-build .wiki-build-item { width: 38px; height: 38px; }
 
-/* прокачка + видео-превью способностей */
+/* РїСЂРѕРєР°С‡РєР° + РІРёРґРµРѕ-РїСЂРµРІСЊСЋ СЃРїРѕСЃРѕР±РЅРѕСЃС‚РµР№ */
 .wiki-skills-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 560px); gap: 18px; align-items: start; }
 .wiki-skills-left { min-width: 0; }
-.wiki-skill-order .skill-row { grid-template-columns: 26px repeat(15, minmax(22px, 34px)); justify-content: start; }
+.wiki-skill-order .skill-row { grid-template-columns: 26px repeat(18, minmax(18px, 28px)); justify-content: start; }
 .wiki-ability {
   display: grid; grid-template-columns: 36px minmax(0, 1fr);
   gap: 8px; align-items: start; margin: 0;
@@ -1125,7 +1125,7 @@ body.locked { overflow: hidden; }
 .wiki-yt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wiki-yt-hint { padding: 4px 2px 0; font-size: 11px; color: var(--muted); opacity: 0.75; }
 
-/* гайды и видео */
+/* РіР°Р№РґС‹ Рё РІРёРґРµРѕ */
 .wiki-guides { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; padding: 0 26px; }
 .wiki-guide {
   display: flex; flex-direction: column; text-align: left; padding: 0; overflow: hidden;
@@ -1155,14 +1155,14 @@ body.locked { overflow: hidden; }
   border: 1px solid var(--line); background: transparent; color: var(--gold);
 }
 .wiki-related:hover { border-color: var(--pink); }
-/* верхнее меню вики — как полоска меты: рамка, воздух и разделители */
+/* РІРµСЂС…РЅРµРµ РјРµРЅСЋ РІРёРєРё вЂ” РєР°Рє РїРѕР»РѕСЃРєР° РјРµС‚С‹: СЂР°РјРєР°, РІРѕР·РґСѓС… Рё СЂР°Р·РґРµР»РёС‚РµР»Рё */
 .wiki-tabs {
   display: flex; align-items: center; gap: 0; padding: 4px;
   border: 1px solid var(--line); border-radius: 12px;
   background: rgba(22, 16, 34, 0.55);
 }
 .wiki-tabs::before, .wiki-tabs::after {
-  content: "✦"; color: var(--muted); font-size: 12px; line-height: 1; padding: 0 10px; opacity: 0.8;
+  content: "вњ¦"; color: var(--muted); font-size: 12px; line-height: 1; padding: 0 10px; opacity: 0.8;
 }
 .wiki-tabs button {
   padding: 8px 16px; font-size: 13px; color: var(--muted);
@@ -1192,7 +1192,7 @@ body.locked { overflow: hidden; }
 .wiki-build-sep::after { background: linear-gradient(90deg, var(--gold), transparent); }
 .wiki-build-sep span { color: var(--gold); font-size: 10px; line-height: 1; }
 
-/* чат в вики */
+/* С‡Р°С‚ РІ РІРёРєРё */
 .wiki-body { grid-template-columns: 260px minmax(0, 1fr) 420px; }
 .wiki-chat {
   display: flex; flex-direction: column; min-height: 0;
@@ -1210,9 +1210,9 @@ body.locked { overflow: hidden; }
   .wiki-chat { display: none; }
 }
 
-/* порядок прокачки: строки умений и клетки уровней */
+/* РїРѕСЂСЏРґРѕРє РїСЂРѕРєР°С‡РєРё: СЃС‚СЂРѕРєРё СѓРјРµРЅРёР№ Рё РєР»РµС‚РєРё СѓСЂРѕРІРЅРµР№ */
 .skill-order { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; }
-.skill-row { display: grid; grid-template-columns: 22px repeat(15, minmax(0, 1fr)); gap: 3px; align-items: center; }
+.skill-row { display: grid; grid-template-columns: 22px repeat(18, minmax(0, 1fr)); gap: 3px; align-items: center; }
 .skill-name {
   font-family: Cinzel, serif; font-size: 12px; text-align: center; color: var(--muted);
 }
@@ -1230,7 +1230,7 @@ body.locked { overflow: hidden; }
 .skill-cell.on.E { border-color: #7ee0a1; color: #a8f0c0; background: #10291c; }
 .skill-cell.on.R { border-color: var(--pink); color: #ff9ad6; background: #2a1440; }
 
-/* подробный разбор игры */
+/* РїРѕРґСЂРѕР±РЅС‹Р№ СЂР°Р·Р±РѕСЂ РёРіСЂС‹ */
 .match { cursor: pointer; transition: background 0.15s, border-color 0.15s; }
 .match:hover { background: #241634; border-color: #4a2d6b; }
 .match-overlay {
@@ -1274,10 +1274,10 @@ body.locked { overflow: hidden; }
 .purchase { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 @media (max-width: 760px) {
   .match-charts { grid-template-columns: 1fr; }
-  .skill-row { grid-template-columns: 18px repeat(15, minmax(0, 1fr)); }
+  .skill-row { grid-template-columns: 18px repeat(18, minmax(0, 1fr)); }
 }
 
-/* ——— дашборд (первая вкладка) */
+/* вЂ”вЂ”вЂ” РґР°С€Р±РѕСЂРґ (РїРµСЂРІР°СЏ РІРєР»Р°РґРєР°) */
 .dashboard { display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 .dashboard[data-cols="1"] { grid-template-columns: 1fr; }
 .dashboard[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1339,7 +1339,7 @@ body.locked { overflow: hidden; }
   .dashboard { grid-template-columns: 1fr !important; }
 }
 
-/* ——— плавающие кнопки плагинов (как в SillyTavern) */
+/* вЂ”вЂ”вЂ” РїР»Р°РІР°СЋС‰РёРµ РєРЅРѕРїРєРё РїР»Р°РіРёРЅРѕРІ (РєР°Рє РІ SillyTavern) */
 .floating-dock { position: fixed; inset: 0; z-index: 120; pointer-events: none; }
 .float-btn {
   position: fixed; width: 48px; height: 48px; padding: 0; border-radius: 50%;
@@ -1361,7 +1361,7 @@ body.locked { overflow: hidden; }
 .float-panel-title { font-size: 12px; color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
 .float-panel iframe { width: 100%; flex: 1; border: 0; background: #0b0714; }
 
-/* ——— визуальный редактор оверлея в настройках */
+/* вЂ”вЂ”вЂ” РІРёР·СѓР°Р»СЊРЅС‹Р№ СЂРµРґР°РєС‚РѕСЂ РѕРІРµСЂР»РµСЏ РІ РЅР°СЃС‚СЂРѕР№РєР°С… */
 .overlay-editor { margin: 16px 0 6px; }
 .overlay-editor-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .overlay-stage {
@@ -1410,7 +1410,7 @@ body.locked { overflow: hidden; }
 }
 .overlay-editor-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 
-/* ——— главное меню: крупные кнопки */.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+/* вЂ”вЂ”вЂ” РіР»Р°РІРЅРѕРµ РјРµРЅСЋ: РєСЂСѓРїРЅС‹Рµ РєРЅРѕРїРєРё */.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
 .tabs button {
   font-size: 14px; padding: 9px 18px; border-radius: 12px;
   background: #161022; border: 1px solid var(--line); color: var(--muted);
@@ -1428,7 +1428,7 @@ body.locked { overflow: hidden; }
 }
 body.edit-mode .edit-done { display: block; }
 
-/* ——— баннер обновления nightly */
+/* вЂ”вЂ”вЂ” Р±Р°РЅРЅРµСЂ РѕР±РЅРѕРІР»РµРЅРёСЏ nightly */
 .update-banner {
   display: flex;
   align-items: center;
@@ -1441,3 +1441,10 @@ body.edit-mode .edit-done { display: block; }
 }
 .update-banner.hidden { display: none; }
 .update-banner span { flex: 1; }
+
+
+/* порядок покупки и ситуативные предметы */
+#build { position: relative; }
+.build-order-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.build-order-icon { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--line); }
+.build-order-arrow { color: var(--muted); font-size: 12px; }
