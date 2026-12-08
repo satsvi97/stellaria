@@ -1,4 +1,4 @@
-const fs = require('node:fs');
+﻿const fs = require('node:fs');
 const path = require('node:path');
 const https = require('node:https');
 
@@ -15,7 +15,7 @@ function httpGet(url) {
       }
       if (res.statusCode !== 200) {
         res.resume();
-        reject(new Error(`HTTP ${res.statusCode} для ${url}`));
+        reject(new Error(`HTTP ${res.statusCode} РґР»СЏ ${url}`));
         return;
       }
       let data = '';
@@ -23,12 +23,12 @@ function httpGet(url) {
       res.on('data', (c) => (data += c));
       res.on('end', () => resolve(data));
     });
-    req.on('timeout', () => req.destroy(new Error('таймаут запроса')));
+    req.on('timeout', () => req.destroy(new Error('С‚Р°Р№РјР°СѓС‚ Р·Р°РїСЂРѕСЃР°')));
     req.on('error', reject);
   });
 }
 
-// Выбранные руны на lolalytics отрисованы без класса grayscale (невыбранные — приглушены).
+// Р’С‹Р±СЂР°РЅРЅС‹Рµ СЂСѓРЅС‹ РЅР° lolalytics РѕС‚СЂРёСЃРѕРІР°РЅС‹ Р±РµР· РєР»Р°СЃСЃР° grayscale (РЅРµРІС‹Р±СЂР°РЅРЅС‹Рµ вЂ” РїСЂРёРіР»СѓС€РµРЅС‹).
 function parseBuild(html) {
   const selected = (re) =>
     [...html.matchAll(re)]
@@ -42,8 +42,8 @@ function parseBuild(html) {
     label: m[1],
     at: m.index,
   }));
-  // граница группы — следующий заголовок слота, а не первая попавшаяся подпись
-  // (внутри строки тоже есть подписи с процентами, они не должны резать группу)
+  // РіСЂР°РЅРёС†Р° РіСЂСѓРїРїС‹ вЂ” СЃР»РµРґСѓСЋС‰РёР№ Р·Р°РіРѕР»РѕРІРѕРє СЃР»РѕС‚Р°, Р° РЅРµ РїРµСЂРІР°СЏ РїРѕРїР°РІС€Р°СЏСЃСЏ РїРѕРґРїРёСЃСЊ
+  // (РІРЅСѓС‚СЂРё СЃС‚СЂРѕРєРё С‚РѕР¶Рµ РµСЃС‚СЊ РїРѕРґРїРёСЃРё СЃ РїСЂРѕС†РµРЅС‚Р°РјРё, РѕРЅРё РЅРµ РґРѕР»Р¶РЅС‹ СЂРµР·Р°С‚СЊ РіСЂСѓРїРїСѓ)
   const groups = ITEM_LABELS.map((label, index) => {
     const start = labels.find((l) => l.label === label);
     if (!start) return null;
@@ -54,7 +54,7 @@ function parseBuild(html) {
     return { label, ids };
   }).filter(Boolean);
 
-  // все подписи, после которых идут предметы — оттуда берём альтернативы
+  // РІСЃРµ РїРѕРґРїРёСЃРё, РїРѕСЃР»Рµ РєРѕС‚РѕСЂС‹С… РёРґСѓС‚ РїСЂРµРґРјРµС‚С‹ вЂ” РѕС‚С‚СѓРґР° Р±РµСЂС‘Рј Р°Р»СЊС‚РµСЂРЅР°С‚РёРІС‹
   const extraGroups = [];
   for (const l of labels) {
     const next = labels.filter((x) => x.at > l.at)[0];
@@ -74,16 +74,16 @@ function parseBuild(html) {
     groups,
     extraGroups,
     skills,
-    // порядок прокачки по уровням и заклинания призывателя
+    // РїРѕСЂСЏРґРѕРє РїСЂРѕРєР°С‡РєРё РїРѕ СѓСЂРѕРІРЅСЏРј Рё Р·Р°РєР»РёРЅР°РЅРёСЏ РїСЂРёР·С‹РІР°С‚РµР»СЏ
     skillRows: parseSkillOrder(html),
     summoners: parseSummoners(html),
   };
 }
 
-// На странице несколько подписей «Skill Order» (подсказка, графики, копия в данных).
-// Нужна та, после которой сразу идёт таблица вида «? Q 1 4 5 7 9 …».
+// РќР° СЃС‚СЂР°РЅРёС†Рµ РЅРµСЃРєРѕР»СЊРєРѕ РїРѕРґРїРёСЃРµР№ В«Skill OrderВ» (РїРѕРґСЃРєР°Р·РєР°, РіСЂР°С„РёРєРё, РєРѕРїРёСЏ РІ РґР°РЅРЅС‹С…).
+// РќСѓР¶РЅР° С‚Р°, РїРѕСЃР»Рµ РєРѕС‚РѕСЂРѕР№ СЃСЂР°Р·Сѓ РёРґС‘С‚ С‚Р°Р±Р»РёС†Р° РІРёРґР° В«? Q 1 4 5 7 9 вЂ¦В».
 function parseSkillOrder(html) {
-  // таблица порядка прокачки лежит сразу после подписи «Skill Order» и обёртки rx_2
+  // С‚Р°Р±Р»РёС†Р° РїРѕСЂСЏРґРєР° РїСЂРѕРєР°С‡РєРё Р»РµР¶РёС‚ СЃСЂР°Р·Сѓ РїРѕСЃР»Рµ РїРѕРґРїРёСЃРё В«Skill OrderВ» Рё РѕР±С‘СЂС‚РєРё rx_2
   let tableAt = -1;
   const re = /Skill Order/g;
   let m;
@@ -131,7 +131,7 @@ function parseSummoners(html) {
   return ids.map((id, i) => ({ id, name: names[i] || '' }));
 }
 
-// perkId -> styleId, из Data Dragon runesReforged.json
+// perkId -> styleId, РёР· Data Dragon runesReforged.json
 function buildTreeMap(runesReforged) {
   const map = {};
   for (const tree of runesReforged || []) {
@@ -142,7 +142,7 @@ function buildTreeMap(runesReforged) {
   return map;
 }
 
-// Главная ветка — та, из которой больше всего рун; вторая — оставшаяся.
+// Р“Р»Р°РІРЅР°СЏ РІРµС‚РєР° вЂ” С‚Р°, РёР· РєРѕС‚РѕСЂРѕР№ Р±РѕР»СЊС€Рµ РІСЃРµРіРѕ СЂСѓРЅ; РІС‚РѕСЂР°СЏ вЂ” РѕСЃС‚Р°РІС€Р°СЏСЃСЏ.
 function resolveRunes(perkIds, statMods, treeMap) {
   const counts = {};
   for (const id of perkIds) {
@@ -156,13 +156,13 @@ function resolveRunes(perkIds, statMods, treeMap) {
   return { primaryStyleId: primary, subStyleId: sub, selectedPerkIds: [...perkIds, ...statMods] };
 }
 
-// На странице counters две вещи: сводка-предложение и таблица матчапов.
-// Предложение («Tristana middle is the strongest counter to ... of Smolder, Riven & Kayle»)
-// берёт крайние строки таблицы без оглядки на выборку — там всплывают Kalista mid с 250 играми.
-// Поэтому читаем таблицу: имя, винрейт чемпиона против него, средний винрейт всех против него
-// и число игр. Строка выглядит так:
-// «Kalista 48.62 % VS Δ 1 0.72 • Δ 2 -4.01 47.9 % VS 253 Games»
-const COUNTER_ROW = /([A-Z][A-Za-z'’. ]{1,22}?)\s(\d{1,3}\.\d+)\s% VS\sΔ 1\s(-?[\d.]+)\s•\sΔ 2\s(-?[\d.]+)\s([\d.]+)\s% VS\s([\d,]+)\sGames/g;
+// РќР° СЃС‚СЂР°РЅРёС†Рµ counters РґРІРµ РІРµС‰Рё: СЃРІРѕРґРєР°-РїСЂРµРґР»РѕР¶РµРЅРёРµ Рё С‚Р°Р±Р»РёС†Р° РјР°С‚С‡Р°РїРѕРІ.
+// РџСЂРµРґР»РѕР¶РµРЅРёРµ (В«Tristana middle is the strongest counter to ... of Smolder, Riven & KayleВ»)
+// Р±РµСЂС‘С‚ РєСЂР°Р№РЅРёРµ СЃС‚СЂРѕРєРё С‚Р°Р±Р»РёС†С‹ Р±РµР· РѕРіР»СЏРґРєРё РЅР° РІС‹Р±РѕСЂРєСѓ вЂ” С‚Р°Рј РІСЃРїР»С‹РІР°СЋС‚ Kalista mid СЃ 250 РёРіСЂР°РјРё.
+// РџРѕСЌС‚РѕРјСѓ С‡РёС‚Р°РµРј С‚Р°Р±Р»РёС†Сѓ: РёРјСЏ, РІРёРЅСЂРµР№С‚ С‡РµРјРїРёРѕРЅР° РїСЂРѕС‚РёРІ РЅРµРіРѕ, СЃСЂРµРґРЅРёР№ РІРёРЅСЂРµР№С‚ РІСЃРµС… РїСЂРѕС‚РёРІ РЅРµРіРѕ
+// Рё С‡РёСЃР»Рѕ РёРіСЂ. РЎС‚СЂРѕРєР° РІС‹РіР»СЏРґРёС‚ С‚Р°Рє:
+// В«Kalista 48.62 % VS О” 1 0.72 вЂў О” 2 -4.01 47.9 % VS 253 GamesВ»
+const COUNTER_ROW = /([A-Z][A-Za-z'вЂ™. ]{1,22}?)\s(\d{1,3}\.\d+)\s% VS\sО” 1\s(-?[\d.]+)\sвЂў\sО” 2\s(-?[\d.]+)\s([\d.]+)\s% VS\s([\d,]+)\sGames/g;
 
 function parseCounterRows(text) {
   const head = text.indexOf('Name WR vs All Champs');
@@ -179,7 +179,7 @@ function parseCounterRows(text) {
       games: Number(m[6].replace(/,/g, '')),
     });
   }
-  // сначала хотим матчапы с приличной выборкой; если их мало — спускаемся ниже
+  // СЃРЅР°С‡Р°Р»Р° С…РѕС‚РёРј РјР°С‚С‡Р°РїС‹ СЃ РїСЂРёР»РёС‡РЅРѕР№ РІС‹Р±РѕСЂРєРѕР№; РµСЃР»Рё РёС… РјР°Р»Рѕ вЂ” СЃРїСѓСЃРєР°РµРјСЃСЏ РЅРёР¶Рµ
   for (const min of [1000, 300, 100]) {
     const solid = rows.filter((r) => r.games >= min);
     if (solid.length >= 6) return solid;
@@ -187,10 +187,10 @@ function parseCounterRows(text) {
   return rows;
 }
 
-// «Vex не контрит Ясуо»: сырой винрейт врёт, потому что у чемпионов разная база.
-// Считаем ожидаемый винрейт по log5 (как MetaBot): если бы оба играли на своём среднем
-// уровне, E = A(1−B) / (A(1−B) + B(1−A)), где A — её винрейт, B — винрейт соперника.
-// Эффект = факт − ожидание. Только он говорит, кто кого реально контрит.
+// В«Vex РЅРµ РєРѕРЅС‚СЂРёС‚ РЇСЃСѓРѕВ»: СЃС‹СЂРѕР№ РІРёРЅСЂРµР№С‚ РІСЂС‘С‚, РїРѕС‚РѕРјСѓ С‡С‚Рѕ Сѓ С‡РµРјРїРёРѕРЅРѕРІ СЂР°Р·РЅР°СЏ Р±Р°Р·Р°.
+// РЎС‡РёС‚Р°РµРј РѕР¶РёРґР°РµРјС‹Р№ РІРёРЅСЂРµР№С‚ РїРѕ log5 (РєР°Рє MetaBot): РµСЃР»Рё Р±С‹ РѕР±Р° РёРіСЂР°Р»Рё РЅР° СЃРІРѕС‘Рј СЃСЂРµРґРЅРµРј
+// СѓСЂРѕРІРЅРµ, E = A(1в€’B) / (A(1в€’B) + B(1в€’A)), РіРґРµ A вЂ” РµС‘ РІРёРЅСЂРµР№С‚, B вЂ” РІРёРЅСЂРµР№С‚ СЃРѕРїРµСЂРЅРёРєР°.
+// Р­С„С„РµРєС‚ = С„Р°РєС‚ в€’ РѕР¶РёРґР°РЅРёРµ. РўРѕР»СЊРєРѕ РѕРЅ РіРѕРІРѕСЂРёС‚, РєС‚Рѕ РєРѕРіРѕ СЂРµР°Р»СЊРЅРѕ РєРѕРЅС‚СЂРёС‚.
 function matchupEffect(wr, ownWr, oppWr) {
   const a = ownWr / 100;
   const b = oppWr / 100;
@@ -202,13 +202,13 @@ function rankCounters(rows, ownWr) {
   const scored = rows
     .map((row) => ({
       ...row,
-      // «All Champs WR» — средний винрейт всех против этого чемпиона, значит его собственный = 100 − base
+      // В«All Champs WRВ» вЂ” СЃСЂРµРґРЅРёР№ РІРёРЅСЂРµР№С‚ РІСЃРµС… РїСЂРѕС‚РёРІ СЌС‚РѕРіРѕ С‡РµРјРїРёРѕРЅР°, Р·РЅР°С‡РёС‚ РµРіРѕ СЃРѕР±СЃС‚РІРµРЅРЅС‹Р№ = 100 в€’ base
       effect: ownWr && row.base ? matchupEffect(row.wr, ownWr, 100 - row.base) : row.wr - 50,
     }))
     .sort((x, y) => y.effect - x.effect);
-  // сильнее всех играет = переигрывает ожидание, тяжелее = недобирает.
-  // Списки делим по знаку эффекта, иначе при малом числе строк один чемпион
-  // попадал и в хорошие, и в плохие.
+  // СЃРёР»СЊРЅРµРµ РІСЃРµС… РёРіСЂР°РµС‚ = РїРµСЂРµРёРіСЂС‹РІР°РµС‚ РѕР¶РёРґР°РЅРёРµ, С‚СЏР¶РµР»РµРµ = РЅРµРґРѕР±РёСЂР°РµС‚.
+  // РЎРїРёСЃРєРё РґРµР»РёРј РїРѕ Р·РЅР°РєСѓ СЌС„С„РµРєС‚Р°, РёРЅР°С‡Рµ РїСЂРё РјР°Р»РѕРј С‡РёСЃР»Рµ СЃС‚СЂРѕРє РѕРґРёРЅ С‡РµРјРїРёРѕРЅ
+  // РїРѕРїР°РґР°Р» Рё РІ С…РѕСЂРѕС€РёРµ, Рё РІ РїР»РѕС…РёРµ.
   return {
     strong: scored.filter((row) => row.effect > 0).slice(0, 3),
     weak: scored.filter((row) => row.effect < 0).slice(-3).reverse(),
@@ -227,13 +227,13 @@ function parseCounters(html) {
 
 const LANES = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'support' };
 
-// Пустая страница (капча, новый макет, чемпион без данных) не должна попадать в кэш:
-// иначе кнопки остаются активными и весь патч отдаётся пустышка.
+// РџСѓСЃС‚Р°СЏ СЃС‚СЂР°РЅРёС†Р° (РєР°РїС‡Р°, РЅРѕРІС‹Р№ РјР°РєРµС‚, С‡РµРјРїРёРѕРЅ Р±РµР· РґР°РЅРЅС‹С…) РЅРµ РґРѕР»Р¶РЅР° РїРѕРїР°РґР°С‚СЊ РІ РєСЌС€:
+// РёРЅР°С‡Рµ РєРЅРѕРїРєРё РѕСЃС‚Р°СЋС‚СЃСЏ Р°РєС‚РёРІРЅС‹РјРё Рё РІРµСЃСЊ РїР°С‚С‡ РѕС‚РґР°С‘С‚СЃСЏ РїСѓСЃС‚С‹С€РєР°.
 function validateBuild(parsed) {
   const perkIds = (parsed && parsed.perkIds) || [];
   const groups = (parsed && parsed.groups) || [];
   if (perkIds.length < 6 || !groups.some((g) => g.ids && g.ids.length)) {
-    throw new Error('нет данных о билде на странице');
+    throw new Error('РЅРµС‚ РґР°РЅРЅС‹С… Рѕ Р±РёР»РґРµ РЅР° СЃС‚СЂР°РЅРёС†Рµ');
   }
   return true;
 }
@@ -254,8 +254,8 @@ async function fetchCounters(championKey, role) {
   return parseCounters(await httpGet(url));
 }
 
-// Слоты 4–6 на lolalytics — это «этот ИЛИ тот». Берём по одному ещё не выбранному,
-// остальные варианты складываем в альтернативы.
+// РЎР»РѕС‚С‹ 4вЂ“6 РЅР° lolalytics вЂ” СЌС‚Рѕ В«СЌС‚РѕС‚ РР›Р С‚РѕС‚В». Р‘РµСЂС‘Рј РїРѕ РѕРґРЅРѕРјСѓ РµС‰С‘ РЅРµ РІС‹Р±СЂР°РЅРЅРѕРјСѓ,
+// РѕСЃС‚Р°Р»СЊРЅС‹Рµ РІР°СЂРёР°РЅС‚С‹ СЃРєР»Р°РґС‹РІР°РµРј РІ Р°Р»СЊС‚РµСЂРЅР°С‚РёРІС‹.
 function pickItemPlan(groups, counterIds = []) {
   const groupOf = (re) => (groups.find((g) => re.test(g.label)) || { ids: [] }).ids;
   const start = groupOf(/Starting Items/);
@@ -299,7 +299,7 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
     ? sitGroup.ids.filter((id) => !core.includes(id) && !later.includes(id) && !start.includes(id))
     : [];
   const build = {
-    format: 4,
+    format: 5,
     championKey,
     role,
     patch,
@@ -330,9 +330,9 @@ function cachedBuild(cacheDir, patch, championKey, role) {
   if (!fs.existsSync(file)) return null;
   try {
     const build = JSON.parse(fs.readFileSync(file, 'utf8'));
-    // кэш старого формата (до «Дальше / Альтернативы», порядка прокачки и контрпиков)
-    // считаем устаревшим
-    if (build.format !== 4 || !build.items || !build.stats) return null;
+    // РєСЌС€ СЃС‚Р°СЂРѕРіРѕ С„РѕСЂРјР°С‚Р° (РґРѕ В«Р”Р°Р»СЊС€Рµ / РђР»СЊС‚РµСЂРЅР°С‚РёРІС‹В», РїРѕСЂСЏРґРєР° РїСЂРѕРєР°С‡РєРё Рё РєРѕРЅС‚СЂРїРёРєРѕРІ)
+    // СЃС‡РёС‚Р°РµРј СѓСЃС‚Р°СЂРµРІС€РёРј
+    if (build.format !== 5 || !build.items || !build.stats) return null;
     if (!build.skillRows || !build.skillRows.length) return null;
     if (!build.counters) return null;
     return build;
@@ -341,8 +341,8 @@ function cachedBuild(cacheDir, patch, championKey, role) {
   }
 }
 
-// На lolalytics над сборкой висит блок: тир, винрейт, пикрейт, банрейт.
-// Значение стоит перед подписью, подписи помечены классом text-xs text-[#bbbbbb].
+// РќР° lolalytics РЅР°Рґ СЃР±РѕСЂРєРѕР№ РІРёСЃРёС‚ Р±Р»РѕРє: С‚РёСЂ, РІРёРЅСЂРµР№С‚, РїРёРєСЂРµР№С‚, Р±Р°РЅСЂРµР№С‚.
+// Р—РЅР°С‡РµРЅРёРµ СЃС‚РѕРёС‚ РїРµСЂРµРґ РїРѕРґРїРёСЃСЊСЋ, РїРѕРґРїРёСЃРё РїРѕРјРµС‡РµРЅС‹ РєР»Р°СЃСЃРѕРј text-xs text-[#bbbbbb].
 function parseChampionStats(html) {
   const out = { winrate: null, wrDelta: null, pickrate: null, banrate: null, tier: null };
   const labelRe = /class="text-xs text-\[#bbbbbb\]"[^>]*>([A-Za-z][A-Za-z ]{2,14})</g;
@@ -363,3 +363,4 @@ function parseChampionStats(html) {
 }
 
 module.exports = { parseBuild, parseCounters, rankCounters, matchupEffect, parseChampionStats, pickItemPlan, resolveRunes, buildTreeMap, fetchBuild, fetchCounters, cachedBuild, httpGet, validateBuild };
+
