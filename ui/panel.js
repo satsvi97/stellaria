@@ -2487,11 +2487,7 @@ function drawOverlayWidgets() {
     label.className = 'overlay-widget-label';
     label.textContent = overlayWidgetTitle(w.id) + (pct < 100 ? ' · ' + pct + '%' : '');
     el.appendChild(label);
-    const grip = document.createElement('span');
-    grip.className = 'overlay-widget-resize';
-    el.appendChild(grip);
     box.appendChild(el);
-    wireOverlayWidget(el, w, grip, scale);
   }
 }
 
@@ -2596,6 +2592,7 @@ const AI_PRESETS = {
 };
 
 $('btnSettings').onclick = openSettings;
+$('btnOverlay').onclick = () => ipcRenderer.invoke('overlay:editorOpen');
 $('btnThemes').onclick = () => {
   settingsTab = 'themes';
   openSettings();
@@ -2637,27 +2634,24 @@ $('settingsModal').onclick = (e) => {
   if (e.target === $('settingsModal')) closeSettings();
 };
 
-$('overlaySaveLayout').onclick = async () => {  if (!overlayEditLayout) return;
-  const widgets = overlayEditLayout.widgets.map((w) => ({
-    id: w.id,
-    x: Math.round(w.x),
-    y: Math.round(w.y),
-    w: Math.round(w.w),
-    h: Math.round(w.h),
-    opacity: w.opacity,
-  }));
-  const res = await ipcRenderer.invoke('overlay:layoutSave', { w: overlayEditLayout.w, h: overlayEditLayout.h, widgets });
-  $('overlayEditorHint').textContent = res && res.ok ? 'Сохранено' : 'Не удалось сохранить';
+$('overlayResetLayout').onclick = async () => {
+  const w = (overlayEditLayout && overlayEditLayout.w) || OVERLAY_DEFAULTS.w;
+  const h = (overlayEditLayout && overlayEditLayout.h) || OVERLAY_DEFAULTS.h;
+  overlayEditLayout = JSON.parse(JSON.stringify(OVERLAY_DEFAULTS));
+  scaleOverlayLayout(w, h);
+  drawOverlayWidgets();
+  const res = await ipcRenderer.invoke('overlay:layoutSave', {
+    replace: true,
+    w: overlayEditLayout.w,
+    h: overlayEditLayout.h,
+    widgets: overlayEditLayout.widgets,
+  });
   if (res && res.ok) {
     state.overlayLayout = res.layout;
-    ipcRenderer.invoke('overlay:editMode', false).catch(() => {});
+    $('overlayEditorHint').textContent = 'Сброшено и сохранено';
+  } else {
+    $('overlayEditorHint').textContent = 'Не удалось сохранить';
   }
-};
-
-$('overlayResetLayout').onclick = () => {
-  overlayEditLayout = JSON.parse(JSON.stringify(OVERLAY_DEFAULTS));
-  drawOverlayWidgets();
-  $('overlayEditorHint').textContent = 'Сброшено — не забудь сохранить';
 };
 
 $('overlayPickBg').onclick = async () => {  const res = await ipcRenderer.invoke('overlay:pickBg').catch(() => null);

@@ -18,6 +18,12 @@
         <div class="header-right">
           <span id="connDot" class="dot" title="…"></span>
           <button id="btnWiki" class="icon-btn" title="Вики по League of Legends">📖</button>
+          <button id="btnOverlay" class="icon-btn" title="Редактор оверлея" aria-label="Редактор оверлея">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <rect x="1.5" y="2.5" width="13" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+              <path d="M5 14h6M8 11.5V14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            </svg>
+          </button>
           <button id="btnThemes" class="icon-btn" title="Темы">🎨</button>
           <button id="btnPlugins" class="icon-btn" title="Плагины">🧩</button>
           <button id="btnSettings" class="icon-btn" title="Настройки">⚙</button>
@@ -267,14 +273,10 @@
             <div class="field">
               <div class="muted small">В игре раскладка открывается по Ctrl+Alt+O; «Закрепить» делает окно некликабельным.</div>
             </div>
-            <div class="field">
-              <button type="button" id="overlayOpenEditor" class="primary">Открыть редактор на весь экран</button>
-              <div class="muted small">Добавляй, убирай, двигай виджеты, меняй размер и прозрачность. Ctrl+Z / Ctrl+Y внутри.</div>
-            </div>
             <div class="overlay-editor">
               <div class="overlay-editor-head">
                 <b>Превью оверлея</b>
-                <span class="muted small">Перетаскивай виджеты прямо на картинке</span>
+                <span class="muted small">Раскладку двигай в редакторе — здесь только превью</span>
               </div>
               <div id="overlayStage" class="overlay-stage">
                 <div class="overlay-scene">
@@ -286,12 +288,15 @@
                 <div id="overlayStageWidgets" class="overlay-stage-widgets"></div>
               </div>
               <div class="overlay-editor-actions">
-                <button type="button" id="overlaySaveLayout" class="primary">Сохранить раскладку</button>
                 <button type="button" id="overlayResetLayout">Сбросить</button>
                 <button type="button" id="overlayPickBg">Загрузить фон</button>
                 <button type="button" id="overlayClearBg">Сбросить фон</button>
                 <span class="muted small" id="overlayEditorHint"></span>
               </div>
+            </div>
+            <div class="field">
+              <button type="button" id="overlayOpenEditor" class="primary">Открыть редактор оверлея</button>
+              <div class="muted small">Добавляй, убирай, двигай виджеты, меняй размер и прозрачность. Сохранение — одной кнопкой в редакторе. Ctrl+Z / Ctrl+Y внутри.</div>
             </div>
             <div class="muted small">Комментатор по событиям появится позже — ему нужен ключ AI.</div>
             <div class="set-note">Оверлея поверх игры нет и не будет: он невозможен без инъекции в процесс, а это бан Vanguard. Всё, что у нас есть — отдельное окно поверх игры в режиме «Оконный без рамки».</div>
@@ -417,7 +422,7 @@
         </div>
 
         <div class="modal-actions">
-          <button id="settingsSave" class="primary">Сохранить</button>
+          <button id="settingsSave" class="primary">Сохранить настройки</button>
           <button id="settingsClose">Закрыть</button>
         </div>
         <div class="muted small" id="settingsHint"></div>

@@ -1986,24 +1986,37 @@ ipcMain.handle('overlay:layoutSave', (_e, raw) => {
   for (const w of raw.widgets) {
     if (w && typeof w.id === 'string' && !sent.has(w.id)) sent.set(w.id, w);
   }
-  const widgets = base.widgets.map((b) => {
-    const w = sent.get(b.id);
-    if (!w) return b;
-    // не присланная прозрачность не должна затирать уже сохранённую
-    const opacity = Number.isFinite(Number(w.opacity))
-      ? Math.max(0.1, Math.min(1, Number(w.opacity)))
-      : b.opacity;
-    return clampWidget({ id: b.id, x: w.x, y: w.y, w: w.w, h: w.h, ...(opacity === undefined ? {} : { opacity }) }, layout);
-  });
-  // Позиции виджетов плагинов хранятся в той же раскладке; новые id дописываем,
-  // известные уже обновлены выше. Выключенный плагин запись не удаляет — вернётся на место.
-  for (const id of pluginOverlayIds()) {
-    const w = sent.get(id);
-    if (!w || widgets.some((x) => x.id === id)) continue;
-    const opacity = Number.isFinite(Number(w.opacity))
-      ? Math.max(0.1, Math.min(1, Number(w.opacity)))
-      : undefined;
-    widgets.push(clampWidget({ id, x: w.x, y: w.y, w: w.w, h: w.h, ...(opacity === undefined ? {} : { opacity }) }, layout));
+  const opacityOf = (w, fallback) => (Number.isFinite(Number(w.opacity))
+    ? Math.max(0.1, Math.min(1, Number(w.opacity)))
+    : fallback);
+  let widgets;
+  if (raw.replace === true) {
+    // редактор прислал полный список: удалённые виджеты не воскресают
+    const allowed = new Set(['clock', 'stats', 'items', 'timers'].concat(pluginOverlayIds()));
+    // выключенный плагин не в каталоге, но его сохранённое место должно пережить сохранение
+    for (const w of base.widgets || []) if (w && typeof w.id === 'string') allowed.add(w.id);
+    widgets = [];
+    for (const [id, w] of sent) {
+      if (!allowed.has(id)) continue;
+      const opacity = opacityOf(w, undefined);
+      widgets.push(clampWidget({ id, x: w.x, y: w.y, w: w.w, h: w.h, ...(opacity === undefined ? {} : { opacity }) }, layout));
+    }
+  } else {
+    widgets = base.widgets.map((b) => {
+      const w = sent.get(b.id);
+      if (!w) return b;
+      // не присланная прозрачность не должна затирать уже сохранённую
+      const opacity = opacityOf(w, b.opacity);
+      return clampWidget({ id: b.id, x: w.x, y: w.y, w: w.w, h: w.h, ...(opacity === undefined ? {} : { opacity }) }, layout);
+    });
+    // Позиции виджетов плагинов хранятся в той же раскладке; новые id дописываем,
+    // известные уже обновлены выше. Выключенный плагин запись не удаляет — вернётся на место.
+    for (const id of pluginOverlayIds()) {
+      const w = sent.get(id);
+      if (!w || widgets.some((x) => x.id === id)) continue;
+      const opacity = opacityOf(w, undefined);
+      widgets.push(clampWidget({ id, x: w.x, y: w.y, w: w.w, h: w.h, ...(opacity === undefined ? {} : { opacity }) }, layout));
+    }
   }
   appConfig.overlayLayout = { w: size.w, h: size.h, widgets };
   state.overlayLayout = appConfig.overlayLayout;

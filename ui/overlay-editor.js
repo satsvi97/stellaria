@@ -454,6 +454,7 @@ undoBtn.onclick = undo;
 redoBtn.onclick = redo;
 document.getElementById('saveBtn').onclick = async () => {
   const res = await ipcRenderer.invoke('overlay:layoutSave', {
+    replace: true,
     w: layout.w,
     h: layout.h,
     widgets: layout.widgets.map((w) => ({ id: w.id, x: w.x, y: w.y, w: w.w, h: w.h, opacity: w.opacity })),
