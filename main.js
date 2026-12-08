@@ -112,6 +112,17 @@ let riot = null;
 let riotPuuid = null;
 let appConfig = {};
 const CONFIG_PATH = path.join(app.getPath('userData'), 'config.json');
+
+// Холст оверлея по умолчанию — размер экрана: в игре оверлей лежит поверх
+// «Оконного без рамки», и 640×480 там занимает угол.
+function screenCanvas() {
+  try {
+    const s = screen.getPrimaryDisplay().size;
+    return { w: s.width, h: s.height };
+  } catch {
+    return null;
+  }
+}
 // Сбой чтения (EBUSY, права, битый JSON) не должен превращаться в пустой конфиг,
 // которым мы затрём рабочий файл при первом же saveConfig.
 let configLoaded = false;
@@ -510,7 +521,7 @@ function createPanel() {
 }
 
 function createIngameWindow() {
-  const layout = migrateLayout(appConfig);
+  const layout = migrateLayout(appConfig, screenCanvas());
   ingameWin = new BrowserWindow({
     width: layout.w,
     height: layout.h,
@@ -604,7 +615,7 @@ function enterOverlayEdit() {
   if (!editModePrev) {
     editModePrev = { visible: ingameWin.isVisible(), ignoreMouse: ingameIgnoreMouse };
   }
-  const size = appConfig.overlayLayout || migrateLayout(appConfig);
+  const size = appConfig.overlayLayout || migrateLayout(appConfig, screenCanvas());
   const bounds = ingameWin.getBounds();
   if (bounds.width !== size.w || bounds.height !== size.h) {
     ingameWin.setBounds({ x: bounds.x, y: bounds.y, width: size.w, height: size.h });
@@ -705,13 +716,13 @@ ipcMain.handle('overlay:editorData', () => {
   const bg = appConfig.overlayBgPath ? overlayBgDataUrl(appConfig.overlayBgPath) : '';
   return {
     ok: true,
-    layout: appConfig.overlayLayout || migrateLayout(appConfig),
+    layout: appConfig.overlayLayout || migrateLayout(appConfig, screenCanvas()),
     catalog: overlayCatalog(),
     bg: bg || '',
     ingame: state.ingame,
   };
 });
-ipcMain.handle('overlay:getLayout', () => appConfig.overlayLayout || migrateLayout(appConfig));
+ipcMain.handle('overlay:getLayout', () => appConfig.overlayLayout || migrateLayout(appConfig, screenCanvas()));
 
 function openDebugWindow() {  if (debugWin && !debugWin.isDestroyed()) {
     debugWin.show();
@@ -1543,7 +1554,7 @@ ipcMain.handle('plugins:openFolder', async () => {
 });
 
 ipcMain.handle('config:get', () => {
-  const layout = migrateLayout(appConfig);
+  const layout = migrateLayout(appConfig, screenCanvas());
   return {
     theme: appConfig.theme || '',
     overlayEnabled: appConfig.overlayEnabled === true,
@@ -1587,7 +1598,7 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (typeof patch.overlayTimers === 'boolean') appConfig.overlayTimers = patch.overlayTimers;
   if (typeof patch.overlayStats === 'boolean') appConfig.overlayStats = patch.overlayStats;
   if (patch.overlayW !== undefined || patch.overlayH !== undefined) {
-    const base = migrateLayout(appConfig);
+    const base = migrateLayout(appConfig, screenCanvas());
     const size = clampCanvasSize(
       patch.overlayW !== undefined ? patch.overlayW : base.w,
       patch.overlayH !== undefined ? patch.overlayH : base.h
@@ -1754,7 +1765,7 @@ ipcMain.handle('overlay:pin', () => {
 // Раскладку присылает окно оверлея: холст не меняем, известные виджеты мержим
 // (пропавший в запросе виджет остаётся на месте), чужие id и лишние поля отбрасываем.
 ipcMain.handle('overlay:layoutSave', (_e, raw) => {
-  const base = appConfig.overlayLayout || migrateLayout(appConfig);
+  const base = appConfig.overlayLayout || migrateLayout(appConfig, screenCanvas());
   if (!raw || !Array.isArray(raw.widgets)) return { ok: false, error: 'bad_layout' };
   const size = clampCanvasSize(
     raw.w !== undefined ? raw.w : base.w,
@@ -1895,10 +1906,8 @@ app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
   } else if (appConfig.updateAttempt) {
     appConfig.updateAttempt = null;
   }
-  // миграция старой раскладки оверлея — один раз, чтобы результат не терялся
-  appConfig.overlayLayout = migrateLayout(appConfig);
-  // растяжка старой раскладки 640×480 — только один раз
-  appConfig.overlayCanvasScaled = true;
+  // раскладка оверлея: без сохранённой — под размер экрана
+  appConfig.overlayLayout = migrateLayout(appConfig, screenCanvas());
   // папка плагинов — источник правды о том, что установлено; конфиг лишь хранит enabled
   try {
     fs.mkdirSync(pluginsDir, { recursive: true });

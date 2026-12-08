@@ -124,26 +124,33 @@ test('remove убирает только указанный виджет', () =>
   assert.deepStrictEqual(removeWidget(base, 'nope'), base);
 });
 
-test('migrateLayout растягивает старую раскладку 640×480 на холст 1920×1080', () => {
-  const cfg = { overlayLayout: { w: 1920, h: 1080, widgets: [
+test('дефолтный холст 640×480 разворачивается под экран', () => {
+  const cfg = { overlayLayout: { w: 640, h: 480, widgets: [
     { id: 'clock', x: 16, y: 12, w: 120, h: 48 },
     { id: 'timers', x: 172, y: 244, w: 280, h: 180 },
   ] } };
-  const layout = migrateLayout(cfg);
+  const layout = migrateLayout(cfg, { w: 1920, h: 1080 });
+  assert.strictEqual(layout.w, 1920);
+  assert.strictEqual(layout.h, 1080);
   assert.strictEqual(layout.widgets[0].x, 48);
-  assert.strictEqual(layout.widgets[0].y, 27);
-  assert.strictEqual(layout.widgets[1].x, 516);
-  assert.strictEqual(layout.widgets[1].y, 549);
   assert.strictEqual(layout.widgets[1].w, 840);
 });
 
-test('migrateLayout не растягивает раскладку второй раз', () => {
-  const overlayLayout = { w: 1920, h: 1080, widgets: [
-    { id: 'clock', x: 16, y: 12, w: 120, h: 48 },
-  ] };
-  const once = migrateLayout({ overlayLayout });
-  const twice = migrateLayout({ overlayLayout: once, overlayCanvasScaled: true });
-  assert.deepStrictEqual(twice.widgets[0], once.widgets[0]);
+test('свой размер холста экран не перебивает', () => {
+  const cfg = { overlayLayout: { w: 1600, h: 900, widgets: [
+    { id: 'clock', x: 20, y: 20, w: 200, h: 60 },
+  ] } };
+  const layout = migrateLayout(cfg, { w: 1920, h: 1080 });
+  assert.strictEqual(layout.w, 1600);
+  assert.strictEqual(layout.widgets[0].x, 20);
+});
+
+test('без сохранённой раскладки холст сразу по экрану', () => {
+  const layout = migrateLayout({}, { w: 1920, h: 1080 });
+  assert.strictEqual(layout.w, 1920);
+  assert.strictEqual(layout.h, 1080);
+  assert.strictEqual(layout.widgets.length, 4);
+  assert.ok(layout.widgets[0].w > 120);
 });
 
 test('upsertWidget сохраняет прозрачность при смене размера', () => {

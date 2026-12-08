@@ -50,51 +50,66 @@ function isLayout(value) {
     && Array.isArray(value.widgets);
 }
 
+// Раскладка под другой холст: координаты и размеры виджетов масштабируются пропорционально.
+function scaleLayout(layout, w, h) {
+  const sx = w / (layout.w || w);
+  const sy = h / (layout.h || h);
+  const box = { w, h };
+  return {
+    w,
+    h,
+    widgets: (layout.widgets || []).map((wd) => clampWidget({
+      ...wd,
+      x: Math.round((Number(wd.x) || 0) * sx),
+      y: Math.round((Number(wd.y) || 0) * sy),
+      w: Math.max(MIN_WIDGET, Math.round((Number(wd.w) || 120) * sx)),
+      h: Math.max(MIN_WIDGET, Math.round((Number(wd.h) || 48) * sy)),
+    }, box)),
+  };
+}
+
 // Миграция один раз при старте: старая семантика — флаг false прячет блок.
 // stats отвечал и за статы, и за предметы; clock есть всегда.
-function migrateLayout(cfg) {
+// screen — размер экрана: без сохранённой раскладки холст сразу под него,
+// а не 640×480 (иначе оверлей в игре занимает четверть экрана).
+function migrateLayout(cfg, screenSize) {
   const config = cfg || {};
+  const target = screenSize ? clampCanvasSize(screenSize.w, screenSize.h) : null;
+
   if (isLayout(config.overlayLayout)) {
     const saved = config.overlayLayout;
-    const layout = clampCanvasSize(saved.w, saved.h);
-    let widgets = saved.widgets
-      .filter((w) => w && w.id !== undefined)
-      .map((w) => clampWidget(w, layout));
-    // Старый баг: холст увеличили до 1920×1080, а координаты виджетов остались
-    // в системе 640×480. Если все виджеты теснятся в левом верхнем углу — растягиваем.
-    // Ровно один раз: иначе каждый запуск множит координаты и раскладка «не сохраняется».
-    if (cfg.overlayCanvasScaled !== true && layout.w >= 1280 && layout.h >= 720 && widgets.length) {
-      const maxRight = Math.max(...widgets.map((w) => w.x + w.w));
-      const maxBottom = Math.max(...widgets.map((w) => w.y + w.h));
-      if (maxRight <= 700 && maxBottom <= 540) {
-        const sx = layout.w / 640;
-        const sy = layout.h / 480;
-        widgets = widgets.map((w) => clampWidget({
-          ...w,
-          x: Math.round(w.x * sx),
-          y: Math.round(w.y * sy),
-          w: Math.max(10, Math.round(w.w * sx)),
-          h: Math.max(10, Math.round(w.h * sy)),
-        }, layout));
-      }
+    const size = clampCanvasSize(saved.w, saved.h);
+    const layout = {
+      w: size.w,
+      h: size.h,
+      widgets: saved.widgets
+        .filter((w) => w && w.id !== undefined)
+        .map((w) => clampWidget(w, size)),
+    };
+    // Дефолтные 640×480 — это «ещё не настраивали»: разворачиваем под экран целиком.
+    if (target && saved.w === DEFAULT_LAYOUT.w && saved.h === DEFAULT_LAYOUT.h) {
+      return scaleLayout(layout, target.w, target.h);
     }
-    return { w: layout.w, h: layout.h, widgets };
+    return layout;
   }
-  // Руками сломанный холст: берём дефолтный размер, а сохранённые блоки зажимаем в него.
+
+  // Руками сломанный холст: вписываем сохранённые блоки в экран.
   const broken = config.overlayLayout;
   if (broken && typeof broken === 'object' && Array.isArray(broken.widgets)) {
-    const layout = { w: DEFAULT_LAYOUT.w, h: DEFAULT_LAYOUT.h };
+    const layout = target || { w: DEFAULT_LAYOUT.w, h: DEFAULT_LAYOUT.h };
     const widgets = broken.widgets
       .filter((w) => w && w.id !== undefined)
       .map((w) => clampWidget(w, layout));
     return { ...layout, widgets };
   }
+
   const timers = config.overlayTimers !== false;
   const stats = config.overlayStats !== false;
   const widgets = DEFAULT_LAYOUT.widgets
     .filter((w) => (w.id === 'timers' ? timers : w.id === 'stats' || w.id === 'items' ? stats : true))
     .map((w) => ({ ...w }));
-  return { w: DEFAULT_LAYOUT.w, h: DEFAULT_LAYOUT.h, widgets };
+  const base = { w: DEFAULT_LAYOUT.w, h: DEFAULT_LAYOUT.h, widgets };
+  return target ? scaleLayout(base, target.w, target.h) : base;
 }
 
 function upsertWidget(layout, widget) {
@@ -111,4 +126,4 @@ function removeWidget(layout, id) {
   return { ...layout, widgets: layout.widgets.filter((w) => w.id !== id) };
 }
 
-module.exports = { DEFAULT_LAYOUT, CANVAS_W, CANVAS_H, migrateLayout, clampCanvasSize, clampWidget, upsertWidget, removeWidget };
+module.exports = { DEFAULT_LAYOUT, CANVAS_W, CANVAS_H, migrateLayout, clampCanvasSize, clampWidget, scaleLayout, upsertWidget, removeWidget };

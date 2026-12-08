@@ -2471,7 +2471,6 @@ async function openSettings() {
   $('setAutoItems').checked = cfg.autoItems;
   $('setAutoIngame').checked = cfg.autoIngame;
   $('settingsHint').textContent = '';
-  $('setOverlayEditHint').textContent = '';
   showSettingsTab(settingsTab);
   $('settingsModal').classList.remove('hidden');
   requestAnimationFrame(() => renderOverlayEditor());
@@ -2492,10 +2491,6 @@ const AI_PRESETS = {
 };
 
 $('btnSettings').onclick = openSettings;
-$('setOverlayEdit').onclick = async () => {
-  const res = await ipcRenderer.invoke('overlay:editMode', true);
-  $('setOverlayEditHint').textContent = res && res.ok ? t('set_overlay_edit_hint') : t('set_overlay_edit_fail');
-};
 $('loadModels').onclick = async () => {
   const status = $('modelState');
   status.textContent = 'загружаю…';
@@ -2575,7 +2570,10 @@ $('overlayOpenEditor').onclick = () => ipcRenderer.invoke('overlay:editorOpen');
 ipcRenderer.on('overlay:editorClosed', async () => {
   const layout = await ipcRenderer.invoke('overlay:getLayout').catch(() => null);
   if (layout) state.overlayLayout = layout;
-  if (!$('settingsModal').classList.contains('hidden')) renderOverlayEditor();
+  if (!$('settingsModal').classList.contains('hidden')) {
+    // превью должно показать ровно то, что сохранили в редакторе
+    requestAnimationFrame(() => renderOverlayEditor());
+  }
 });
 
 $('setOverlayW').addEventListener('input', () => {
@@ -2742,7 +2740,12 @@ $('settingsSave').onclick = async () => {  const patch = {
     ipcRenderer.invoke('overlay:editMode', false).catch(() => {});
   }
   $('settingsHint').textContent = res.ok ? 'Сохранено.' : 'Не удалось сохранить.';
-  if (res.ok) setTimeout(() => $('settingsModal').classList.add('hidden'), 900);
+  // настройки после сохранения не закрываем: человек обычно сохраняет и продолжает смотреть
+  if (res.ok) {
+    const layout = await ipcRenderer.invoke('overlay:getLayout').catch(() => null);
+    if (layout) state.overlayLayout = layout;
+    requestAnimationFrame(() => renderOverlayEditor());
+  }
 };
 
 // применяем сохранённые настройки при старте
