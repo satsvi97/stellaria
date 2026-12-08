@@ -6,6 +6,7 @@ const ROLES = [
   ['middle', 'Мид'],
   ['bottom', 'Бот'],
   ['support', 'Саппорт'],
+  ['aram', 'ARAM'],
 ];
 
 const state = { catalog: { patch: null, champions: [], runeTrees: [], items: {} }, pick: { alias: null, role: 'middle' }, cfg: { rail: [] } };
@@ -347,7 +348,7 @@ function expandItemComponents(ids) {
 function renderCatalog() {
   const roles = $('roles');
   roles.innerHTML = '';
-  const ICON_FILE = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'utility' };
+  const ICON_FILE = { top: 'top', jungle: 'jungle', middle: 'middle', bottom: 'bottom', support: 'utility', aram: 'fill' };
   for (const [key, label] of ROLES) {
     const b = document.createElement('button');
     b.title = label;
@@ -356,7 +357,7 @@ function renderCatalog() {
     b.onclick = () => {
       state.pick.role = key;
       renderCatalog();
-      if (state.pick.alias) loadBuild();
+      if (state.pick.alias) loadBuild({ keepRole: true });
     };
     roles.appendChild(b);
   }
@@ -584,7 +585,10 @@ async function renderBuild(build) {
 
   const runes = $('runes');
   runes.innerHTML = '';
-  for (const id of build.runes.selectedPerkIds) {
+  const runeBtn = $('btnRunes');
+  if (runeBtn) runeBtn.disabled = !build.runes;
+  const runeIds = build.runes && Array.isArray(build.runes.selectedPerkIds) ? build.runes.selectedPerkIds : [];
+  for (const id of runeIds) {
     const perk = perkById(id);
     const shard = STAT_MODS[id];
     if (!perk && !shard) continue;
@@ -763,7 +767,9 @@ async function renderBuild(build) {
   }
 
   renderCounters(build.counters);
-  $('buildNote').textContent = 'Порядок покупки — слева направо. Мелкие иконки под предметом — из чего он собирается.';
+  $('buildNote').textContent = build.role === 'aram'
+    ? 'Билд для ARAM: предметы и порядок умений с lolalytics ARAM. Руны для ARAM сайт не отдаёт.'
+    : 'Порядок покупки — слева направо. Мелкие иконки под предметом — из чего он собирается.';
   $('notice').textContent = '';
 
   const jungleBox = $('jungle');
@@ -782,12 +788,15 @@ async function renderBuild(build) {
   }
 }
 
-async function loadBuild() {
+async function loadBuild(options = {}) {
   const champ = state.catalog.champions.find((c) => c.name === $('champSearch').value.trim());
   if (!champ) return;
   const prevAlias = state.pick.alias;
   state.pick.alias = champ.alias;
-  if (prevAlias !== champ.alias) {
+  // Роль из клиента (или ARAM) важнее «типовой» роли чемпиона.
+  const inAram = Boolean(lastState && lastState.champSelect && lastState.champSelect.isAram);
+  const keepAram = state.pick.role === 'aram' && inAram;
+  if (prevAlias !== champ.alias && !options.keepRole && !keepAram) {
     const roleRes = await ipcRenderer.invoke('wiki:default-role', champ.alias).catch(() => null);
     if (roleRes && roleRes.ok && roleRes.role) {
       state.pick.role = roleRes.role;
@@ -901,7 +910,8 @@ function restorePick() {
   const champ = state.catalog.champions.find((c) => c.alias === saved.alias);
   if (!champ) return;
   state.pick.alias = champ.alias;
-  if (saved.role) state.pick.role = saved.role;
+  // ARAM — состояние текущего матча, а не постоянная роль для билда
+  if (saved.role && saved.role !== 'aram') state.pick.role = saved.role;
   $('champSearch').value = champ.name;
   renderCatalog();
   loadBuild();
@@ -912,8 +922,9 @@ function syncFromClient(s) {
   const cs = s.champSelect || {};
   if (!cs.active) return;
   let changed = false;
-  if (cs.myRole && cs.myRole !== state.pick.role) {
-    state.pick.role = cs.myRole;
+  const clientRole = cs.myRole || (cs.isAram ? 'aram' : null);
+  if (clientRole && clientRole !== state.pick.role) {
+    state.pick.role = clientRole;
     changed = true;
   }
   if (cs.myChampionId) {
@@ -930,7 +941,8 @@ function syncFromClient(s) {
   if (changed) {
     savePick();
     renderCatalog();
-    if (state.pick.alias) loadBuild();
+    // роль из клиента не должна перебиваться «типовой» ролью чемпиона
+    if (state.pick.alias) loadBuild({ keepRole: Boolean(clientRole) });
   }
 }
 

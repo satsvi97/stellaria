@@ -473,7 +473,8 @@ async function autoImportForChampSelect() {
   const patch = state.catalog.patch;
   if (!champ || !patch) return; // каталог ещё не загрузился — попробуем на следующем тике
   lastAutoChampion = cs.myChampionId;
-  const role = cs.myRole || 'middle';
+  // В быстрой игре роли нет: берём самую частую позицию чемпиона, а не «мид».
+  const role = cs.myRole || (await defaultRoleFor(champ.alias)).role || 'middle';
 
   let build = null;
   try {
@@ -1522,7 +1523,7 @@ ipcMain.handle('wiki:champion', async (_e, alias) => {
 // Роль по умолчанию — самая частая позиция чемпиона (Meraki), а не всегда «мид».
 const ROLE_KEYS = { TOP: 'top', JUNGLE: 'jungle', MIDDLE: 'middle', BOTTOM: 'bottom', SUPPORT: 'support', UTILITY: 'support' };
 
-ipcMain.handle('wiki:default-role', async (_e, alias) => {
+async function defaultRoleFor(alias) {
   if (!alias) return { ok: false, role: 'middle' };
   const dir = path.join(cacheDir, 'roles');
   const file = path.join(dir, alias + '.json');
@@ -1552,7 +1553,9 @@ ipcMain.handle('wiki:default-role', async (_e, alias) => {
   } catch {
     return { ok: false, role: 'middle' };
   }
-});
+}
+
+ipcMain.handle('wiki:default-role', (_e, alias) => defaultRoleFor(alias));
 
 const GUIDES_URL = 'https://raw.githubusercontent.com/satsvi97/stellaria-guides/main/guides.json';
 const GUIDES_TTL_MS = 6 * 60 * 60 * 1000;

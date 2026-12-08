@@ -51,6 +51,18 @@ test('finds the local player by cell id, not the first assigned teammate', () =>
   assert.strictEqual(s.myChampionId, 18);
 });
 
+test('ARAM queue gives the aram role, not a lane', () => {
+  const s = parseSession({ queueId: 450, myTeam: [{ championId: 0, assignedPosition: '' }], theirTeam: [] });
+  assert.strictEqual(s.myRole, 'aram');
+  assert.strictEqual(s.isAram, true);
+});
+
+test('quickplay without a position leaves the role empty for the default-role fallback', () => {
+  const s = parseSession({ queueId: 490, myTeam: [{ championId: 0, assignedPosition: '' }], theirTeam: [] });
+  assert.strictEqual(s.myRole, null);
+  assert.strictEqual(s.isAram, false);
+});
+
 test('unknown position does not pick a role', () => {
   const s = parseSession({ myTeam: [{ championId: 0, assignedPosition: 'fill' }], theirTeam: [] });
   assert.strictEqual(s.myRole, null);

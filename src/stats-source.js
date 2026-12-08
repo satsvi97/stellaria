@@ -321,18 +321,25 @@ async function fetchChampionStats(championKey, query) {
 
 async function fetchBuild(championKey, role, patch, cacheDir) {
   const lane = LANES[role] || 'middle';
-  const url = `https://www.lolalytics.com/lol/${championKey.toLowerCase()}/build/?lane=${lane}`;
-  const [html, counterRows, proBuilds] = await Promise.all([
-    httpGet(url),
-    fetchCounters(championKey, role).catch(() => []),
-    fetchProBuilds(championKey, role).catch(() => []),
-  ]);
+  const isAram = role === 'aram';
+  const url = isAram
+    ? `https://lolalytics.com/lol/${championKey.toLowerCase()}/aram/build/`
+    : `https://www.lolalytics.com/lol/${championKey.toLowerCase()}/build/?lane=${lane}`;
+  const [html, counterRows, proBuilds] = isAram
+    ? [await httpGet(url), [], []]
+    : await Promise.all([
+      httpGet(url),
+      fetchCounters(championKey, role).catch(() => []),
+      fetchProBuilds(championKey, role).catch(() => []),
+    ]);
   const stats = parseChampionStats(html);
-  const counters = rankCounters(counterRows, stats.winrate);
+  const counters = isAram ? [] : rankCounters(counterRows, stats.winrate);
   const parsed = parseBuild(html);
   validateBuild(parsed);
-  const trees = await fetchRuneTrees(patch, cacheDir);
-  const runes = resolveRunes(parsed.perkIds, parsed.statMods, trees);
+  // На ARAM-странице lolalytics руны не отдаются — не притворяемся, что они есть.
+  const runes = parsed.perkIds && parsed.perkIds.length
+    ? resolveRunes(parsed.perkIds, parsed.statMods, await fetchRuneTrees(patch, cacheDir))
+    : null;
 
   const altGroup = (parsed.extraGroups || []).find((g) => /counter/i.test(g.label) && g.ids.length > 3);
   const { start, core, later, alternatives } = pickItemPlan(parsed.groups, altGroup ? altGroup.ids : []);
@@ -344,6 +351,7 @@ async function fetchBuild(championKey, role, patch, cacheDir) {
     format: 6,
     championKey,
     role,
+    isAram,
     patch,
     runes,
     items: {

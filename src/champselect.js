@@ -6,6 +6,7 @@ const POSITIONS = {
   utility: 'support',
   support: 'support',
 };
+const ARAM_QUEUES = new Set([450, 2400]);
 
 function parseSession(session) {
   const s = session || {};
@@ -23,9 +24,15 @@ function parseSession(session) {
     .filter((a) => a && a.actorCellId === cell && a.championId && a.type !== 'ban')
     .map((a) => a.championId);
 
+  const queueId = Number.isInteger(s.queueId) ? s.queueId : null;
+  const isAram = ARAM_QUEUES.has(queueId);
+
   return {
     active: Boolean(session && (myTeam.length || theirTeam.length)),
-    myRole: POSITIONS[me.assignedPosition] || null,
+    // В ARAM линии нет, но сборка должна быть ARAM-ной.
+    myRole: isAram ? 'aram' : (POSITIONS[me.assignedPosition] || null),
+    queueId,
+    isAram,
     myChampionId: me.championId || me.championPickIntent || intents[intents.length - 1] || 0,
     enemies: theirTeam.filter((t) => t && t.championId).map((t) => t.championId),
     banned: (Array.isArray(s.actions) ? s.actions : [])
