@@ -9,19 +9,35 @@
   </head>
   <body>
     <div class="dust" aria-hidden="true"><span></span><span></span><span></span></div>
-    <header>
-      <div class="brand">
-        <span class="star">✦</span>
-        <h1>STELLARIA</h1>
-      </div>
-      <div class="header-right">
-        <span id="connDot" class="dot" title="…"></span>
-        <button id="btnWiki" class="icon-btn" title="Вики по League of Legends">📖</button>
-        <button id="btnPlugins" class="icon-btn" title="Плагины">🧩</button>
-        <button id="btnSettings" class="icon-btn" title="Настройки">⚙</button>
-        <span id="statusText" class="sr-only">…</span>
-      </div>
-    </header>
+    <div class="chrome">
+      <header>
+        <div class="brand">
+          <span class="star">✦</span>
+          <h1>STELLARIA</h1>
+        </div>
+        <div class="header-right">
+          <span id="connDot" class="dot" title="…"></span>
+          <button id="btnWiki" class="icon-btn" title="Вики по League of Legends">📖</button>
+          <button id="btnThemes" class="icon-btn" title="Темы">🎨</button>
+          <button id="btnPlugins" class="icon-btn" title="Плагины">🧩</button>
+          <button id="btnSettings" class="icon-btn" title="Настройки">⚙</button>
+          <span id="statusText" class="sr-only">…</span>
+        </div>
+      </header>
+
+        <nav class="tabs">
+          <button id="tabHome" class="active">Главная</button>
+          <button id="tabBuild" data-i18n="nav_build">Билд</button>
+          <button id="tabReview" data-i18n="nav_review">Ревью</button>
+          <button id="tabMatches" data-i18n="nav_matches">Мои матчи</button>
+          <button id="tabPool" data-i18n="nav_pool">Пул</button>
+          <button id="tabRanks" data-i18n="nav_ranks">Ранги</button>
+          <button id="tabAram" data-i18n="nav_aram">ARAM</button>
+          <button id="tabTft" data-i18n="nav_tft">TFT</button>
+          <button id="tabTier" data-i18n="nav_tiers">Тиры</button>
+        </nav>
+    </div>
+
 
     <div id="updateBanner" class="update-banner hidden">
       <span id="updateText">Доступна новая тестовая сборка</span>
@@ -30,17 +46,6 @@
     </div>
 
     <main>
-      <nav class="tabs">
-        <button id="tabHome" class="active">Главная</button>
-        <button id="tabBuild" data-i18n="nav_build">Билд</button>
-        <button id="tabMatches" data-i18n="nav_matches">Мои матчи</button>
-        <button id="tabPool" data-i18n="nav_pool">Пул</button>
-        <button id="tabRanks" data-i18n="nav_ranks">Ранги</button>
-        <button id="tabReview" data-i18n="nav_review">Ревью</button>
-        <button id="tabAram" data-i18n="nav_aram">ARAM</button>
-        <button id="tabTft" data-i18n="nav_tft">TFT</button>
-        <button id="tabTier" data-i18n="nav_tiers">Тиры</button>
-      </nav>
 
       <div id="workspace" class="workspace">
         <aside id="rail" class="rail hidden"></aside>

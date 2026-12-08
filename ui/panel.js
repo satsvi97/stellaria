@@ -1036,7 +1036,8 @@ function renderDashToolbar(view) {
   const bar = $('dashToolbar');
   if (!bar) return;
   if (!dashEditing) {
-    bar.innerHTML = '<button id="dashEdit" class="ghost">Редактировать</button>';
+    bar.classList.remove('editing');
+    bar.innerHTML = '<button id="dashEdit" class="dash-gear" title="Редактировать главную">⚙</button>';
     $('dashEdit').onclick = () => {
       dashDraft = {
         layout: JSON.parse(JSON.stringify(state.cfg.dashboardLayout || [])),
@@ -1047,6 +1048,7 @@ function renderDashToolbar(view) {
     };
     return;
   }
+  bar.classList.add('editing');
   bar.innerHTML = `<span class="dash-mode">Режим редактирования</span>
     <button id="dashAdd" class="ghost">+ Виджет</button>
     <button id="dashSave" class="primary">Сохранить</button>
@@ -2494,6 +2496,10 @@ const AI_PRESETS = {
 };
 
 $('btnSettings').onclick = openSettings;
+$('btnThemes').onclick = () => {
+  settingsTab = 'themes';
+  openSettings();
+};
 $('loadModels').onclick = async () => {
   const status = $('modelState');
   status.textContent = 'загружаю…';
