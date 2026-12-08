@@ -1860,6 +1860,9 @@ ipcMain.handle('update:apply', async () => {
       exe: process.execPath,
       pid: process.pid,
     });
+    // метка: если после перезапуска коммит тот же — обновление не встало, скажем об этом в шапке
+    appConfig.updateAttempt = { commit: build.commit, at: new Date().toISOString() };
+    saveConfig();
     console.log('[update] скачано, запускаю helper и выхожу');
     setTimeout(() => app.quit(), 2500);
     return { ok: true };
@@ -1875,6 +1878,13 @@ app.on('will-quit', () => {
 app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
   state.appVersion = app.getVersion();
   state.appPackaged = app.isPackaged;
+  // прошлый запуск пытался обновиться, а коммит остался прежним — значит копирование не прошло
+  const buildNow = localBuildInfo();
+  if (app.isPackaged && appConfig.updateAttempt && buildNow.commit && appConfig.updateAttempt.commit === buildNow.commit) {
+    state.updateFailed = true;
+  } else if (appConfig.updateAttempt) {
+    appConfig.updateAttempt = null;
+  }
   // миграция старой раскладки оверлея — один раз, чтобы результат не терялся
   appConfig.overlayLayout = migrateLayout(appConfig);
   // растяжка старой раскладки 640×480 — только один раз

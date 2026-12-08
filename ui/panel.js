@@ -377,6 +377,7 @@ document.addEventListener('click', (e) => {
 function renderStatus(s) {
   const connected = s.clientConnected;
   if (s.appVersion) $('version').textContent = (s.appPackaged ? '' : 'dev ') + s.appVersion;
+  if (s.updateFailed) setUpdateStatus('обновление не встало — качай zip вручную', 'warn');
   if (connected && s.summoner) {
     $('avatar').src = `https://ddragon.leagueoflegends.com/cdn/${state.catalog.patch}/img/profileicon/${s.summoner.profileIconId}.png`;
     $('nick').textContent = `${s.summoner.gameName}#${s.summoner.tagLine}`;
@@ -2637,6 +2638,8 @@ function setUpdateStatus(text, cls) {
 }
 
 async function checkUpdates() {
+  // прошлая попытка обновиться не дала нового коммита — не делаем вид, что всё хорошо
+  if (state.updateFailed) return setUpdateStatus('обновление не встало — качай zip вручную', 'warn');
   const res = await ipcRenderer.invoke('update:check').catch(() => null);
   if (showUpdateBanner(res, false)) return;
   if (!res) return setUpdateStatus('нет связи', 'warn');
