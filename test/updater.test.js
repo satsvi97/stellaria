@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { releaseCommit, checkForUpdate, helperScript, downloadZip } = require('../src/updater');
+const { releaseCommit, checkForUpdate, helperScript, downloadZip, downloadChecked } = require('../src/updater');
 
 // поток из кусков: то, что отдал бы fetch
 function bodyOf(chunks) {
@@ -65,6 +65,25 @@ test('downloadZip рвёт зависшую загрузку', async () => {
   const stuck = new ReadableStream({ start() {} });
   const fetchFn = async () => ({ ok: true, body: stuck, headers: { get: () => '10' } });
   await assert.rejects(() => downloadZip({ url: 'https://example/x', dest, fetchFn, stallMs: 60 }), /встала|stalled/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('downloadChecked перекачивает при несовпадении суммы', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stellaria-dl-'));
+  const dest = path.join(dir, 'a.bin');
+  const crypto = require('node:crypto');
+  const good = Buffer.from('hello');
+  const digest = 'sha256:' + crypto.createHash('sha256').update(good).digest('hex');
+  let calls = 0;
+  const fetchFn = async () => {
+    calls += 1;
+    // первый раз CDN отдал старый файл, второй — правильный
+    const body = calls === 1 ? Buffer.from('stale') : good;
+    return { ok: true, body: bodyOf([body]), headers: { get: () => String(body.length) } };
+  };
+  await downloadChecked({ url: 'https://example/x', dest, digest, fetchFn });
+  assert.strictEqual(calls, 2);
+  assert.strictEqual(fs.readFileSync(dest).toString(), 'hello');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

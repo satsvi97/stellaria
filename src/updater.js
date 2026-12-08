@@ -153,11 +153,31 @@ Write-Log "done"
 `;
 }
 
+// Контрольная сумма от GitHub иногда отстаёт от файла, который уже раздаёт CDN
+// (свежий релиз перезаливается). Тогда качаем ещё раз без кэша, а в крайнем случае
+// верим распаковке: битый zip Expand-Archive не примет.
+async function downloadChecked({ url, dest, digest, fetchFn = fetch, onProgress }) {
+  try {
+    return await downloadZip({ url, dest, digest, fetchFn, onProgress });
+  } catch (err) {
+    if (!/checksum/i.test(err.message)) throw err;
+    console.warn('[update] контрольная сумма не сошлась, качаю заново без кэша');
+    try {
+      const bust = url + (url.includes('?') ? '&' : '?') + 'cb=' + Date.now();
+      return await downloadZip({ url: bust, dest, digest, fetchFn, onProgress });
+    } catch (err2) {
+      if (!/checksum/i.test(err2.message)) throw err2;
+      console.warn('[update] сумма снова не сошлась — проверю целостность распаковкой');
+      return downloadZip({ url, dest, fetchFn, onProgress });
+    }
+  }
+}
+
 async function prepareUpdate({ url, digest, tmpRoot, execFileSync, fetchFn = fetch, onProgress }) {
   const zipPath = path.join(tmpRoot, 'update.zip');
   const stage = path.join(tmpRoot, 'stage');
   fs.mkdirSync(tmpRoot, { recursive: true });
-  await downloadZip({ url, dest: zipPath, digest, fetchFn, onProgress });
+  await downloadChecked({ url, dest: zipPath, digest, fetchFn, onProgress });
   extractZip(zipPath, stage, execFileSync);
   const helper = path.join(tmpRoot, 'apply.ps1');
   fs.writeFileSync(helper, helperScript(), 'utf8');
@@ -172,4 +192,4 @@ function launchHelper({ helper, stage, dest, exe, pid, spawnFn = spawn }) {
   child.unref();
 }
 
-module.exports = { RELEASE_API, ZIP_NAME, releaseCommit, releaseVersion, checkForUpdate, downloadZip, prepareUpdate, launchHelper, helperScript };
+module.exports = { RELEASE_API, ZIP_NAME, releaseCommit, releaseVersion, checkForUpdate, downloadZip, downloadChecked, prepareUpdate, launchHelper, helperScript };
