@@ -380,7 +380,7 @@ main {
 h2::before {
   content: "✦";
   color: var(--pink);
-  font-size: 9px;
+  font-size: 10px;
   margin-right: 7px;
   opacity: 0.85;
   vertical-align: 1px;
@@ -730,7 +730,7 @@ body.no-motion #connDot::after { transition: none; }
   letter-spacing: 0.12em;
 }
 main { padding-bottom: 42px; }
-.signature span { color: var(--pink); font-size: 9px; margin-left: 4px; }
+.signature span { color: var(--pink); font-size: 10px; margin-left: 4px; }
 
 /* декоративные сияния */
 @keyframes sweep {
@@ -1090,7 +1090,7 @@ body.locked { overflow: hidden; }
 .wiki-fav-sep::before, .wiki-fav-sep::after { content: ""; flex: 1; height: 1px; }
 .wiki-fav-sep::before { background: linear-gradient(90deg, transparent, var(--gold)); }
 .wiki-fav-sep::after { background: linear-gradient(90deg, var(--gold), transparent); }
-.wiki-fav-sep span { color: var(--gold); font-size: 9px; line-height: 1; }
+.wiki-fav-sep span { color: var(--gold); font-size: 10px; line-height: 1; }
 .wiki-fav-btn {
   position: absolute; top: 18px; right: 26px; z-index: 2;
   width: 30px; height: 30px; padding: 0; border: none; border-radius: 8px;
@@ -1143,7 +1143,7 @@ body.locked { overflow: hidden; }
   border-radius: 9px; background: #171024; border: 1px solid var(--line);
 }
 .wiki-ability-tab img { width: 30px; height: 30px; border-radius: 7px; flex: none; }
-.wiki-ability-tab b { position: absolute; top: 0; right: 2px; font-size: 8px; color: var(--muted); }
+.wiki-ability-tab b { position: absolute; top: 0; right: 2px; font-size: 10px; color: var(--muted); }
 .wiki-ability-tab.active { border-color: var(--pink); background: #2a1440; }
 .wiki-ability-tab.active b { color: var(--pink); }
 .wiki-ability-video {
@@ -1161,7 +1161,7 @@ body.locked { overflow: hidden; }
 .wiki-ability-video:hover .wiki-ability-zoom { opacity: 1; transition-delay: 2s; }
 .wiki-ability-empty {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 8px; font-size: 9px; letter-spacing: 0.1em;
+  justify-content: center; gap: 8px; font-size: 10px; letter-spacing: 0.1em;
   text-transform: uppercase; color: var(--muted);
   background: radial-gradient(60% 60% at 50% 45%, #2a1440, #0b0714);
 }
@@ -1171,7 +1171,7 @@ body.locked { overflow: hidden; }
 .wiki-skills-left .wiki-ability-info.active { margin-top: 16px; }
 .wiki-ability-info-name { font-family: Cinzel, serif; font-size: 17px; color: var(--gold); }
 .wiki-ability-info-stats { margin-top: 4px; font-size: 14px; color: var(--teal); letter-spacing: 0.02em; }
-.wiki-ability-info-desc { margin-top: 8px; font-size: 13.5px; line-height: 1.55; color: var(--text); }
+.wiki-ability-info-desc { margin-top: 8px; font-size: 13px; line-height: 1.55; color: var(--text); }
 .wiki-video-modal {
   position: fixed; inset: 0; z-index: 200; display: none; place-items: center;
   background: rgba(4, 2, 8, 0.9); padding: 4vw;
@@ -1476,7 +1476,7 @@ body.locked { overflow: hidden; }
 }
 .overlay-widget-label {
   position: absolute; left: 0; top: 0; padding: 1px 5px; pointer-events: none;
-  font-size: 9px; color: var(--teal); background: rgba(6, 4, 10, 0.75);
+  font-size: 10px; color: var(--teal); background: rgba(6, 4, 10, 0.75);
   border-radius: 0 0 6px 0; white-space: nowrap;
 }
 .overlay-widget-resize {

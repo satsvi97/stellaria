@@ -1085,6 +1085,115 @@ function httpsPostJson(url, headers, body) {
   });
 }
 
+// ——— знания приложения для ассистента: вики, глоссарий, тактики, тир-лист.
+// Без векторов и сети: слова вопроса сверяем с названиями и текстами — этого хватает,
+// чтобы Стелла не отвечала «нет информации» на «что такое S+» или «кто такой Экко».
+const appDataCache = {};
+
+function readAppData(name) {
+  if (appDataCache[name] !== undefined) return appDataCache[name];
+  try {
+    appDataCache[name] = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', name + '.json'), 'utf8'));
+  } catch {
+    appDataCache[name] = null;
+  }
+  return appDataCache[name];
+}
+
+// Слова, которые есть в любом тексте и только шумят при поиске
+const QUESTION_STOP = new Set([
+  'что', 'как', 'кто', 'где', 'когда', 'зачем', 'почему', 'значит', 'значит', 'это', 'этот', 'эта',
+  'мне', 'про', 'для', 'чем', 'или', 'если', 'есть', 'нет', 'надо', 'можно', 'был', 'была', 'было',
+  'будет', 'чтобы', 'него', 'неё', 'они', 'она', 'оно', 'его', 'все', 'всё', 'ещё', 'уже', 'такой',
+  'такая', 'такое', 'играть', 'игра', 'игре', 'игры',
+]);
+
+function questionWords(text) {
+  return [...new Set(String(text || '').toLowerCase()
+    .replace(/[^\p{L}\p{N}+#\s-]/gu, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !QUESTION_STOP.has(w)))];
+}
+
+// Совпадение по смыслу: обычные слова + большой бонус, если название прямо упомянуто в вопросе.
+function bestMatches(items, toText, toName, words, limit, question) {
+  const q = String(question || '').toLowerCase();
+  const scored = [];
+  for (const item of items) {
+    const hay = toText(item).toLowerCase();
+    if (!hay) continue;
+    let score = 0;
+    for (const w of words) if (hay.includes(w)) score += 1;
+    const name = String(toName ? toName(item) : '').toLowerCase();
+    if (name && name.length >= 3 && q.includes(name)) score += 5;
+    if (score > 0) scored.push({ item, score });
+  }
+  return scored.sort((a, b) => b.score - a.score).slice(0, limit).map((x) => x.item);
+}
+
+function buildAppKnowledge(question) {
+  const words = questionWords(question);
+  if (!words.length) return {};
+  const out = {};
+
+  const glossary = readAppData('glossary');
+  out.glossary = bestMatches((glossary && glossary.terms) || [],
+    (t) => [t.term, (t.aliases || []).join(' '), t.short, t.text].join(' '),
+    (t) => t.term, words, 2, question)
+    .map((t) => ({ term: t.term, text: String(t.text || t.short || '').slice(0, 600) }));
+
+  const tactics = readAppData('wiki-tactics') || {};
+  out.tactics = bestMatches(Object.entries(tactics).map(([title, text]) => ({ title, text: String(text) })),
+    (x) => x.title + ' ' + x.text, (x) => x.title, words, 2, question)
+    .map((x) => ({ title: x.title, text: x.text.slice(0, 600) }));
+
+  const details = readAppData('tactics-details');
+  out.champions = bestMatches(Object.entries((details && details.champions) || {}).map(([name, v]) => ({ name, ...v })),
+    (c) => [c.name, c.summary, (c.strengths || []).join(' '), (c.weaknesses || []).join(' ')].join(' '),
+    (c) => c.name, words, 2, question)
+    .map((c) => ({ name: c.name, summary: String(c.summary || '').slice(0, 500) }));
+
+  const guides = readAppData('text-guides');
+  out.guides = bestMatches((guides && guides.guides) || [],
+    (g) => [g.champion, g.title, g.summary, g.text].join(' '),
+    (g) => g.champion + ' ' + g.title, words, 2, question)
+    .map((g) => ({ title: g.title, champion: g.champion, text: String(g.text || g.summary || '').slice(0, 600) }));
+
+  // тир-лист подмешиваем только к вопросам про тиры — иначе он съедает весь бюджет контекста
+  try {
+    if (/(тир|тиер|tier|винрейт|winrate|мета|имба|рейтинг|s\+)/i.test(String(question || ''))) {
+      const dir = path.join(app.getPath('userData'), 'cache');
+      const files = fs.readdirSync(dir)
+        .filter((f) => f.startsWith('tierlist-') && f.endsWith('.json'))
+        .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+        .sort((a, b) => b.t - a.t);
+      if (files.length) {
+        const rows = JSON.parse(fs.readFileSync(path.join(dir, files[0].f), 'utf8'));
+        const byTier = {};
+        for (const r of rows) {
+          if (!r || !r.tier || typeof r.winrate !== 'number') continue;
+          (byTier[r.tier] = byTier[r.tier] || []).push(r.name + ' ' + r.winrate + '%');
+        }
+        out.tierList = {
+          cache: files[0].f.replace(/^tierlist-|\.json$/g, ''),
+          tiers: Object.fromEntries(Object.entries(byTier).map(([tier, list]) => [tier, list.slice(0, 6)])),
+        };
+      }
+    }
+  } catch {}
+
+  if (state.pick && state.pick.alias) out.currentPick = { champion: state.pick.alias, role: state.pick.role };
+  // порядок важен: контекст обрезается, и точные совпадения должны попасть первыми
+  const ordered = {};
+  for (const key of ['champions', 'guides', 'tierList', 'glossary', 'tactics', 'currentPick']) {
+    const value = out[key];
+    if (!value) continue;
+    if (Array.isArray(value) && !value.length) continue;
+    ordered[key] = value;
+  }
+  return ordered;
+}
+
 async function buildCoachContext() {
   const matches = await getMatches();
   const summary = summarize(matches);
@@ -1196,15 +1305,19 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
   if (!appConfig.aiBaseUrl) return { ok: false, error: 'Не указан адрес API в настройках.' };
   try {
     const ctx = await buildCoachContext();
+    const lastUser = [...messages].reverse().find((m) => m && m.role === 'user');
+    const knowledge = buildAppKnowledge(lastUser && lastUser.content);
     const system = [
       'Ты — Стелла, персональный тренер по League of Legends. Отвечай кратко, по делу.',
       'Язык ответа: ' + ({ ru: 'русский', en: 'English', uk: 'українська', sv: 'svenska' }[appConfig.lang] || 'русский') + '.',
-      'Опирайся только на приведённые данные игрока, не выдумывай цифры.',
-      'Если данных не хватает — скажи прямо.',
+      'Сначала ищи ответ в данных ниже: статистика игрока, вики, глоссарий, тактики, тир-лист. Цифры бери только оттуда.',
+      'Если в данных ответа нет — ответь общими знаниями о League of Legends и коротко отметь, что это общая информация, а не твои данные. Не отвечай «у меня нет информации», если вопрос про игру в целом.',
       'Если просят разобрать игру, отвечай строго по структуре: «Итог» (1–2 строки), «Где потеряла темп» (2–3 пункта с цифрами), «Ошибки» (2–3 пункта), «Что делать в следующей игре» (2–3 конкретных шага). Никаких общих фраз вроде «играй аккуратнее» — только то, что видно из данных.',
       'Если в данных lastGame.isAram = true, игра была в ARAM: не применяй нормы Ущелья — фарм, линии, ранние смерти как «провал линии». Для ARAM важны участие в драках, урон и выживаемость.',
       'Данные игрока:',
       JSON.stringify(ctx).slice(0, 6000),
+      'Вики, глоссарий, тир-лист (найдено по вопросу):',
+      JSON.stringify(knowledge).slice(0, 6000),
     ].join('\n');
     const res = await httpsPostJson(
       appConfig.aiBaseUrl.replace(/\/$/, '') + '/chat/completions',
@@ -1222,6 +1335,8 @@ ipcMain.handle('ai:chat', async (_e, messages) => {
 });
 
 ipcMain.handle('catalog:get', () => state.catalog);
+// отладка: что ассистент видит по вопросу
+ipcMain.handle('ai:knowledge', (_e, q) => buildAppKnowledge(q));
 
 // ——— локальная вики по Data Dragon
 async function wikiChampion(alias) {
