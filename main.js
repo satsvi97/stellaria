@@ -65,6 +65,16 @@ let pluginWidgets = [];
 // должны переживать выключение и следующий drag&drop.
 let pluginRailAllIds = [];
 
+function copyPluginDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const from = path.join(src, entry.name);
+    const to = path.join(dst, entry.name);
+    if (entry.isDirectory()) copyPluginDir(from, to);
+    else fs.writeFileSync(to, fs.readFileSync(from));
+  }
+}
+
 function setPluginWidgets(scanned) {
   if (!scanned) return; // папка не читается — оставляем прошлое состояние
   pluginWidgets = scanned
@@ -695,6 +705,7 @@ function overlayCatalog() {
       items.push({
         id: p.id + ':' + w.id,
         title: w.title || w.id,
+        plugin: p.name,
         w: Number(w.w) || 240,
         h: Number(w.h) || 90,
       });
@@ -1962,14 +1973,21 @@ ipcMain.handle('overlay:layoutSave', (_e, raw) => {
   const widgets = base.widgets.map((b) => {
     const w = sent.get(b.id);
     if (!w) return b;
-    return clampWidget({ id: b.id, x: w.x, y: w.y, w: w.w, h: w.h, opacity: Number.isFinite(w.opacity) ? Math.max(0.1, Math.min(1, w.opacity)) : undefined }, layout);
+    // не присланная прозрачность не должна затирать уже сохранённую
+    const opacity = Number.isFinite(Number(w.opacity))
+      ? Math.max(0.1, Math.min(1, Number(w.opacity)))
+      : b.opacity;
+    return clampWidget({ id: b.id, x: w.x, y: w.y, w: w.w, h: w.h, ...(opacity === undefined ? {} : { opacity }) }, layout);
   });
   // Позиции виджетов плагинов хранятся в той же раскладке; новые id дописываем,
   // известные уже обновлены выше. Выключенный плагин запись не удаляет — вернётся на место.
   for (const id of pluginOverlayIds()) {
     const w = sent.get(id);
     if (!w || widgets.some((x) => x.id === id)) continue;
-    widgets.push(clampWidget({ id, x: w.x, y: w.y, w: w.w, h: w.h, opacity: w.opacity }, layout));
+    const opacity = Number.isFinite(Number(w.opacity))
+      ? Math.max(0.1, Math.min(1, Number(w.opacity)))
+      : undefined;
+    widgets.push(clampWidget({ id, x: w.x, y: w.y, w: w.w, h: w.h, ...(opacity === undefined ? {} : { opacity }) }, layout));
   }
   appConfig.overlayLayout = { w: size.w, h: size.h, widgets };
   state.overlayLayout = appConfig.overlayLayout;
@@ -2095,6 +2113,21 @@ app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
   try {
     fs.mkdirSync(pluginsDir, { recursive: true });
   } catch {}
+  // встроенные плагины: копируем один раз, если такого id у пользователя ещё нет.
+  // Читаем/пишем файлы, а не cpSync: так одинаково работает и из asar, и из папки.
+  const bundledPlugins = path.join(__dirname, 'data', 'plugins');
+  if (fs.existsSync(bundledPlugins)) {
+    for (const id of fs.readdirSync(bundledPlugins)) {
+      const src = path.join(bundledPlugins, id);
+      const dst = path.join(pluginsDir, id);
+      try {
+        if (!fs.statSync(src).isDirectory() || fs.existsSync(dst)) continue;
+        copyPluginDir(src, dst);
+      } catch (err) {
+        console.log('[plugins] встроенный плагин не установился:', id, err.message);
+      }
+    }
+  }
   const scanned = scanPlugins(pluginsDir);
   if (scanned) appConfig.plugins = mergePluginConfig(scanned, appConfig.plugins);
   // scanned === null — папка не читается: config.plugins не трогаем, иначе потеряем enabled/source

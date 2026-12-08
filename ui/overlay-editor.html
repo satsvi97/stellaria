@@ -29,6 +29,26 @@
       .bar button:disabled { opacity: .35; }
       .bar input[type=range] { width: 130px; padding: 0; }
       .bar label { color: var(--muted); font-size: 11px; }
+      .add-wrap { position: relative; }
+      .add-menu {
+        position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+        min-width: 280px; max-height: 62vh; overflow: auto; padding: 6px;
+        display: grid; gap: 4px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+      }
+      .add-menu.hidden { display: none; }
+      .add-menu button {
+        display: flex; justify-content: space-between; align-items: center; gap: 14px;
+        width: 100%; padding: 8px 10px; text-align: left;
+        background: transparent; border: 1px solid transparent; border-radius: 8px;
+      }
+      .add-menu button:hover { background: var(--panel2); border-color: var(--line); }
+      .add-menu button:disabled { opacity: .42; cursor: default; }
+      .add-menu button:disabled:hover { background: transparent; border-color: transparent; }
+      .add-menu small { color: var(--muted); font-size: 10px; }
+      .add-empty { padding: 8px 10px; color: var(--muted); font-size: 11px; }
+      #opacityNum { width: 64px; }
       #stage { position: fixed; inset: 58px 0 0 0; overflow: hidden; background: #0b0712; }
       #scene {
         position: absolute; inset: 0; background-color: #101826;
@@ -81,12 +101,15 @@
   <body>
     <div class="bar">
       <h1>Редактор оверлея</h1>
-      <select id="addSel" title="Добавить виджет"></select>
-      <button id="addBtn">+ Добавить</button>
+      <div class="add-wrap" id="addWrap">
+        <button id="addBtn">+ Добавить виджет</button>
+        <div id="addMenu" class="add-menu hidden"></div>
+      </div>
       <button id="delBtn">Удалить</button>
       <label>прозрачность</label>
       <input id="opacity" type="range" min="20" max="100" value="100" />
-      <span id="opacityVal" style="font-size:11px;color:var(--muted);width:34px">100%</span>
+      <input id="opacityNum" type="number" min="20" max="100" step="1" value="100" title="Ввести прозрачность вручную" />
+      <span id="opacityVal" style="font-size:11px;color:var(--muted);min-width:58px">100%</span>
       <button id="undoBtn" title="Назад">←</button>
       <button id="redoBtn" title="Вперёд">→</button>
       <div class="spacer"></div>
@@ -101,7 +124,7 @@
         <div id="gh" class="guide h"></div>
       </div>
     </div>
-    <div class="hint">Перетаскивай виджеты, тяни за уголок для размера · привязка к краям и друг к другу · Ctrl+Z / Ctrl+Y · Delete · Esc — отмена</div>
+    <div class="hint">Клик — выбрать · Ctrl/Shift+клик — несколько · тащи группу · прозрачность ползунком или числом · Ctrl+Z / Ctrl+Y · Delete · Esc — отмена</div>
     <script src="overlay-editor.js"></script>
   </body>
 </html>

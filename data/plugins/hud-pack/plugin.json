@@ -1,0 +1,24 @@
+{
+  "id": "hud-pack",
+  "name": "HUD-пак",
+  "version": "1.0.0",
+  "api": 1,
+  "author": "stellaria",
+  "description": "Два виджета для оверлея: личные кулдауны по клику и темп по CS.",
+  "overlay": [
+    {
+      "id": "cooldowns",
+      "title": "Личные кулдауны",
+      "entry": "overlay/cooldowns.html",
+      "w": 268,
+      "h": 128
+    },
+    {
+      "id": "pace",
+      "title": "Темп по CS",
+      "entry": "overlay/pace.html",
+      "w": 268,
+      "h": 96
+    }
+  ]
+}

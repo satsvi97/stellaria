@@ -3,17 +3,19 @@ const { ipcRenderer } = require('electron');
 const stage = document.getElementById('stage');
 const canvas = document.getElementById('canvas');
 const scene = document.getElementById('scene');
-const addSel = document.getElementById('addSel');
+const addWrap = document.getElementById('addWrap');
 const addBtn = document.getElementById('addBtn');
+const addMenu = document.getElementById('addMenu');
 const delBtn = document.getElementById('delBtn');
 const opacity = document.getElementById('opacity');
+const opacityNum = document.getElementById('opacityNum');
 const opacityVal = document.getElementById('opacityVal');
 const undoBtn = document.getElementById('undoBtn');
 const redoBtn = document.getElementById('redoBtn');
 
 let layout = null;
 let catalog = [];
-let selected = null;
+let selection = new Set();
 let scale = 1;
 let history = [];
 let future = [];
@@ -108,6 +110,16 @@ function titleOf(id) {
   return found ? found.title : id;
 }
 
+function selectedWidgets() {
+  return [...selection]
+    .map((id) => layout.widgets.find((w) => w.id === id))
+    .filter(Boolean);
+}
+
+function widgetNode(id) {
+  return canvas.querySelector(`.ow[data-id="${CSS.escape(id)}"]`);
+}
+
 function snapshot() {
   return JSON.stringify(layout);
 }
@@ -137,30 +149,63 @@ function fit() {
   canvas.style.top = Math.max(pad, (stage.clientHeight - layout.h * scale) / 2) + 'px';
 }
 
-function select(id) {
-  selected = id;
-  for (const el of canvas.children) {
-    if (el.dataset && el.dataset.id) el.classList.toggle('sel', el.dataset.id === id);
+function pruneSelection() {
+  for (const id of [...selection]) {
+    if (!layout.widgets.some((w) => w.id === id)) selection.delete(id);
   }
+}
+
+function syncSelection() {
+  for (const el of canvas.querySelectorAll('.ow')) {
+    if (el.dataset && el.dataset.id) el.classList.toggle('sel', selection.has(el.dataset.id));
+  }
+}
+
+function select(id, additive = false) {
+  if (!id) {
+    selection.clear();
+  } else if (additive) {
+    if (selection.has(id)) selection.delete(id);
+    else selection.add(id);
+  } else {
+    selection = new Set([id]);
+  }
+  syncSelection();
   updateControls();
 }
 
+function selectAll() {
+  selection = new Set(layout.widgets.map((w) => w.id));
+  syncSelection();
+  updateControls();
+}
+
+function opacityOf(w) {
+  return w && w.opacity !== undefined && w.opacity !== null ? w.opacity : 1;
+}
+
 function updateControls() {
-  delBtn.disabled = !selected;
-  const current = layout.widgets.find((w) => w.id === selected);
-  opacity.disabled = !current;
-  opacity.value = String(Math.round(((current && current.opacity !== undefined ? current.opacity : 1) * 100)));
-  opacityVal.textContent = opacity.value + '%';
+  const currents = selectedWidgets();
+  delBtn.disabled = !currents.length;
+  opacity.disabled = !currents.length;
+  opacityNum.disabled = !currents.length;
+  const pct = currents.length ? Math.round(opacityOf(currents[0]) * 100) : 100;
+  opacity.value = String(pct);
+  opacityNum.value = String(pct);
+  opacityVal.textContent = currents.length
+    ? pct + '%' + (currents.length > 1 ? ' · ' + currents.length : '')
+    : '100%';
   updateHistory();
 }
 
 function render() {
   fit();
+  pruneSelection();
   // подсказки-линии живут в холсте всегда, чистим только виджеты
   for (const el of [...canvas.querySelectorAll('.ow')]) el.remove();
   for (const w of layout.widgets) {
     const el = document.createElement('div');
-    el.className = 'ow' + (w.id === selected ? ' sel' : '');
+    el.className = 'ow' + (selection.has(w.id) ? ' sel' : '');
     el.style.transform = `translate3d(${w.x * scale}px, ${w.y * scale}px, 0)`;
     el.style.width = w.w * scale + 'px';
     el.style.height = w.h * scale + 'px';
@@ -174,7 +219,7 @@ function render() {
 
     const label = document.createElement('span');
     label.className = 'lbl';
-    label.textContent = titleOf(w.id) + ' · ' + Math.round((w.opacity === undefined ? 1 : w.opacity) * 100) + '%';
+    label.textContent = titleOf(w.id) + ' · ' + Math.round(opacityOf(w) * 100) + '%';
     el.appendChild(label);
 
     const grip = document.createElement('span');
@@ -184,28 +229,53 @@ function render() {
     el.addEventListener('pointerdown', (e) => {
       if (e.target === grip) return;
       e.preventDefault();
-      select(w.id);
+      const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+      if (additive) {
+        select(w.id, true);
+        if (!selection.has(w.id)) return;
+      } else if (!selection.has(w.id)) {
+        select(w.id, false);
+      }
       pushHistory();
+      const starts = selectedWidgets().map((item) => ({ rec: item, x0: item.x, y0: item.y }));
+      if (!starts.length) return;
+      const primary = starts.find((s) => s.rec.id === w.id) || starts[0];
+      const minX = Math.min(...starts.map((s) => s.x0));
+      const maxX = Math.max(...starts.map((s) => s.x0 + s.rec.w));
+      const minY = Math.min(...starts.map((s) => s.y0));
+      const maxY = Math.max(...starts.map((s) => s.y0 + s.rec.h));
       const sx = e.clientX;
       const sy = e.clientY;
-      const ox = w.x;
-      const oy = w.y;
+
+      const apply = (dx, dy) => {
+        for (const s of starts) {
+          s.rec.x = Math.round(s.x0 + dx);
+          s.rec.y = Math.round(s.y0 + dy);
+          const node = widgetNode(s.rec.id);
+          if (node) node.style.transform = `translate3d(${s.rec.x * scale}px, ${s.rec.y * scale}px, 0)`;
+        }
+      };
+
       const move = (ev) => {
-        let nx = Math.max(0, Math.min(layout.w - w.w, ox + (ev.clientX - sx) / scale));
-        let ny = Math.max(0, Math.min(layout.h - w.h, oy + (ev.clientY - sy) / scale));
+        let dx = (ev.clientX - sx) / scale;
+        let dy = (ev.clientY - sy) / scale;
+        dx = Math.max(-minX, Math.min(layout.w - maxX, dx));
+        dy = Math.max(-minY, Math.min(layout.h - maxY, dy));
+        let nx = primary.x0 + dx;
+        let ny = primary.y0 + dy;
         if (snapOn.checked) {
-          const { xs, ys } = snapTargets(layout, w.id);
-          const hx = snapAxis([nx, nx + w.w / 2, nx + w.w], xs, SNAP_PX / scale);
-          const hy = snapAxis([ny, ny + w.h / 2, ny + w.h], ys, SNAP_PX / scale);
+          const { xs, ys } = snapTargets(layout, starts.map((s) => s.rec.id));
+          const hx = snapAxis([nx, nx + primary.rec.w / 2, nx + primary.rec.w], xs, SNAP_PX / scale);
+          const hy = snapAxis([ny, ny + primary.rec.h / 2, ny + primary.rec.h], ys, SNAP_PX / scale);
           nx += hx.delta;
           ny += hy.delta;
           showGuides(hx.line, hy.line);
         }
-        w.x = Math.round(Math.max(0, Math.min(layout.w - w.w, nx)));
-        w.y = Math.round(Math.max(0, Math.min(layout.h - w.h, ny)));
+        dx = Math.max(-minX, Math.min(layout.w - maxX, nx - primary.x0));
+        dy = Math.max(-minY, Math.min(layout.h - maxY, ny - primary.y0));
         if (!moveFrame) {
           moveFrame = requestAnimationFrame(() => {
-            el.style.transform = `translate3d(${w.x * scale}px, ${w.y * scale}px, 0)`;
+            apply(dx, dy);
             moveFrame = 0;
           });
         }
@@ -222,7 +292,7 @@ function render() {
     grip.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      select(w.id);
+      if (!selection.has(w.id)) select(w.id, false);
       pushHistory();
       const sx = e.clientX;
       const sy = e.clientY;
@@ -260,20 +330,30 @@ function render() {
 
 function fillAdd() {
   const used = new Set(layout.widgets.map((w) => w.id));
-  const available = catalog.filter((item) => !used.has(item.id));
-  addSel.textContent = '';
-  for (const item of available) {
-    const option = document.createElement('option');
-    option.value = item.id;
-    option.textContent = item.title;
-    addSel.appendChild(option);
+  addMenu.innerHTML = '';
+  addBtn.disabled = !catalog.length;
+  for (const item of catalog) {
+    const taken = used.has(item.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.disabled = taken;
+    const title = document.createElement('span');
+    title.textContent = item.title;
+    btn.appendChild(title);
+    const src = document.createElement('small');
+    src.textContent = taken ? 'уже на холсте' : (item.plugin || '');
+    if (src.textContent) btn.appendChild(src);
+    btn.addEventListener('click', () => {
+      addWidget(item.id);
+      addMenu.classList.add('hidden');
+    });
+    addMenu.appendChild(btn);
   }
-  addBtn.disabled = !available.length;
 }
 
-function addWidget() {
-  const item = catalog.find((x) => x.id === addSel.value);
-  if (!item) return;
+function addWidget(id) {
+  const item = catalog.find((x) => x.id === id);
+  if (!item || layout.widgets.some((w) => w.id === id)) return;
   pushHistory();
   const count = layout.widgets.length;
   layout.widgets.push({
@@ -284,16 +364,17 @@ function addWidget() {
     h: item.h,
     opacity: 1,
   });
-  selected = item.id;
+  selection = new Set([item.id]);
   render();
   fillAdd();
 }
 
-function removeWidget() {
-  if (!selected) return;
+function removeSelected() {
+  if (!selection.size) return;
   pushHistory();
-  layout.widgets = layout.widgets.filter((w) => w.id !== selected);
-  selected = null;
+  const ids = new Set(selection);
+  layout.widgets = layout.widgets.filter((w) => !ids.has(w.id));
+  selection.clear();
   render();
   fillAdd();
 }
@@ -302,7 +383,8 @@ function undo() {
   if (!history.length) return;
   future.push(snapshot());
   layout = JSON.parse(history.pop());
-  selected = null;
+  selection.clear();
+  opacityStart = null;
   render();
   fillAdd();
 }
@@ -311,38 +393,63 @@ function redo() {
   if (!future.length) return;
   history.push(snapshot());
   layout = JSON.parse(future.pop());
-  selected = null;
+  selection.clear();
+  opacityStart = null;
   render();
   fillAdd();
 }
 
 function setOpacity(value) {
-  const current = layout.widgets.find((w) => w.id === selected);
-  if (!current) return;
+  const currents = selectedWidgets();
+  if (!currents.length) return;
+  let pct = Math.round(Number(value));
+  if (!Number.isFinite(pct)) return;
+  pct = Math.max(20, Math.min(100, pct));
   if (opacityStart === null) opacityStart = snapshot();
-  current.opacity = Math.max(0.2, Math.min(1, value / 100));
-  opacityVal.textContent = Math.round(current.opacity * 100) + '%';
-  const el = canvas.querySelector(`.ow[data-id="${CSS.escape(current.id)}"]`);
-  if (el) {
-    el.style.opacity = String(current.opacity);
-    const label = el.querySelector('.lbl');
-    if (label) label.textContent = titleOf(current.id) + ' · ' + Math.round(current.opacity * 100) + '%';
+  for (const current of currents) {
+    current.opacity = pct / 100;
+    const el = widgetNode(current.id);
+    if (el) {
+      el.style.opacity = String(current.opacity);
+      const label = el.querySelector('.lbl');
+      if (label) label.textContent = titleOf(current.id) + ' · ' + pct + '%';
+    }
   }
+  // не переписываем поле, в которое сейчас печатают
+  if (document.activeElement !== opacity) opacity.value = String(pct);
+  if (document.activeElement !== opacityNum) opacityNum.value = String(pct);
+  opacityVal.textContent = pct + '%' + (currents.length > 1 ? ' · ' + currents.length : '');
 }
 
-opacity.addEventListener('input', () => setOpacity(Number(opacity.value)));
-opacity.addEventListener('change', () => {
-  if (opacityStart !== null) {
-    history.push(opacityStart);
-    if (history.length > 60) history.shift();
-    future = [];
-    opacityStart = null;
-    updateHistory();
+function commitOpacity() {
+  if (opacityStart === null) return;
+  history.push(opacityStart);
+  if (history.length > 60) history.shift();
+  future = [];
+  opacityStart = null;
+  updateHistory();
+}
+
+opacity.addEventListener('input', () => setOpacity(opacity.value));
+opacity.addEventListener('change', commitOpacity);
+opacityNum.addEventListener('input', () => {
+  if (opacityNum.value !== '') setOpacity(opacityNum.value);
+});
+opacityNum.addEventListener('change', () => {
+  if (opacityNum.value === '') {
+    updateControls();
+    return;
   }
+  setOpacity(opacityNum.value);
+  commitOpacity();
+  updateControls();
 });
 
-addBtn.onclick = addWidget;
-delBtn.onclick = removeWidget;
+addBtn.onclick = () => addMenu.classList.toggle('hidden');
+document.addEventListener('pointerdown', (e) => {
+  if (!addWrap.contains(e.target)) addMenu.classList.add('hidden');
+}, true);
+delBtn.onclick = removeSelected;
 undoBtn.onclick = undo;
 redoBtn.onclick = redo;
 document.getElementById('saveBtn').onclick = async () => {
@@ -357,13 +464,11 @@ document.getElementById('saveBtn').onclick = async () => {
 document.getElementById('cancelBtn').onclick = () => ipcRenderer.invoke('overlay:editorClose');
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.target === canvas) {
-    selected = null;
-    render();
-  }
+  if (e.target === canvas) select(null);
 });
 
 document.addEventListener('keydown', (e) => {
+  const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
   if (e.key === 'Escape') ipcRenderer.invoke('overlay:editorClose');
   else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault();
@@ -372,9 +477,12 @@ document.addEventListener('keydown', (e) => {
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
     e.preventDefault();
     redo();
-  } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) {
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !typing) {
     e.preventDefault();
-    removeWidget();
+    selectAll();
+  } else if ((e.key === 'Delete' || e.key === 'Backspace') && selection.size && !typing) {
+    e.preventDefault();
+    removeSelected();
   }
 });
 

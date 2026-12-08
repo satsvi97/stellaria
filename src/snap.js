@@ -1,12 +1,14 @@
 // Привязка в редакторе оверлея: линии холста (края и середина) и края/центры
 // других виджетов. Чистые функции, чтобы можно было проверить без DOM.
 
-// Куда можно прилипнуть: края и центр холста + края и центры всех виджетов, кроме двигаемого.
+// Куда можно прилипнуть: края и центр холста + края и центры всех виджетов, кроме двигаемых.
+// excludeId — один id или массив id (групповое перетаскивание).
 function snapTargets(layout, excludeId) {
+  const exclude = new Set(Array.isArray(excludeId) ? excludeId : [excludeId]);
   const xs = [0, layout.w / 2, layout.w];
   const ys = [0, layout.h / 2, layout.h];
   for (const w of layout.widgets || []) {
-    if (!w || w.id === excludeId) continue;
+    if (!w || exclude.has(w.id)) continue;
     xs.push(w.x, w.x + w.w / 2, w.x + w.w);
     ys.push(w.y, w.y + w.h / 2, w.y + w.h);
   }

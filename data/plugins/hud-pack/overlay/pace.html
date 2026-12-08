@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; }
+  body { font: 13px "Comfortaa", "Segoe UI", system-ui, sans-serif; color: #ece6f7; }
+  .panel {
+    height: 100%;
+    box-sizing: border-box;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(232, 195, 150, 0.3);
+    background: linear-gradient(180deg, rgba(22, 16, 34, 0.9), rgba(13, 9, 20, 0.95));
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  .head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: #9d8fb8;
+  }
+  .head b { color: #5ce1e6; font-weight: 700; letter-spacing: 0.04em; }
+  .main { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; }
+  .big { font-size: 26px; font-weight: 700; line-height: 1.1; color: #e8c396; font-variant-numeric: tabular-nums; }
+  .unit { font-size: 10px; color: #9d8fb8; }
+  .sub { display: flex; gap: 12px; margin-top: 4px; font-size: 11px; color: #9d8fb8; }
+  .sub b { color: #ece6f7; font-weight: 600; }
+  .sub .good { color: #7ee0a3; }
+  .sub .bad { color: #ff7bc6; }
+  .idle { font-size: 12px; color: #9d8fb8; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="head"><span>Темп</span><b id="mode">—</b></div>
+  <div class="main"><span class="big" id="cspm">—</span><span class="unit">CS/мин</span></div>
+  <div class="sub">
+    <span>CS <b id="cs">—</b></span>
+    <span>Смерти <b id="deaths">—</b></span>
+    <span id="goal">цель —</span>
+  </div>
+</div>
+<script>
+  // 8 CS/мин — ориентир, а не приговор: цель видна сразу, без захода в статистику.
+  const GOAL = 8;
+
+  function render(state) {
+    const game = state && state.ingame;
+    const me = game && game.me;
+    const cspm = document.getElementById('cspm');
+    const csEl = document.getElementById('cs');
+    const deathsEl = document.getElementById('deaths');
+    const goalEl = document.getElementById('goal');
+    const modeEl = document.getElementById('mode');
+    if (!game || !me) {
+      modeEl.textContent = '—';
+      cspm.textContent = '—';
+      csEl.textContent = '—';
+      deathsEl.textContent = '—';
+      goalEl.textContent = 'ждём матч';
+      goalEl.className = '';
+      return;
+    }
+    const min = Math.max(1 / 60, Number(game.gameTime) / 60);
+    const pace = Number(me.cs) / min;
+    const target = Math.floor(GOAL * min);
+    const delta = Number(me.cs) - target;
+    modeEl.textContent = game.gameMode === 'CLASSIC' ? 'CS' : game.gameMode;
+    cspm.textContent = pace.toFixed(1);
+    csEl.textContent = me.cs;
+    deathsEl.textContent = me.deaths;
+    goalEl.textContent = (delta >= 0 ? '+' : '') + delta + ' к цели';
+    goalEl.className = delta >= 0 ? 'good' : 'bad';
+  }
+
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || msg.type !== 'state') return;
+    render(msg.state);
+  });
+</script>
+</body>
+</html>

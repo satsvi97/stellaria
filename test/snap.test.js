@@ -19,6 +19,22 @@ test('цели привязки — края и центр холста плюс
   assert.ok(!xs.includes(300), 'двигаемый виджет в цели не попадает');
 });
 
+test('массив id исключает из целей все двигаемые виджеты', () => {
+  const layout = {
+    w: 1000,
+    h: 500,
+    widgets: [
+      { id: 'a', x: 100, y: 50, w: 200, h: 100 },
+      { id: 'b', x: 400, y: 50, w: 50, h: 100 },
+      { id: 'c', x: 800, y: 50, w: 100, h: 100 },
+    ],
+  };
+  const { xs } = snapTargets(layout, ['a', 'b']);
+  assert.ok(!xs.includes(300), 'левый виджет группы не попадает');
+  assert.ok(!xs.includes(450), 'правый виджет группы не попадает');
+  assert.ok(xs.includes(900), 'чужой виджет остаётся целью');
+});
+
 test('nearestSnap берёт ближайшую линию в пределах порога', () => {
   assert.deepStrictEqual(nearestSnap([98], [0, 100, 200], 5), { delta: 2, line: 100 });
   assert.deepStrictEqual(nearestSnap([98, 105], [100], 10), { delta: 2, line: 100 });
