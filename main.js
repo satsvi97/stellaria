@@ -945,9 +945,12 @@ async function buildTierList(filters) {
   const job = { done: 0, total: champions.length, entries: [] };
   tierJobs.set(filters.key, job);
 
-  const save = () => {
+  // недособранный список пишем в .partial: иначе приложение однажды покажет 80 чемпионов как весь тир-лист
+  const save = (final) => {
     try {
-      fs.writeFileSync(tierCachePath(patch, filters), JSON.stringify(job.entries), 'utf8');
+      const file = tierCachePath(patch, filters);
+      fs.writeFileSync(final ? file : file + '.partial', JSON.stringify(job.entries), 'utf8');
+      if (final) fs.unlinkSync(file + '.partial');
     } catch {}
   };
 
@@ -969,13 +972,13 @@ async function buildTierList(filters) {
         // чемпион без данных просто выпадает из тир-листа
       }
       job.done += 1;
-      if (job.done % 40 === 0) save();
+      if (job.done % 40 === 0) save(false);
       await new Promise((r) => setTimeout(r, 120));
     }
   };
 
   await Promise.all([worker(), worker(), worker(), worker()]);
-  save();
+  save(true);
   tierJobs.delete(filters.key);
 }
 
