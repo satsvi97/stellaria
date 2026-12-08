@@ -2301,9 +2301,12 @@ function overlayWidgetTitle(id) {
   return String(id).startsWith('plugin:') ? String(id).slice(7) : String(id);
 }
 
-function renderOverlayEditor() {
+async function renderOverlayEditor() {
   const stage = $('overlayStage');
   if (!stage) return;
+  // размер и виджеты берём у main: в состоянии окна их может не быть
+  const saved = await ipcRenderer.invoke('overlay:getLayout').catch(() => null);
+  if (saved) state.overlayLayout = saved;
   const src = state.overlayLayout && Array.isArray(state.overlayLayout.widgets) ? state.overlayLayout : OVERLAY_DEFAULTS;
   overlayEditLayout = JSON.parse(JSON.stringify(src));
   // Размер холста задаёт сама раскладка: поля в настройках её только показывают,
