@@ -2117,6 +2117,21 @@ function currentThemeColors() {
   return colors;
 }
 
+function themeAppearanceFromEditor() {
+  return {
+    radius: Number($('apRadius').value),
+    fontScale: Number($('apScale').value) / 100,
+    density: $('apDensity').value,
+    bgDim: Number($('apDim').value) / 100,
+    bgBlur: Number($('apBlur').value),
+    motion: {
+      particles: $('apParticles').checked,
+      chat: $('apChat').checked,
+      glow: $('apGlow').checked,
+    },
+  };
+}
+
 function themeFromEditor() {
   const colors = {};
   for (const input of themeColorInputs()) colors[input.dataset.color] = input.value;
@@ -2126,13 +2141,36 @@ function themeFromEditor() {
     colors,
     background: (themeDraft && themeDraft.background) || [],
     css: $('themeCss').value,
+    appearance: themeAppearanceFromEditor(),
   };
+}
+
+function fillAppearanceEditor(appearance) {
+  const a = appearance || {};
+  const motion = a.motion || {};
+  $('apRadius').value = String(a.radius === undefined ? 12 : a.radius);
+  $('apScale').value = String(Math.round((a.fontScale === undefined ? 1 : a.fontScale) * 100));
+  $('apDensity').value = a.density || 'normal';
+  $('apDim').value = String(Math.round((a.bgDim === undefined ? 0 : a.bgDim) * 100));
+  $('apBlur').value = String(a.bgBlur === undefined ? 0 : a.bgBlur);
+  $('apParticles').checked = motion.particles !== false;
+  $('apChat').checked = motion.chat !== false;
+  $('apGlow').checked = motion.glow !== false;
+  syncAppearanceLabels();
+}
+
+function syncAppearanceLabels() {
+  $('apRadiusVal').textContent = $('apRadius').value + ' px';
+  $('apScaleVal').textContent = $('apScale').value + ' %';
+  $('apDimVal').textContent = $('apDim').value + ' %';
+  $('apBlurVal').textContent = $('apBlur').value + ' px';
 }
 
 function fillThemeEditor(theme) {
   $('themeName').value = (theme && theme.name) || '';
   $('themeCss').value = (theme && theme.css) || '';
   for (const input of themeColorInputs()) input.value = fullHex((theme.colors || {})[input.dataset.color], '#000000');
+  fillAppearanceEditor(theme && theme.appearance);
 }
 
 function loadThemesCache() {
@@ -2183,8 +2221,8 @@ function selectTheme(file) {
   $('setTheme').value = theme ? file : '';
   applyTheme(theme);
   themeDraft = theme
-    ? { file, name: theme.name, colors: { ...theme.colors }, background: theme.background, css: theme.css || '' }
-    : { file: null, name: '', colors: currentThemeColors(), background: [], css: '' };
+    ? { file, name: theme.name, colors: { ...theme.colors }, background: theme.background, css: theme.css || '', appearance: theme.appearance }
+    : { file: null, name: '', colors: currentThemeColors(), background: [], css: '', appearance: themeAppearanceFromEditor() };
   fillThemeEditor(themeDraft);
   fillThemeList();
   $('themeHint').textContent = '';
@@ -2225,6 +2263,7 @@ $('themeNew').onclick = () => {
     colors: { ...base.colors },
     background: base.background || [],
     css: base.css || '',
+    appearance: themeAppearanceFromEditor(),
   };
   $('setTheme').value = '';
   fillThemeEditor(themeDraft);
@@ -2247,6 +2286,7 @@ $('themeSave').onclick = async () => {
     colors: draft.colors,
     background: draft.background,
     css: draft.css,
+    appearance: draft.appearance,
   });
   if (!res.ok) {
     $('themeHint').textContent = res.error;
@@ -2277,6 +2317,15 @@ for (const input of themeColorInputs()) {
     themeDraft = themeFromEditor();
     applyTheme(themeDraft); // цвет виден сразу, на диск — только по «Сохранить»
   };
+}
+
+// внешний вид тоже виден сразу
+for (const id of ['apRadius', 'apScale', 'apDensity', 'apDim', 'apBlur', 'apParticles', 'apChat', 'apGlow']) {
+  $(id).addEventListener('input', () => {
+    themeDraft = themeFromEditor();
+    syncAppearanceLabels();
+    applyTheme(themeDraft);
+  });
 }
 
 $('themeCss').addEventListener('input', () => {

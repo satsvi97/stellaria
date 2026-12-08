@@ -1505,3 +1505,44 @@ body.edit-mode .edit-done { display: block; }
 }
 .update-banner.hidden { display: none; }
 .update-banner span { flex: 1; }
+
+/* ——— внешний вид из темы: скругление, масштаб, плотность, фон, анимации */
+:root {
+  --radius: 12px;
+  --ui-scale: 1;
+  --bg-dim: 0;
+  --bg-blur: 0px;
+  --gap: 14px;
+  --card-pad: 14px;
+}
+
+body { zoom: var(--ui-scale); }
+
+/* подложка поверх картинки темы: затемнение и размытие фона */
+body::after {
+  content: "";
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: rgba(0, 0, 0, var(--bg-dim));
+  backdrop-filter: blur(var(--bg-blur));
+  -webkit-backdrop-filter: blur(var(--bg-blur));
+}
+
+.card, .modal, input, select, textarea, .tier-filter { border-radius: var(--radius); }
+
+body[data-density="compact"] { --gap: 8px; --card-pad: 10px; }
+body[data-density="airy"] { --gap: 22px; --card-pad: 22px; }
+.workspace, .rail, .dashboard, .col { gap: var(--gap); }
+.card { padding: var(--card-pad) calc(var(--card-pad) + 2px); }
+
+/* выключенные анимации: частицы, чат, сияние */
+body.no-particles .dust { display: none; }
+body.no-glow h1, body.no-glow .star, body.no-glow .chat-fab { animation: none !important; }
+body.no-chat-motion .chat-panel, body.no-chat-motion .chat-fab img { transition: none !important; }
+
+/* ——— ползунки внешнего вида в редакторе тем */
+.appearance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 16px; margin: 4px 0 12px; }
+.appearance-grid .field { margin: 0; }
+.appearance-grid input[type="range"] { width: 100%; }
+.appearance-grid b { color: var(--gold); font-weight: 600; }
+.appearance-checks { display: flex; flex-wrap: wrap; gap: 16px; margin: 4px 0 14px; font-size: 12px; color: var(--muted); }
+.appearance-checks label { display: flex; align-items: center; gap: 7px; cursor: pointer; }

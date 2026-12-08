@@ -366,6 +366,41 @@
               <label class="theme-color"><span data-i18n="theme_c_muted">приглушённый</span><input type="color" data-color="muted" /></label>
             </div>
 
+            <div class="set-section">Внешний вид</div>
+            <div class="appearance-grid">
+              <label class="field">
+                <span>Скругление углов <b id="apRadiusVal">12 px</b></span>
+                <input id="apRadius" type="range" min="0" max="24" step="1" />
+              </label>
+              <label class="field">
+                <span>Масштаб текста <b id="apScaleVal">100 %</b></span>
+                <input id="apScale" type="range" min="85" max="125" step="1" />
+              </label>
+              <label class="field">
+                <span>Плотность</span>
+                <select id="apDensity">
+                  <option value="compact">Компактно</option>
+                  <option value="normal">Обычно</option>
+                  <option value="airy">Просторно</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Затемнение фона <b id="apDimVal">0 %</b></span>
+                <input id="apDim" type="range" min="0" max="90" step="5" />
+              </label>
+              <label class="field">
+                <span>Размытие фона <b id="apBlurVal">0 px</b></span>
+                <input id="apBlur" type="range" min="0" max="24" step="1" />
+              </label>
+            </div>
+
+            <div class="set-section">Анимации</div>
+            <div class="appearance-checks">
+              <label><input type="checkbox" id="apParticles" /> частицы на фоне</label>
+              <label><input type="checkbox" id="apChat" /> заезд чата</label>
+              <label><input type="checkbox" id="apGlow" /> сияние кнопок и логотипа</label>
+            </div>
+
             <label class="field">
               <span>Свой CSS</span>
               <textarea id="themeCss" class="theme-css" spellcheck="false" placeholder="/* например: .card { border-radius: 18px; } */"></textarea>

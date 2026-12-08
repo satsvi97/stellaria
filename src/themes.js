@@ -3,6 +3,41 @@ const path = require('node:path');
 
 const THEME_COLORS = ['bg', 'panel', 'panel-2', 'line', 'pink', 'teal', 'gold', 'text', 'muted'];
 
+// Внешний вид без цветов: всё это ложится на CSS-переменные, поэтому стоит ноль
+// в рантайме. Старые темы без этих полей получают дефолты.
+const APPEARANCE_DEFAULT = {
+  radius: 12,
+  fontScale: 1,
+  density: 'normal',
+  bgDim: 0,
+  bgBlur: 0,
+  motion: { particles: true, chat: true, glow: true },
+};
+const DENSITIES = ['compact', 'normal', 'airy'];
+
+function clampNumber(value, min, max, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function normalizeAppearance(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const motionSrc = src.motion && typeof src.motion === 'object' ? src.motion : {};
+  const motion = {};
+  for (const key of Object.keys(APPEARANCE_DEFAULT.motion)) {
+    motion[key] = typeof motionSrc[key] === 'boolean' ? motionSrc[key] : APPEARANCE_DEFAULT.motion[key];
+  }
+  return {
+    radius: Math.round(clampNumber(src.radius, 0, 24, APPEARANCE_DEFAULT.radius)),
+    fontScale: Math.round(clampNumber(src.fontScale, 0.85, 1.25, APPEARANCE_DEFAULT.fontScale) * 100) / 100,
+    density: DENSITIES.includes(src.density) ? src.density : APPEARANCE_DEFAULT.density,
+    bgDim: Math.round(clampNumber(src.bgDim, 0, 0.9, APPEARANCE_DEFAULT.bgDim) * 100) / 100,
+    bgBlur: Math.round(clampNumber(src.bgBlur, 0, 24, APPEARANCE_DEFAULT.bgBlur)),
+    motion,
+  };
+}
+
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 const BACKGROUND = /^(#([0-9a-f]{3}|[0-9a-f]{6})|(linear|radial|conic)-gradient\(.+\))$/i;
 
@@ -31,8 +66,9 @@ function validateTheme(raw) {
   if (!Array.isArray(background)) return { ok: false, error: 'background должен быть массивом строк' };
   const layers = background.filter((layer) => typeof layer === 'string' && BACKGROUND.test(layer));
   const css = typeof raw.css === 'string' ? raw.css.trim().slice(0, 50000) : '';
+  const appearance = normalizeAppearance(raw.appearance);
 
-  return { ok: true, theme: { name, colors, background: layers, css } };
+  return { ok: true, theme: { name, colors, background: layers, css, appearance } };
 }
 
 function slugFromName(name) {
@@ -95,4 +131,4 @@ function deleteTheme(dir, file) {
   }
 }
 
-module.exports = { THEME_COLORS, validateTheme, slugFromName, readThemes, writeTheme, deleteTheme };
+module.exports = { THEME_COLORS, APPEARANCE_DEFAULT, normalizeAppearance, validateTheme, slugFromName, readThemes, writeTheme, deleteTheme };

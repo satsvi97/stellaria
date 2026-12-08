@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { THEME_COLORS, validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = require('../src/themes');
+const { THEME_COLORS, normalizeAppearance, validateTheme, slugFromName, readThemes, writeTheme, deleteTheme } = require('../src/themes');
 
 const theme = (patch = {}) => ({
   name: 'Ночь',
@@ -139,4 +139,31 @@ test('CSS темы сохраняется и обрезается до 50k', () 
   assert.strictEqual(ok.theme.css, '.card { color: red; }');
   const long = validateTheme(theme({ css: 'a'.repeat(60000) }));
   assert.strictEqual(long.theme.css.length, 50000);
+});
+
+test('внешний вид темы: дефолты и зажим значений', () => {
+  const empty = normalizeAppearance(undefined);
+  assert.strictEqual(empty.radius, 12);
+  assert.strictEqual(empty.fontScale, 1);
+  assert.strictEqual(empty.density, 'normal');
+  assert.deepStrictEqual(empty.motion, { particles: true, chat: true, glow: true });
+
+  const wild = normalizeAppearance({ radius: 999, fontScale: 5, density: 'huge', bgDim: -3, bgBlur: 100, motion: { chat: false } });
+  assert.strictEqual(wild.radius, 24);
+  assert.strictEqual(wild.fontScale, 1.25);
+  assert.strictEqual(wild.density, 'normal');
+  assert.strictEqual(wild.bgDim, 0);
+  assert.strictEqual(wild.bgBlur, 24);
+  assert.strictEqual(wild.motion.chat, false);
+  assert.strictEqual(wild.motion.glow, true);
+});
+
+test('validateTheme сохраняет внешний вид и не ломает старые темы', () => {
+  const old = validateTheme(theme());
+  assert.strictEqual(old.ok, true);
+  assert.strictEqual(old.theme.appearance.radius, 12);
+  const next = validateTheme(theme({ appearance: { radius: 4, density: 'compact', motion: { particles: false } } }));
+  assert.strictEqual(next.theme.appearance.radius, 4);
+  assert.strictEqual(next.theme.appearance.density, 'compact');
+  assert.strictEqual(next.theme.appearance.motion.particles, false);
 });
