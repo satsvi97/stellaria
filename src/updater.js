@@ -45,18 +45,43 @@ async function checkForUpdate({ localCommit, fetchFn = fetch }) {
   }
 }
 
-async function downloadZip({ url, dest, digest, fetchFn = fetch }) {
+async function downloadZip({ url, dest, digest, fetchFn = fetch, onProgress, stallMs = 60000 }) {
   const res = await fetchFn(url, { headers: { 'User-Agent': 'stellaria' } });
   if (!res.ok || !res.body) throw new Error('download ' + res.status);
+  const total = Number(res.headers && res.headers.get ? res.headers.get('content-length') : 0) || 0;
   const hash = crypto.createHash('sha256');
   const out = fs.createWriteStream(dest);
+  let received = 0;
+  let lastTick = Date.now();
+  let lastReport = 0;
   const tap = new Transform({
     transform(chunk, encoding, callback) {
+      lastTick = Date.now();
       hash.update(chunk);
+      received += chunk.length;
+      if (onProgress) {
+        const now = Date.now();
+        if (now - lastReport > 250) {
+          lastReport = now;
+          onProgress(received, total);
+        }
+      }
       callback(null, chunk);
     },
   });
-  await pipeline(Readable.fromWeb(res.body), tap, out);
+  // Тишина в сети дольше минуты — не «медленно», а «зависло»: рвём и говорим об этом.
+  const watchdog = setInterval(() => {
+    if (Date.now() - lastTick > stallMs) {
+      tap.destroy(new Error('загрузка встала: нет данных больше минуты'));
+      out.destroy();
+    }
+  }, Math.min(5000, Math.max(25, Math.floor(stallMs / 4))));
+  try {
+    await pipeline(Readable.fromWeb(res.body), tap, out);
+  } finally {
+    clearInterval(watchdog);
+  }
+  if (onProgress) onProgress(received, total || received);
   if (digest && String(digest).startsWith('sha256:')) {
     const actual = 'sha256:' + hash.digest('hex');
     if (actual !== digest) throw new Error('checksum mismatch');
@@ -128,11 +153,11 @@ Write-Log "done"
 `;
 }
 
-async function prepareUpdate({ url, digest, tmpRoot, execFileSync, fetchFn = fetch }) {
+async function prepareUpdate({ url, digest, tmpRoot, execFileSync, fetchFn = fetch, onProgress }) {
   const zipPath = path.join(tmpRoot, 'update.zip');
   const stage = path.join(tmpRoot, 'stage');
   fs.mkdirSync(tmpRoot, { recursive: true });
-  await downloadZip({ url, dest: zipPath, digest, fetchFn });
+  await downloadZip({ url, dest: zipPath, digest, fetchFn, onProgress });
   extractZip(zipPath, stage, execFileSync);
   const helper = path.join(tmpRoot, 'apply.ps1');
   fs.writeFileSync(helper, helperScript(), 'utf8');

@@ -1859,6 +1859,9 @@ ipcMain.handle('update:apply', async () => {
       digest: check.digest,
       tmpRoot,
       execFileSync,
+      onProgress: (received, total) => {
+        if (panel && !panel.isDestroyed()) panel.webContents.send('update:progress', { received, total });
+      },
     });
     launchHelper({
       helper: prepared.helper,

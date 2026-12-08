@@ -1,6 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { releaseCommit, checkForUpdate, helperScript } = require('../src/updater');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { releaseCommit, checkForUpdate, helperScript, downloadZip } = require('../src/updater');
+
+// поток из кусков: то, что отдал бы fetch
+function bodyOf(chunks) {
+  return new ReadableStream({
+    start(controller) {
+      for (const c of chunks) controller.enqueue(new Uint8Array(c));
+      controller.close();
+    },
+  });
+}
 
 test('releaseCommit достаёт коммит из заметок релиза', () => {
   assert.strictEqual(releaseCommit('Свежая сборка. Коммит abc1234def. Может быть нестабильной.'), 'abc1234def');
@@ -28,6 +41,31 @@ test('checkForUpdate сравнивает коммиты и отдаёт асс�
 test('checkForUpdate не падает без локальной сборки', async () => {
   const res = await checkForUpdate({ localCommit: 'dev', fetchFn: async () => ({ ok: true, json: async () => ({}) }) });
   assert.strictEqual(res.ok, false);
+});
+
+test('downloadZip сообщает прогресс и пишет файл', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stellaria-dl-'));
+  const dest = path.join(dir, 'a.bin');
+  const seen = [];
+  const fetchFn = async () => ({
+    ok: true,
+    body: bodyOf([[1, 2, 3], [4, 5]]),
+    headers: { get: () => '10' },
+  });
+  await downloadZip({ url: 'https://example/x', dest, fetchFn, onProgress: (r, t) => seen.push([r, t]) });
+  assert.strictEqual(fs.readFileSync(dest).length, 5);
+  assert.deepStrictEqual(seen[seen.length - 1], [5, 10]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('downloadZip рвёт зависшую загрузку', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stellaria-dl-'));
+  const dest = path.join(dir, 'a.bin');
+  // тело, которое никогда не присылает данных: ровно случай «качает и молчит»
+  const stuck = new ReadableStream({ start() {} });
+  const fetchFn = async () => ({ ok: true, body: stuck, headers: { get: () => '10' } });
+  await assert.rejects(() => downloadZip({ url: 'https://example/x', dest, fetchFn, stallMs: 60 }), /встала|stalled/);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('helper ждёт процесс и копирует файлы', () => {

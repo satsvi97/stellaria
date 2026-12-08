@@ -2683,6 +2683,15 @@ $('versionUpdateBtn').onclick = () => $('updateApply').click();
 checkUpdates();
 setInterval(checkUpdates, 30 * 60 * 1000);
 
+const UPDATE_MB = (n) => (Number(n || 0) / 1048576).toFixed(1);
+
+ipcRenderer.on('update:progress', (_e, p) => {
+  if (!p) return;
+  const part = `${UPDATE_MB(p.received)} из ${UPDATE_MB(p.total)} МБ`;
+  const pct = p.total ? ` · ${Math.min(100, Math.round((p.received / p.total) * 100))} %` : '';
+  $('updateText').textContent = `Скачиваю обновление… ${part}${pct}`;
+});
+
 $('updateApply').onclick = async () => {
   const btn = $('updateApply');
   btn.disabled = true;
