@@ -231,6 +231,7 @@ let overlayEditorWin = null;
 let tray = null;
 let splashWin = null;
 let lastGameAt = 0;
+let liveDumpWritten = false;
 let ingameManual = null; // null — показом управляет опрос, true/false — выбор игрока
 let ingameIgnoreMouse = true; // текущая клики-сквозность окна оверлея
 let editModePrev = null; // режим раскладки: { visible, ignoreMouse, until }
@@ -376,13 +377,16 @@ async function poll() {
 
     if (shouldShowIngame(gamestats)) {
       const wasInGame = Boolean(state.ingame);
-      const [playerlist, eventdata] = await Promise.all([
+      const [playerlistRaw, eventdata] = await Promise.all([
         liveGet('/liveclientdata/playerlist').catch(() => null),
         liveGet('/liveclientdata/eventdata').catch(() => null),
       ]);
+      // первый запрос в матче иногда не успевает за 1.5 с — один повтор лечит пустые виджеты
+      const playerlist = playerlistRaw || await liveGet('/liveclientdata/playerlist').catch(() => null);
       state.ingame = normalizeIngame(gamestats, playerlist, (eventdata && eventdata.Events) || []);
       // в лог (Ctrl+Shift+D) — почему у своего игрока может не быть статов
-      if (!state.ingame.me && playerlist) {
+      if (!state.ingame.me && playerlist && !liveDumpWritten) {
+        liveDumpWritten = true;
         const active = playerlist.activePlayer || {};
         const first = (playerlist.allPlayers || [])[0] || {};
         console.log('[live] свой игрок не найден:', JSON.stringify({
@@ -392,9 +396,21 @@ async function poll() {
           playerKeys: Object.keys(first),
           playerName: first.summonerName || first.riotId || '',
         }));
+        // сырой ответ кладём рядом с конфигом: по нему чиню сопоставление точно
+        try {
+          fs.writeFileSync(path.join(app.getPath('userData'), 'live-dump.json'), JSON.stringify({
+            activePlayer: playerlist.activePlayer || null,
+            playerCount: (playerlist.allPlayers || []).length,
+            players: (playerlist.allPlayers || []).slice(0, 3),
+            gamestats: gamestats || null,
+          }, null, 2), 'utf8');
+        } catch {}
       }
       lastGameAt = Date.now();
-      if (!wasInGame) ingameManual = null; // новый матч — снова показываем сами
+      if (!wasInGame) {
+        ingameManual = null; // новый матч — снова показываем сами
+        liveDumpWritten = false;
+      }
       syncIngameWindow(state.ingame);
     } else {
       state.ingame = null;
@@ -826,6 +842,8 @@ function createTray() {
           submenu: [
             { label: 'Открыть лог', click: openDebugWindow },
             { label: 'Скопировать диагностику', click: () => clipboard.writeText(JSON.stringify(debugInfo(), null, 2)) },
+            { label: 'Разложить оверлей (в игре)', click: () => setOverlayEditMode(true) },
+            { label: 'Редактор оверлея', click: openOverlayEditor },
           ],
         },
         { label: 'Окно в игре', click: toggleIngame },
@@ -1951,6 +1969,10 @@ app.whenReady().then(async () => {  app.setAppUserModelId('com.stellaria.app');
     else enterOverlayEdit();
   })) {
     console.log('[overlay] не удалось занять хоткей Ctrl+Alt+O');
+  }
+  // Лог должен открываться и когда фокус в игре, а не в окне приложения.
+  if (!globalShortcut.register('Control+Shift+D', () => openDebugWindow())) {
+    console.log('[debug] не удалось занять хоткей Ctrl+Shift+D');
   }
 });
 
