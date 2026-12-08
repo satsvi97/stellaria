@@ -70,10 +70,11 @@ function railCardProfile() {
           d="M6.5 9.5 L9.5 6.5 M7 4.5 L8.6 2.9 a2.3 2.3 0 0 1 3.2 3.2 L10.2 7.7 M9 11.5 L7.4 13.1 a2.3 2.3 0 0 1 -3.2 -3.2 L5.8 8.3" />
       </svg>
     </button>
-    <img id="avatar" class="avatar" alt="" />
+    <div class="profile-crest"><img id="avatar" class="avatar" alt="" /></div>
     <div id="nick" class="nick">—</div>
     <div id="lvl" class="lvl">уровень —</div>
     <div id="title" class="title hidden">—</div>
+    <div id="profileMedals" class="profile-medals"></div>
   </section>`;
 }
 
@@ -374,6 +375,42 @@ document.addEventListener('click', (e) => {
   }
 });
 
+// ——— жетоны под титулом: уровень и ранги (что Riot реально отдаёт)
+let medalsLoading = false;
+
+function medalClass(tier) {
+  const t = String(tier || '').toUpperCase();
+  if (t === 'EMERALD') return 't-emerald';
+  if (t === 'DIAMOND' || t === 'PLATINUM') return 't-diamond';
+  if (t === 'MASTER' || t === 'GRANDMASTER' || t === 'CHALLENGER') return 't-master';
+  return 't-silver';
+}
+
+const DIVISION_SHORT = { I: 'I', II: 'II', III: 'III', IV: 'IV' };
+
+async function fillProfileMedals(level) {
+  const box = $('profileMedals');
+  if (!box || medalsLoading) return;
+  medalsLoading = true;
+  try {
+    const res = await ipcRenderer.invoke('ranks:get').catch(() => null);
+    const queues = (res && res.ok && res.stats && res.stats.queues) || [];
+    const pick = (type) => queues.find((q) => q && q.queueType === type);
+    const medals = [];
+    if (Number.isFinite(Number(level))) {
+      medals.push(`<span class="medal" title="Уровень ${level}">${Number(level)}</span>`);
+    }
+    for (const [type, label] of [['RANKED_SOLO_5x5', 'Соло'], ['RANKED_FLEX_SR', 'Гибкий']]) {
+      const q = pick(type);
+      if (!q || !q.tier) continue;
+      medals.push(`<span class="medal ${medalClass(q.tier)}" title="${label}: ${q.tier} ${q.division || ''} · ${q.leaguePoints || 0} LP">${DIVISION_SHORT[q.division] || '—'}</span>`);
+    }
+    box.innerHTML = medals.join('');
+  } finally {
+    medalsLoading = false;
+  }
+}
+
 function renderStatus(s) {
   const connected = s.clientConnected;
   if (s.appVersion) $('version').textContent = (s.appPackaged ? '' : 'dev ') + s.appVersion;
@@ -382,6 +419,7 @@ function renderStatus(s) {
     $('avatar').src = `https://ddragon.leagueoflegends.com/cdn/${state.catalog.patch}/img/profileicon/${s.summoner.profileIconId}.png`;
     $('nick').textContent = `${s.summoner.gameName}#${s.summoner.tagLine}`;
     $('lvl').textContent = `${s.summoner.summonerLevel}`;
+    fillProfileMedals(s.summoner.summonerLevel);
     const title = $('title');
     if (s.title) {
       title.textContent = s.title;
